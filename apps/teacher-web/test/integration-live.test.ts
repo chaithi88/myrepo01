@@ -56,6 +56,7 @@ import type { ActorAuth } from '../src/lib/api';
 import { readyCardFlow, runStandardReadyCardHandoff, type HandoffDeps } from '../src/lib/readyCardHandoff';
 import { resolveLiveApiBase } from './liveTestGuard';
 import { assertApiReachable } from '../src/lib/apiTargetGuard';
+import { nextUnusedSchoolDate } from './liveSchoolDate';
 
 // P2-085u: no :4000 fallback. Fails loudly (throws at load) when unset/empty or demo port.
 const BASE = resolveLiveApiBase(process.env.NEXT_PUBLIC_API_BASE_URL);
@@ -104,6 +105,24 @@ async function apiReq(
   return json;
 }
 
+/**
+ * P2-127u fixture. Since P2-120a C1 a Standard authorize on a ready child needs an eligible
+ * recorded pickup party on the visit (rf5Eligibility.recordedPickupEligible), else 403
+ * AUTHORIZATION_INVALID. Bob has no seeded guardian, so the Standard flows use Riley, whose
+ * roster guardian Avery is eligible, and record Avery's arrival first (mirrors QA J6.05).
+ */
+const STANDARD_STUDENT = SYNTHETIC_IDS.studentRiley;
+async function recordStandardGuardianArrival(visitId: string): Promise<void> {
+  const res = await confirmGuardianArrival(
+    pickup,
+    visitId,
+    { studentId: STANDARD_STUDENT, guardianUserId: SYNTHETIC_IDS.userOakGuardianAvery },
+    newIdempotencyKey('it-std-arrival'),
+  );
+  assert.equal(res.visitParty.guardianUserId, SYNTHETIC_IDS.userOakGuardianAvery);
+  assert.equal(res.visitParty.delegationId, null);
+}
+
 before(async () => {
   teacher = await actorAuth(SYNTHETIC_IDS.userOakTeacher);
   pickup = await actorAuth(SYNTHETIC_IDS.userOakRcc);
@@ -148,7 +167,7 @@ describe('teacher-web live Standard path (requires cloud-api)', () => {
     const stamp = Date.now();
     const session = await apiReq('POST', '/v1/sessions', SYNTHETIC_IDS.userOakRcc, `it-sess-${stamp}`, {
       schoolId,
-      schoolDate: '2026-09-17',
+      schoolDate: await nextUnusedSchoolDate(pickup),
       mode: 'STANDARD',
       policyRevision: 1,
     });
@@ -163,7 +182,7 @@ describe('teacher-web live Standard path (requires cloud-api)', () => {
       sessionId: session.sessionId,
       laneId: 'lane-it',
       vehicleId: SYNTHETIC_IDS.vehicleOak,
-      studentIds: [SYNTHETIC_IDS.studentBob],
+      studentIds: [STANDARD_STUDENT],
       queueImmediately: true,
     });
     const batch = await apiReq('POST', '/v1/batches', SYNTHETIC_IDS.userOakRcc, `it-batch-${stamp}`, {
@@ -183,7 +202,7 @@ describe('teacher-web live Standard path (requires cloud-api)', () => {
       `/v1/batches/${batch.batchId}/stage`,
       SYNTHETIC_IDS.userOakRcc,
       `it-stage-${stamp}`,
-      { expectedVersion: locked.version, studentIds: [SYNTHETIC_IDS.studentBob] },
+      { expectedVersion: locked.version, studentIds: [STANDARD_STUDENT] },
     );
     let dismissal = staged.dismissals[0];
     assert.equal(dismissal.state, 'staging_requested');
@@ -207,6 +226,8 @@ describe('teacher-web live Standard path (requires cloud-api)', () => {
     const listed = await listDismissals(pickup, session.sessionId);
     assert.ok(listed.dismissals.some((d) => d.dismissalId === dismissal.dismissalId));
 
+    // P2-127u fixture: C1 Standard authorize needs an eligible recorded party (as QA J6.05).
+    await recordStandardGuardianArrival(visit.visitId);
     dismissal = await authorizeHandoff(
       pickup,
       dismissal.dismissalId,
@@ -232,7 +253,7 @@ describe('teacher-web live Standard path (requires cloud-api)', () => {
     const stamp = Date.now();
     const session = await apiReq('POST', '/v1/sessions', SYNTHETIC_IDS.userOakRcc, `it93b-sess-${stamp}`, {
       schoolId,
-      schoolDate: '2026-09-18',
+      schoolDate: await nextUnusedSchoolDate(pickup),
       mode: 'STANDARD',
       policyRevision: 1,
     });
@@ -243,7 +264,7 @@ describe('teacher-web live Standard path (requires cloud-api)', () => {
       sessionId: session.sessionId,
       laneId: 'lane-it93b',
       vehicleId: SYNTHETIC_IDS.vehicleOak,
-      studentIds: [SYNTHETIC_IDS.studentBob],
+      studentIds: [STANDARD_STUDENT],
       queueImmediately: true,
     });
     const batch = await apiReq('POST', '/v1/batches', SYNTHETIC_IDS.userOakRcc, `it93b-batch-${stamp}`, {
@@ -257,7 +278,7 @@ describe('teacher-web live Standard path (requires cloud-api)', () => {
     });
     const staged = await apiReq('POST', `/v1/batches/${batch.batchId}/stage`, SYNTHETIC_IDS.userOakRcc, `it93b-stage-${stamp}`, {
       expectedVersion: locked.version,
-      studentIds: [SYNTHETIC_IDS.studentBob],
+      studentIds: [STANDARD_STUDENT],
     });
     let d = staged.dismissals[0];
     d = await acknowledgeStaging(teacher, d.dismissalId, d.version, newIdempotencyKey('it93b-ack'));
@@ -273,6 +294,8 @@ describe('teacher-web live Standard path (requires cloud-api)', () => {
       markResolved: () => undefined,
       isNetworkError: (e) => e instanceof ApiClientError && e.status === 0,
     };
+    // P2-127u fixture: C1 Standard authorize needs an eligible recorded party (as QA J6.05).
+    await recordStandardGuardianArrival(visit.visitId);
     const out = await runStandardReadyCardHandoff(deps, d, visit.visitId);
     assert.deepEqual(calls, ['authorize', 'confirmPhysical']);
     assert.equal(out.state, 'handed_over');
@@ -291,7 +314,7 @@ describe('teacher-web live Standard path (requires cloud-api)', () => {
       `it-hold-sess-${stamp}`,
       {
         schoolId,
-        schoolDate: '2026-09-17',
+        schoolDate: await nextUnusedSchoolDate(pickup),
         mode: 'STANDARD',
         policyRevision: 1,
       },
@@ -409,7 +432,7 @@ describe('teacher-web live Enhanced path (requires cloud-api + P2-004 seed)', ()
       `enh-denial-sess-${stamp}`,
       {
         schoolId,
-        schoolDate: '2026-09-17',
+        schoolDate: await nextUnusedSchoolDate(pickup),
         mode: 'STANDARD',
         policyRevision: 1,
       },
@@ -617,7 +640,7 @@ describe('teacher-web live guardian arrival (P2-077 / P2-077b)', () => {
       '/v1/sessions',
       SYNTHETIC_IDS.userOakRcc,
       `ga-sess-${stamp}`,
-      { schoolId, schoolDate: '2026-09-17', mode: 'STANDARD', policyRevision: 1 },
+      { schoolId, schoolDate: await nextUnusedSchoolDate(pickup), mode: 'STANDARD', policyRevision: 1 },
     );
     await apiReq(
       'POST',

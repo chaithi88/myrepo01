@@ -24,6 +24,7 @@ import {
   listDismissals,
   listVisitStudentGuardians,
   listVisits,
+  recordDriverVerification,
   reserveVisitRelease,
   type ActorAuth,
 } from '../src/lib/api';
@@ -183,6 +184,36 @@ describe('P2-093 live Enhanced guardian pickup (pickup_staff only, no delegation
     assert.equal(after.state, 'ready_for_pickup');
     assert.equal(after.version, before.version);
     log.push({ step: 'arrival', ok: true, partyRecorded: 'guardian', dismissalState: after.state });
+  });
+
+  it('fixture (P2-127u): enhanced_verifier records driver verification for the recorded guardian (driverPersonId = guardian user id) — dismissal unchanged', async () => {
+    // Since P2-123b/P2-101 an Enhanced authorize checks DRIVER_VERIFICATION_REQUIRED before
+    // AUTHORIZATION_INVALID. Without a bound verification the refusal below would be the
+    // verification one, so the "no commit" refusal could not be observed. Mirrors QA J1.06
+    // (verify(V, S, ACT.avery)): contract driverPersonId for a guardian party = guardian user id.
+    const before = await jordan();
+    const verifier = await auth(SYNTHETIC_IDS.userOakVerifier);
+    const res = await recordDriverVerification(
+      verifier,
+      VISIT,
+      {
+        driverPersonId: SYNTHETIC_IDS.userOakGuardianAvery,
+        approvedMethod: 'staff_visual_id_check',
+        // Guardian party has no grant revision: contract P2-120f item 4 says a sent value is
+        // validated and ignored (stored 0). The as-built server (verificationService.ts L44-50)
+        // still REQUIRES the field (400 INVALID_VERIFICATION) — P2-120f optional input not yet
+        // implemented; reported as a server/contract gap. 1 is the contract-valid value QA J1 sends.
+        authorizationRevision: 1,
+      },
+      newIdempotencyKey('it-driver-ver'),
+    );
+    assert.ok(res.verificationId);
+    assert.equal(res.driverPersonId, SYNTHETIC_IDS.userOakGuardianAvery);
+    const after = await jordan();
+    assert.equal(after.state, 'ready_for_pickup');
+    assert.equal(after.version, before.version);
+    assert.equal(after.releaseCommitId ?? null, null);
+    log.push({ step: 'driver verification (guardian, fixture)', ok: true, dismissalState: after.state });
   });
 
   it('403 AUTHORIZATION_INVALID: authorize release before commit — nothing recorded', async () => {
