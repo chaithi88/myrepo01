@@ -1,0 +1,57 @@
+# RUN 2026-11-20 03:23:50 CST packages/domain test (tests/state-machine) + tsc
+
+> @rideguard/domain@0.0.1 typecheck
+> tsc -p tsconfig.json --noEmit
+
+DOMAIN_TSC_EXIT 0
+
+> @rideguard/domain@0.0.1 test
+> node --import tsx --test ../../tests/state-machine/*.test.ts
+
+▶ Authorization / delegation state machine
+  ✔ consumes active grant once (INV-02) (0.630071ms)
+  ✔ cannot consume revoked grant (0.096212ms)
+✔ Authorization / delegation state machine (2.356035ms)
+▶ Batch state machine
+  ✔ blocks authorize_exit when dispositions unresolved (INV-07) (0.861399ms)
+  ✔ allows authorize_exit when dispositions resolved (0.152368ms)
+  ✔ close requires physical exit confirmation (0.191746ms)
+  ✔ hold moves batch to held from locked (0.092104ms)
+✔ Batch state machine (2.538652ms)
+▶ releaseCommit protocol decisions (ADR-008)
+  ✔ allows Enhanced reserve with matching revision/epoch (0.606058ms)
+  ✔ denies Standard-mode reserve (0.110412ms)
+  ✔ commit idempotent replay vs revoke-before-commit (0.138318ms)
+  ✔ revoke after consume returns already_committed + staff alert (0.09479ms)
+✔ releaseCommit protocol decisions (ADR-008) (1.805265ms)
+▶ SignalCommand state machine
+  ✔ rejects stale controller epoch (INV-09) (0.654663ms)
+  ✔ rejects expired command dispatch (INV-10) (0.111524ms)
+  ✔ dispatches when epoch matches and not expired (0.081548ms)
+✔ SignalCommand state machine (1.865188ms)
+▶ StudentDismissal state machine
+  ✔ P2-123d: electronic release can return to class; physical handoff stays terminal (0.67382ms)
+  ✔ Standard path: expected → staging → ready → authorize → handoff (INV-05, INV-06) (0.161922ms)
+  ✔ Enhanced blocks authorize_release without driver verification (INV-04) (0.090759ms)
+  ✔ Enhanced blocks authorize_release without per-student authorization (INV-04) (0.079014ms)
+  ✔ Enhanced allows authorize when verification and authorization are valid (0.078007ms)
+  ✔ cannot confirm handoff from ready_for_pickup (INV-06 staging ≠ handoff) (0.073236ms)
+  ✔ rejects version conflict (0.071144ms)
+  ✔ blocks release when student has a hold (0.472519ms)
+  ✔ hold moves student to held from staging_requested (0.142257ms)
+  ✔ retain (dismiss_other) from ready_for_pickup → dismissed_other_method (0.124607ms)
+✔ StudentDismissal state machine (2.921121ms)
+▶ VehicleVisit state machine
+  ✔ happy path detected → queued → assigned → loading → pickup_resolved → exited (0.813336ms)
+  ✔ forbids pickup-bay fields (PRD-004) (0.330204ms)
+✔ VehicleVisit state machine (1.909733ms)
+ℹ tests 25
+ℹ suites 6
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 202.957737
+DOMAIN_TEST_EXIT 0
+# END 2026-11-20 03:23:51 CST
