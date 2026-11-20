@@ -103,6 +103,7 @@ describe('P2-085v live test reachability (fail, never skip)', () => {
     assert.notEqual(r.status, 0, out);
     assert.match(out, /ApiUnreachableError|unreachable \(ECONNREFUSED/);
     assert.doesNotMatch(out, /SKIP live integration/);
-    assert.match(out, /# pass 0/);
+    // Node >= 23 defaults to the spec reporter ('ℹ pass 0') even when piped; older Node used TAP ('# pass 0').
+    assert.match(out, /(?:#|ℹ) pass 0\b/);
   });
 });

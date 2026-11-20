@@ -416,9 +416,11 @@ export function recordDriverVerification(
   auth: ActorAuth,
   visitId: string,
   body: {
+    /** P2-127t: recorded pickup person (guardian user id or actual delegation id); never a placeholder. */
     driverPersonId: string;
     approvedMethod: string;
-    authorizationRevision: number;
+    /** Optional per contract (P2-120f); server defaults to the grant's revision. */
+    authorizationRevision?: number;
     evidenceReference?: string | null;
     expectedVersion?: number;
   },

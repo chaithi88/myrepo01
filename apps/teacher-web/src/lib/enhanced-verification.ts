@@ -147,6 +147,11 @@ export function formatEnhancedDenial(code: string, message?: string): string {
       return CROSS_SCHOOL_DENIED_NOT_MEMBER_COPY;
     case 'ROLE_DENIED':
       return `Role denied — ${base}`;
+    case 'DRIVER_PERSON_MISMATCH':
+      // P2-127t: 422 from recordDriverVerification — the claimed person is not the recorded party.
+      return `Driver not verified — not the recorded pickup person on this visit. Nothing recorded. (${base})`;
+    case 'AUTHORIZATION_INVALID':
+      return `Not authorized — ${base}. Not verified, nothing recorded.`;
     case 'MODE_NOT_ENHANCED':
       return `Mode not Enhanced — ${base}`;
     case 'RESERVATION_EXPIRED':
