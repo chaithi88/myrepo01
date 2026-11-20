@@ -495,25 +495,53 @@ export async function createInvitation(
   const tokenHash = sha256(acceptToken);
   const expiresAt = new Date(Date.now() + invitationTtlMs()).toISOString();
 
-  await db.run(
-    `INSERT INTO guardian_invitation
-      (id, tenant_id, school_id, family_id, guardian_user_id, student_id, issued_by_user_id, state, ${col}, note, accept_token_hash, expires_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      id,
-      actor.tenantId,
-      actor.schoolId,
-      body.familyId ?? null,
-      body.guardianUserId,
-      body.studentId,
-      actor.actorId,
-      state,
-      permVal(db, permissions),
-      body.note ?? null,
-      tokenHash,
-      expiresAt,
-    ],
-  );
+  await db.transaction(async () => {
+    const ins = await db.run(
+      `INSERT INTO guardian_invitation
+        (id, tenant_id, school_id, family_id, guardian_user_id, student_id, issued_by_user_id, state, ${col}, note, accept_token_hash, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id,
+        actor.tenantId,
+        actor.schoolId,
+        body.familyId ?? null,
+        body.guardianUserId,
+        body.studentId,
+        actor.actorId,
+        state,
+        permVal(db, permissions),
+        body.note ?? null,
+        tokenHash,
+        expiresAt,
+      ],
+    );
+    if (Number(ins.changes) !== 1) {
+      throw new ApiError(500, 'INTERNAL', 'Invitation insert did not apply');
+    }
+    const row = await db.get<{ state: string; version: number; expires_at: unknown }>(
+      `SELECT state, version, expires_at FROM guardian_invitation WHERE id = ?`,
+      [id],
+    );
+    if (!row) throw new ApiError(500, 'INTERNAL', 'Invitation created but not readable');
+    await insertSuccessAuditEvent(db, {
+      tenantId: actor.tenantId,
+      schoolId: actor.schoolId,
+      actorId: actor.actorId,
+      action: 'guardian_invitation.created',
+      entityType: 'guardian_invitation',
+      entityId: id,
+      reason: 'invitation_created',
+      stateVersion: Number(row.version),
+      sessionId: null,
+      beforeState: null,
+      afterState: {
+        state: String(row.state),
+        version: Number(row.version),
+        expiresAt: isoTs(row.expires_at),
+        actorRole: String(actor.roles[0] ?? ''),
+      },
+    });
+  });
 
   const listed = await listInvitationsForSchool(db, actor.schoolId, [
     'proposed',
@@ -597,28 +625,52 @@ export async function acceptInvitation(
   // P2-107: one conditional transition gated on its row count (still unaccepted, open, not expired, same
   // version). If a lazy expire or a decision landed after the checks above, report it with the same frozen
   // codes instead of returning 200 with an untouched invitation.
-  const won = await db.run(
-    `UPDATE guardian_invitation
-     SET accepted_at = ?, state = ?, version = ?
-     WHERE id = ? AND version = ? AND accepted_at IS NULL
-       AND state IN ('proposed','pending_guardian_approval','pending_school_approval')
-       AND (expires_at IS NULL OR expires_at > ?)`,
-    [now, nextState, nextVersion, invite.id, invite.version, now],
-  );
-  if (Number(won.changes) !== 1) {
-    const cur = await db.get<{ state: string; expires_at: string | null; accepted_at: string | null }>(
-      `SELECT state, expires_at, accepted_at FROM guardian_invitation WHERE id = ?`,
-      [invite.id],
+  await db.transaction(async () => {
+    const won = await db.run(
+      `UPDATE guardian_invitation
+       SET accepted_at = ?, state = ?, version = ?
+       WHERE id = ? AND version = ? AND accepted_at IS NULL
+         AND state IN ('proposed','pending_guardian_approval','pending_school_approval')
+         AND (expires_at IS NULL OR expires_at > ?)`,
+      [now, nextState, nextVersion, invite.id, invite.version, now],
     );
-    if (cur?.accepted_at) {
-      throw new ApiError(409, 'INVITATION_TOKEN_CONSUMED', 'Invitation accept token already used');
+    if (Number(won.changes) !== 1) {
+      const cur = await db.get<{ state: string; expires_at: string | null; accepted_at: string | null }>(
+        `SELECT state, expires_at, accepted_at FROM guardian_invitation WHERE id = ?`,
+        [invite.id],
+      );
+      if (cur?.accepted_at) {
+        throw new ApiError(409, 'INVITATION_TOKEN_CONSUMED', 'Invitation accept token already used');
+      }
+      const open = ['proposed', 'pending_guardian_approval', 'pending_school_approval'].includes(String(cur?.state));
+      if (!cur || String(cur.state) === 'expired' || (open && cur.expires_at && isAtOrPast(cur.expires_at, Date.parse(now)))) {
+        throw new ApiError(409, 'INVITATION_EXPIRED', 'Invitation accept token expired');
+      }
+      throw new ApiError(409, 'INVITATION_NOT_OPEN', `Invitation state is ${cur.state}`);
     }
-    const open = ['proposed', 'pending_guardian_approval', 'pending_school_approval'].includes(String(cur?.state));
-    if (!cur || String(cur.state) === 'expired' || (open && cur.expires_at && isAtOrPast(cur.expires_at, Date.parse(now)))) {
-      throw new ApiError(409, 'INVITATION_EXPIRED', 'Invitation accept token expired');
-    }
-    throw new ApiError(409, 'INVITATION_NOT_OPEN', `Invitation state is ${cur.state}`);
-  }
+    await insertSuccessAuditEvent(db, {
+      tenantId: actor.tenantId,
+      schoolId: actor.schoolId,
+      actorId: actor.actorId,
+      action: 'guardian_invitation.accepted',
+      entityType: 'guardian_invitation',
+      entityId: String(invite.id),
+      reason: 'invitation_accepted',
+      stateVersion: nextVersion,
+      sessionId: null,
+      beforeState: {
+        state: String(invite.state),
+        version: Number(invite.version),
+        accepted: Boolean(invite.accepted_at),
+      },
+      afterState: {
+        state: nextState,
+        version: nextVersion,
+        accepted: true,
+        actorRole: String(actor.roles[0] ?? ''),
+      },
+    });
+  });
 
   const listed = await listInvitationsForSchool(db, actor.schoolId, [
     'proposed',
@@ -782,11 +834,15 @@ export async function decideInvitation(
              AND (effective_to IS NULL OR effective_to > ?)`,
           [actor.schoolId, invite.guardian_user_id, invite.student_id, now],
         );
-        if (!current) {
+        let relationshipId: string;
+        let relationshipCreated = false;
+        if (current) {
+          relationshipId = String(current.id);
+        } else {
           const relId = randomUUID();
           const col = permsCol(db);
           const perms = parseStringArray(invite.permissions_json);
-          await db.run(
+          const relIns = await db.run(
             `INSERT INTO guardian_student_relationship
               (id, tenant_id, school_id, guardian_user_id, student_id, source, ${col}, effective_from)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -801,7 +857,49 @@ export async function decideInvitation(
               now,
             ],
           );
+          if (Number(relIns.changes) !== 1) {
+            throw new ApiError(500, 'INTERNAL', 'Relationship insert did not apply');
+          }
+          relationshipId = relId;
+          relationshipCreated = true;
         }
+        await insertSuccessAuditEvent(db, {
+          tenantId: actor.tenantId,
+          schoolId: actor.schoolId,
+          actorId: actor.actorId,
+          action: 'guardian_invitation.approved',
+          entityType: 'guardian_invitation',
+          entityId: String(invite.id),
+          reason: 'invitation_approved',
+          stateVersion: nextVersion,
+          sessionId: null,
+          beforeState: { state: String(invite.state), version: Number(invite.version) },
+          afterState: {
+            state: nextState,
+            version: nextVersion,
+            relationshipId,
+            relationshipCreated,
+            actorRole: String(actor.roles[0] ?? ''),
+          },
+        });
+      } else {
+        await insertSuccessAuditEvent(db, {
+          tenantId: actor.tenantId,
+          schoolId: actor.schoolId,
+          actorId: actor.actorId,
+          action: 'guardian_invitation.denied',
+          entityType: 'guardian_invitation',
+          entityId: String(invite.id),
+          reason: 'invitation_denied',
+          stateVersion: nextVersion,
+          sessionId: null,
+          beforeState: { state: String(invite.state), version: Number(invite.version) },
+          afterState: {
+            state: nextState,
+            version: nextVersion,
+            actorRole: String(actor.roles[0] ?? ''),
+          },
+        });
       }
     });
   } catch (err) {

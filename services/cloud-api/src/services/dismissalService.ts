@@ -19,6 +19,7 @@ import { getSessionScoped, hasStaffRole } from './sessionService.js';
 import { assertVisitNotDisassociated, getVisitScoped } from './visitService.js';
 import { guardianEligibility } from './guardianService.js';
 import { lockStudentRelease, assertNoReleaseElsewhereToday } from './studentDateRelease.js';
+import { insertSuccessAuditEvent } from '../util/auditEvent.js';
 import {
   assertAssignedClassroomForStaging,
   resolveClassroomReadScope,
@@ -576,7 +577,8 @@ export async function authorizeRelease(
   // Order (P2-086a): scope/role, NOT_FOUND, NOT_ASSOCIATED 409, VISIT_DISASSOCIATED 409, 403s, version.
   const row = await getDismissalScoped(db, actor, dismissalId);
   await assertStudentAvailable(db,actor.schoolId,String(row.session_id),String(row.student_id));
-  await getVisitScoped(db, actor, body.visitId);
+  const visit = await getVisitScoped(db, actor, body.visitId);
+  const canonicalVisitId = String(visit.id);
 
   // P2-086 (R-2): replaces VISIT_MISMATCH at handoff; no forced association.
   const associatedWithVisit = await isAssociatedWithVisit(db, actor.schoolId, row, body.visitId);
@@ -626,11 +628,37 @@ export async function authorizeRelease(
       driverVerified,
       authorizationValid,
     },
-    async (current) => {
-      await db.run(
+    async (current, nextVersion) => {
+      const detail = await db.run(
         `UPDATE student_dismissal SET visit_id = ?, release_commit_id = ? WHERE id = ?`,
-        [body.visitId, releaseCommitId, current.id],
+        [canonicalVisitId, releaseCommitId, current.id],
       );
+      if (Number(detail.changes) !== 1) {
+        throw new ApiError(409, 'STALE_VERSION', 'Dismissal detail could not be written');
+      }
+      const after = await getDismissalScoped(db, actor, String(current.id));
+      const sess = await getSessionScoped(db, actor, String(after.session_id));
+      await insertSuccessAuditEvent(db, {
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        actorId: actor.actorId,
+        action: 'dismissal.release_authorized',
+        entityType: 'student_dismissal',
+        entityId: String(current.id),
+        reason: 'handoff_authorized',
+        stateVersion: nextVersion,
+        sessionId: String(after.session_id),
+        beforeState: { state: String(current.state), version: Number(current.version) },
+        afterState: {
+          state: String(after.state),
+          version: Number(after.version),
+          studentId: String(after.student_id),
+          visitId: String(after.visit_id),
+          releaseCommitId: String(after.release_commit_id),
+          mode: sess.mode,
+          actorRole: String(actor.roles[0] ?? ''),
+        },
+      });
     },
     async (inTx) => {
       // P2-115b: serialize this student's release writes before any guard read.
@@ -684,7 +712,31 @@ export async function confirmPhysicalHandoff(
     body.expectedVersion,
     idempotencyKey,
     { associatedWithVisit: Boolean(row.visit_id) },
-    undefined,
+    async (current, nextVersion) => {
+      const after = await getDismissalScoped(db, actor, String(current.id));
+      const sess = await getSessionScoped(db, actor, String(after.session_id));
+      await insertSuccessAuditEvent(db, {
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        actorId: actor.actorId,
+        action: 'dismissal.physical_handoff_confirmed',
+        entityType: 'student_dismissal',
+        entityId: String(current.id),
+        reason: 'physical_handoff_confirmed',
+        stateVersion: nextVersion,
+        sessionId: String(after.session_id),
+        beforeState: { state: String(current.state), version: Number(current.version) },
+        afterState: {
+          state: String(after.state),
+          version: Number(after.version),
+          studentId: String(after.student_id),
+          visitId: after.visit_id == null ? null : String(after.visit_id),
+          releaseCommitId: String(after.release_commit_id),
+          mode: sess.mode,
+          actorRole: String(actor.roles[0] ?? ''),
+        },
+      });
+    },
     async (inTx) => {
       const vid = inTx.visit_id == null ? null : String(inTx.visit_id);
       if (vid) await assertVisitNotDisassociated(db, actor.schoolId, vid);
