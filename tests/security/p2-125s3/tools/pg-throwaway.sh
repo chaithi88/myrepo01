@@ -24,7 +24,7 @@ down)
   "$BASE/native/bin/pg_ctl" -D "$BASE/cluster" -m fast -w stop || true
   sed -E 's#(postgresql://[^:]+:)[^@]+@#\1***#g' "$BASE/pg.log" > "$EV/pg-server.log" 2>/dev/null || true
   ( cd "$SRC" && find . -type f -print0 | sort -z | xargs -0 sha256sum ) > "$EV/source-manifest-after.sha256"
-  cmp "$EV/source-manifest-before.sha256" "$EV/source-manifest-after.sha256" && echo "source manifest UNCHANGED"
+  cmp "$EV/session2-source-manifest-before.sha256" "$EV/source-manifest-after.sha256" && echo "source manifest UNCHANGED"
   rm -rf "$BASE"; { echo "PG-TEARDOWN $(date '+%F %T %Z')"; ss -ltn | grep ":$PORT " || echo "port $PORT closed"; ls -d /tmp/pg-p2125s3-r* 2>&1 || true; } | tee "$EV/pg-teardown.log"
   ;;
 *) echo usage; exit 1;;

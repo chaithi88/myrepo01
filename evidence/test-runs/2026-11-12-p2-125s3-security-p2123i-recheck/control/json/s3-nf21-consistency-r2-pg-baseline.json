@@ -1,0 +1,132 @@
+{
+ "driver": "pg",
+ "expect": "baseline",
+ "root": "/workspace/rideguard-wt-security-p2125s3-control/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "dv_x2": {
+   "tally": {
+    "guardian 500/201 rows=2 bodies=2": 4,
+    "delegate 201/201 rows=1 bodies=1": 6,
+    "guardian 201/201 rows=1 bodies=1": 7,
+    "delegate 201/500 rows=2 bodies=2": 3,
+    "delegate 500/201 rows=2 bodies=2": 3,
+    "guardian 201/500 rows=2 bodies=2": 1
+   },
+   "badRounds": 55
+  },
+  "NF21c": {
+   "steps": [
+    {
+     "step": "dv_x2: 55 violated: #0 5xx 500/INTERNAL,201/ok {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwoqpn72_hvu488\"} ; #0 non-201 500/INTERNAL,201/ok ; #0 inconsistent bodies {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwoqpn72_hvu488\"} | {\"approvedMethod\":\"staff_visual_id_check\",\"authorizationRevision\":1,\"driverPersonId\":\"0264f50f-9da0-400a-9dc5-523bc3d6f81f\",\"evidenceReference\":null,\"inferredFromObservation\":false,\"sessionMode\":\"ENHANCED_SEC ; #0 rows=2  outcomes={\"guardian 500/201 rows=2 bodies=2\":4,\"delegate 201/201 rows=1 bodies=1\":6,\"guardian 201/201 rows=1 bodies=1\":7,\"delegate 201/500 rows=2 bodies=2\":3,\"delegate 500/201 rows=2 bodies=2\":3,\"guardian 201/500 rows=2 bodies=2\":1}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "#0 5xx 500/INTERNAL,201/ok {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwoqpn72_hvu488\"} ; #0 non-201 500/INTERNAL,201/ok ; #0 inconsistent bodies {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwoqpn72_hvu488\"} | {\"approvedMethod\":\"staff_visual_id_check\",\"authorizationRevision\":1,\"driverPersonId\":\"0264f50f-9da0-400a-9dc5-523bc3d6f81f\",\"evidenceReference\":null,\"inferredFromObservation\":false,\"sessionMode\":\"ENHANCED_SEC ; #0 rows=2 ; #0 sequential replay 201/ok rows=2 ; #2 5xx 500/INTERNAL,201/ok {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwoqpn94_gvf9qo\"}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "dv_x4: 45 violated: #1 5xx 201/ok,500/INTERNAL,500/INTERNAL,201/ok {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwoqpno1_fg629o\"} ; #1 non-201 201/ok,500/INTERNAL,500/INTERNAL,201/ok ; #1 inconsistent bodies {\"approvedMethod\":\"staff_visual_id_check\",\"authorizationRevision\":1,\"driverPersonId\":\"c7a92ee0-8e25-44c7-9dfe-a6da2345903a\",\"evidenceReference\":null,\"inferredFromObservation\":false,\"sessionMode\":\"ENHANCED_SECURITY\",\"verificationId\":\"a36dd639-5453-4c1d-afb9-92a814762907\",\"visitId\":\"355d4de5-e3cc-4dac ; #1 rows=3  outcomes={\"guardian 201/201/201/201 rows=1 bodies=1\":3,\"delegate 201/500/500/201 rows=3 bodies=3\":2,\"guardian 201/201/201/500 rows=2 bodies=2\":1,\"delegate 201/201/500/201 rows=2 bodies=2\":3,\"guardian 201/201/500/500 rows=3 bodies=3\":2,\"delegate 500/500/201/201 rows=3 bodies=3\":1}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "#1 5xx 201/ok,500/INTERNAL,500/INTERNAL,201/ok {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwoqpno1_fg629o\"} ; #1 non-201 201/ok,500/INTERNAL,500/INTERNAL,201/ok ; #1 inconsistent bodies {\"approvedMethod\":\"staff_visual_id_check\",\"authorizationRevision\":1,\"driverPersonId\":\"c7a92ee0-8e25-44c7-9dfe-a6da2345903a\",\"evidenceReference\":null,\"inferredFromObservation\":false,\"sessionMode\":\"ENHANCED_SECURITY\",\"verificationId\":\"a36dd639-5453-4c1d-afb9-92a814762907\",\"visitId\":\"355d4de5-e3cc-4dac ; #1 rows=3 ; #1 sequential replay 201/ok rows=3 ; #2 5xx 201/ok,201/ok,201/ok,500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwoqpnol_03d0r6\"}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "dv_diffbody: 27 violated: #0 5xx 201/ok,500/INTERNAL ; #0 want exactly one 201 + one 409 KEY_REUSE got 201/ok,500/INTERNAL ; #0 rows=2 idem=1 ; #2 5xx 201/ok,500/INTERNAL  outcomes={\"201/ok + 500/INTERNAL\":9,\"201/ok + 409/IDEMPOTENCY_KEY_REUSE\":15}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "#0 5xx 201/ok,500/INTERNAL ; #0 want exactly one 201 + one 409 KEY_REUSE got 201/ok,500/INTERNAL ; #0 rows=2 idem=1 ; #2 5xx 201/ok,500/INTERNAL ; #2 want exactly one 201 + one 409 KEY_REUSE got 201/ok,500/INTERNAL ; #2 rows=2 idem=1",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "dv_diffperson: all rounds hold  outcomes={\"conc 201/ok+409/IDEMPOTENCY_KEY_REUSE\":7,\"conc 201/ok+422/DRIVER_PERSON_MISMATCH\":17}",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "qr_x2: 24 violated: #0 5xx 500/INTERNAL,200/ok {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwoqpof4_p5znvo\"} ; #0 not all 200/valid 500/INTERNAL,200/ok ; #0 inconsistent bodies {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwoqpof4_p5znvo\"} | {\"authorizationRevision\":1,\"consumed\":false,\"delegationId\":\"b1c78651-3231-4a62-8898-9ccce9eadef4\",\"message\":\"Presentation valid; not consumed\",\"reasonCode\":null,\"sessionId\":\"bbbb2222-2222-4222-8222-222222222201\",\"state\":\"active\",\"studentId\":\"44444444-4444-4444-8444-444444444404\",\"valid\":true,\"visitId\":\"bef0 ; #5 5xx 200/ok,500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwoqpogu_8096b1\"}  outcomes={\"500/200 bodies=2 parties=1\":5,\"200/200 bodies=1 parties=1\":16,\"200/500 bodies=2 parties=1\":3}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "#0 5xx 500/INTERNAL,200/ok {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwoqpof4_p5znvo\"} ; #0 not all 200/valid 500/INTERNAL,200/ok ; #0 inconsistent bodies {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwoqpof4_p5znvo\"} | {\"authorizationRevision\":1,\"consumed\":false,\"delegationId\":\"b1c78651-3231-4a62-8898-9ccce9eadef4\",\"message\":\"Presentation valid; not consumed\",\"reasonCode\":null,\"sessionId\":\"bbbb2222-2222-4222-8222-222222222201\",\"state\":\"active\",\"studentId\":\"44444444-4444-4444-8444-444444444404\",\"valid\":true,\"visitId\":\"bef0 ; #5 5xx 200/ok,500/INTERNAL {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwoqpogu_8096b1\"} ; #5 not all 200/valid 200/ok,500/INTERNAL ; #5 inconsistent bodies {\"authorizationRevision\":1,\"consumed\":false,\"delegationId\":\"d31363eb-9f17-48c6-b868-719e3b4abd64\",\"message\":\"Presentation valid; not consumed\",\"reasonCode\":null,\"sessionId\":\"bbbb2222-2222-4222-8222-222222222201\",\"state\":\"active\",\"studentId\":\"44444444-4444-4444-8444-444444444404\",\"valid\":true,\"visitId\":\"996d8008-9805-4802-bc56-3d5a34d11396\"} | {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "qr_x4: 27 violated: #0 5xx 200/ok,500/INTERNAL,200/ok,200/ok {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwoqpoo6_r20241\"} ; #0 not all 200/valid 200/ok,500/INTERNAL,200/ok,200/ok ; #0 inconsistent bodies {\"authorizationRevision\":1,\"consumed\":false,\"delegationId\":\"e06e3bfd-4286-46a0-bce5-30933ca923db\",\"message\":\"Presentation valid; not consumed\",\"reasonCode\":null,\"sessionId\":\"bbbb2222-2222-4222-8222-222222222201\",\"state\":\"active\",\"studentId\":\"44444444-4444-4444-8444-444444444404\",\"valid\":true,\"visitId\":\"33250770-a4d5-47e3-8e5d-9db9f9fe1575\"} | {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\", ; #1 5xx 500/INTERNAL,500/INTERNAL,200/ok,200/ok {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwoqpoos_4yxsds\"}  outcomes={\"200/500/200/200 bodies=2 parties=1\":1,\"500/500/200/200 bodies=3 parties=1\":1,\"200/200/500/200 bodies=2 parties=1\":2,\"200/200/500/500 bodies=3 parties=1\":1,\"500/200/200/200 bodies=2 parties=1\":1,\"200/200/200/200 bodies=1 parties=1\":3,\"200/500/500/500 bodies=4 parties=1\":1,\"200/500/500/200 bodies=3 parties=1\":1,\"500/200/500/200 bodies=3 parties=1\":1}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "#0 5xx 200/ok,500/INTERNAL,200/ok,200/ok {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwoqpoo6_r20241\"} ; #0 not all 200/valid 200/ok,500/INTERNAL,200/ok,200/ok ; #0 inconsistent bodies {\"authorizationRevision\":1,\"consumed\":false,\"delegationId\":\"e06e3bfd-4286-46a0-bce5-30933ca923db\",\"message\":\"Presentation valid; not consumed\",\"reasonCode\":null,\"sessionId\":\"bbbb2222-2222-4222-8222-222222222201\",\"state\":\"active\",\"studentId\":\"44444444-4444-4444-8444-444444444404\",\"valid\":true,\"visitId\":\"33250770-a4d5-47e3-8e5d-9db9f9fe1575\"} | {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\", ; #1 5xx 500/INTERNAL,500/INTERNAL,200/ok,200/ok {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwoqpoos_4yxsds\"} ; #1 not all 200/valid 500/INTERNAL,500/INTERNAL,200/ok,200/ok ; #1 inconsistent bodies {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwoqpoos_4yxsds\"} | {\"code\":\"INTERNAL\",\"message\":\"Unexpected server error\",\"requestId\":\"req_mwoqpoos_l70ykw\"} | {\"authorizationRevision\":1,\"consumed\":false,\"delegationId\":\"32e800ce-47ce-4089-b0d6-5f017a382419\",\"message\":\"Presentation valid; not consumed\",\"reasonCode\":null,\"sessionId\":\"bbbb2222-2222-4222-8222-222222222201\",\"sta",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "qr_diffbody: 14 violated: #2 5xx 200/valid:false:WRONG_SCOPE,500/INTERNAL ; #2 unexpected 200/valid:false:WRONG_SCOPE,500/INTERNAL ; #5 5xx 200/valid:false:WRONG_SCOPE,500/INTERNAL ; #5 unexpected 200/valid:false:WRONG_SCOPE,500/INTERNAL  outcomes={\"200/ok + 409/IDEMPOTENCY_KEY_REUSE\":7,\"200/valid:false:WRONG_SCOPE + 409/IDEMPOTENCY_KEY_REUSE\":10,\"200/valid:false:WRONG_SCOPE + 500/INTERNAL\":7}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "#2 5xx 200/valid:false:WRONG_SCOPE,500/INTERNAL ; #2 unexpected 200/valid:false:WRONG_SCOPE,500/INTERNAL ; #5 5xx 200/valid:false:WRONG_SCOPE,500/INTERNAL ; #5 unexpected 200/valid:false:WRONG_SCOPE,500/INTERNAL ; #7 5xx 200/valid:false:WRONG_SCOPE,500/INTERNAL ; #7 unexpected 200/valid:false:WRONG_SCOPE,500/INTERNAL",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "dv_replay_after_rtc: all rounds hold  outcomes={\"403/403/403/403\":24}",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "dv_x4": {
+   "tally": {
+    "guardian 201/201/201/201 rows=1 bodies=1": 3,
+    "delegate 201/500/500/201 rows=3 bodies=3": 2,
+    "guardian 201/201/201/500 rows=2 bodies=2": 1,
+    "delegate 201/201/500/201 rows=2 bodies=2": 3,
+    "guardian 201/201/500/500 rows=3 bodies=3": 2,
+    "delegate 500/500/201/201 rows=3 bodies=3": 1
+   },
+   "badRounds": 45
+  },
+  "dv_diffbody": {
+   "tally": {
+    "201/ok + 500/INTERNAL": 9,
+    "201/ok + 409/IDEMPOTENCY_KEY_REUSE": 15
+   },
+   "badRounds": 27
+  },
+  "dv_diffperson": {
+   "tally": {
+    "conc 201/ok+409/IDEMPOTENCY_KEY_REUSE": 7,
+    "conc 201/ok+422/DRIVER_PERSON_MISMATCH": 17
+   },
+   "badRounds": 0
+  },
+  "qr_x2": {
+   "tally": {
+    "500/200 bodies=2 parties=1": 5,
+    "200/200 bodies=1 parties=1": 16,
+    "200/500 bodies=2 parties=1": 3
+   },
+   "badRounds": 24
+  },
+  "qr_x4": {
+   "tally": {
+    "200/500/200/200 bodies=2 parties=1": 1,
+    "500/500/200/200 bodies=3 parties=1": 1,
+    "200/200/500/200 bodies=2 parties=1": 2,
+    "200/200/500/500 bodies=3 parties=1": 1,
+    "500/200/200/200 bodies=2 parties=1": 1,
+    "200/200/200/200 bodies=1 parties=1": 3,
+    "200/500/500/500 bodies=4 parties=1": 1,
+    "200/500/500/200 bodies=3 parties=1": 1,
+    "500/200/500/200 bodies=3 parties=1": 1
+   },
+   "badRounds": 27
+  },
+  "qr_diffbody": {
+   "tally": {
+    "200/ok + 409/IDEMPOTENCY_KEY_REUSE": 7,
+    "200/valid:false:WRONG_SCOPE + 409/IDEMPOTENCY_KEY_REUSE": 10,
+    "200/valid:false:WRONG_SCOPE + 500/INTERNAL": 7
+   },
+   "badRounds": 14
+  },
+  "dv_replay_after_rtc": {
+   "tally": {
+    "403/403/403/403": 24
+   },
+   "badRounds": 0
+  }
+ }
+}

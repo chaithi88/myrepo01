@@ -1,3 +1,4 @@
+// r2 2026-11-20: audit count query casts visit_party.id to TEXT (pg/PGlite 42883 text=uuid harness error in the Nov-12 run).
 /** P2-125s3 (independent of Backend's P2-123i runs): NF-21 same-key retry CONSISTENCY, plus the beforeReplay -> assertDriverPersonBound path (P2-123e interplay).
  * Backend's/our earlier same-key matrix asserted only "no 5xx, <=1 effect". Here each round also asserts:
  *   - every concurrent response is a 2xx with the SAME body (modulo the `replay` flag) and the verificationId names the single stored row
@@ -36,7 +37,7 @@ async function delegateRaw() {
 
 describe(`P2-125s3 NF-21 same-key consistency (${DRIVER}, ${FIXED ? 'fixed' : 'baseline'})`, { concurrency: 1 }, () => {
   before(async () => { await openCtx(); await setMode('ENHANCED_SECURITY'); });
-  after(async () => { note(`TALLY ${JSON.stringify(tally)}`); await closeCtx('s3-nf21-consistency'); });
+  after(async () => { note(`TALLY ${JSON.stringify(tally)}`); await closeCtx('s3-nf21-consistency-r2'); });
 
   for (const ways of [2, 4] as const) {
     it(`driver-verifications same-key x${ways}: identical bodies, 1 row/1 idem/1 audit, 0 5xx (${ways === 2 ? N2 : N4} rounds)`, async () => {
@@ -110,7 +111,7 @@ describe(`P2-125s3 NF-21 same-key consistency (${DRIVER}, ${FIXED ? 'fixed' : 'b
         const f = await delegateRaw(); const k = randomUUID(); const body = { opaqueToken: f.tok, visitId: f.visit };
         const rs = await Promise.all(Array.from({ length: ways }, async () => { await jit(); return post('/v1/qr-presentations/validate', VER, body, k); }));
         const bodies = new Set(rs.map(norm)); const parties = await db().all(`SELECT delegation_id, guardian_user_id FROM visit_party WHERE visit_id=?`, [f.visit]);
-        const aud = await count(`SELECT COUNT(*) AS c FROM audit_event WHERE action='visit_party.qr_validate_record' AND entity_id IN (SELECT id FROM visit_party WHERE visit_id=?)`, [f.visit]);
+        const aud = await count(`SELECT COUNT(*) AS c FROM audit_event WHERE action='visit_party.qr_validate_record' AND entity_id IN (SELECT CAST(id AS TEXT) FROM visit_party WHERE visit_id=?)`, [f.visit]);
         bump(T, `${rs.map((r) => r.statusCode).join('/')} bodies=${bodies.size} parties=${parties.length}`);
         if (rs.some((r) => r.statusCode >= 500)) bad(acc, n, `5xx ${rs.map(cm).join(',')} ${String(rs.find((r) => r.statusCode >= 500)?.body).slice(0, 120)}`);
         if (rs.some((r) => r.statusCode !== 200 || r.json().valid !== true)) bad(acc, n, `not all 200/valid ${rs.map(cm).join(',')}`);
