@@ -1,0 +1,27 @@
+# 2026-11-20 03:27:07 CST static checks at 23f16cb2
+## retention/purge: DELETE/TRUNCATE on audit_event in src, migrations, schema (expect none)
+NONE
+## new migrations since 86c7b76f
+(empty = none)
+## 0019 unchanged vs 86c7b76f
+(empty = unchanged)
+## C10 forbiddenPayloadKeys widened in contracts?
+['claimToken', 'acceptToken', 'opaqueToken', 'tokenHash', 'token_hash', 'accept_token_hash', 'delegateName', 'delegate_name', 'delegateContact', 'delegate_contact', 'guardianUserId', 'guardian_user_id', 'note', 'permissions', 'plate', 'custodyDetail']
+## C13 invitation sweep ORDER BY
+3:  // P2-123j / P2-120f AU-1: per-row SELECT + CAS (no bulk UPDATE). Audit only when
+15:      `SELECT id, tenant_id, school_id, version, state, expires_at
+16:       FROM guardian_invitation
+## C11 delegation-route release.reserve studentId source
+718:    studentId: body.studentId,
+751:      studentId: body.studentId,
+782:      studentId: body.studentId,
+800:    studentId: body.studentId,
+947:      studentId: commitStudentId,
+1018:      studentId: commitStudentId,
+## C9 /audit-events redaction (expect none = Q-AUD-READ open)
+(empty = unchanged)
+## C12 AU-3 decision doc
+## C2/C3 revision invariant writers
+services/cloud-api/src/services/delegationService.ts:507:      `UPDATE delegation SET state = 'revoked', version = ?, authorization_revision = authorization_revision + 1
+## AR-1/2/3 (P2-120f items 1-6 HELD): verificationService unchanged
+(empty = unchanged)
