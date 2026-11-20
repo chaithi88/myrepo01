@@ -1,0 +1,33 @@
+P2-123j Step A — NF-22 / NF-23 live rerun
+Recorded: 2026-11-20 02:57:50 CST (America/Chicago UTC-6)
+Worktree: /workspace/rideguard-wt-backend-P2-123j
+Branch: task/P2-123j-nf22-nf23
+Base main: e5b5bc3fd31b48c88b12cb91793cdb517b2cbadf (local main tip, unchanged since 2026-11-12)
+Product: 8e7fee31e1d4b43f201eb79749aa7243f6665723 (NF-22/NF-23, 2026-11-12 18:58:21 CST)
+Type-only follow-up: 3f6981a7b9ee129e3a29bb1638b5866e55d8e1d3 (DelegationRow.version for tsc, 2026-11-20 02:56:02 CST)
+Throwaway pg: 127.0.0.1:55410 (PostgreSQL 18.4), prefix rg_sec_p2125s2 for 125s2 probes
+Contracts already_committed: present (no gap). RevokeDelegationResponse enum + staffAlertRecommended + alreadyCommittedRelease.
+
+NF-22 lost-updates (false 200/confirmed when commit won):
+  before e5b5bc3f  sql.js 0/48  PGlite 0/48  TCP pg 6/120  (02:56:26–02:56:55 CST)
+  after  8e7fee31  sql.js 0/48  PGlite 0/48  TCP pg 0/120  (02:53:24–02:53:47 CST)
+  after pg already_committed when commit won: 3 (commitD) + 9 (commitP); 0 5xx; 0 commit on a revoked grant.
+
+NF-23 concurrent mints (6 rounds × 12, live presentations / dup key_version rounds):
+  before e5b5bc3f  sql.js 1×6 dups 0/6  PGlite 1×6 dups 0/6  TCP pg 12×6 dups 6/6  (02:56:30–02:57:17 CST)
+  after  8e7fee31  sql.js 1×6 dups 0/6  PGlite 1×6 dups 0/6  TCP pg 1×6 dups 0/6  (02:53:52–02:54:25 CST)
+
+nf23-refuse concurrent (minted=12, live / stillValid / 5xx):
+  before  sql.js 1/1/false  PGlite 1/1/false  TCP pg 7/7/false  (02:57:17–02:57:20 CST)
+  after   sql.js 1/1/false  PGlite 1/1/false  TCP pg 1/1/false  (02:54:51–02:54:55 CST)
+
+p2-004 sql.js revoke vs commit: 2/2 pass 02:55:13–02:55:14 CST (official). Misconfig attempt in after/env-misconfig/.
+
+tsc: cloud-api fail at 8e7fee31 02:55:14–02:55:15 CST (missing version on local DelegationRow). After 3f6981a7, domain + device-adapters + cloud-api typecheck EXIT 0 at 02:55:59–02:56:02 CST. Root typecheck still fails in services/edge (pre-existing, out of scope).
+
+contracts npm test: passed=255 failed=0  02:55:15–02:55:16 CST.
+
+Probe file-level fail 1 on authz-revision / lazy-expiry is process.exitCode=3 from known open findings (T6/T7/T8 or A1/A2/B2/B4/B5/B7/B9), same before and after, out of scope.
+
+AU WIP stashed 02:51:13 CST; leftover own pg 55400 torn down 02:51:23 CST. pg 55410 kept for Step B. No demo ports or rideguard_cloud. No contract, schema, route, role, tests/state-machine, or QA acceptance edits.
+Handoff: evidence/handoffs/TASK-P2-123j-nf-backend.md

@@ -1,0 +1,415 @@
+{
+ "driver": "pglite",
+ "expect": "fixed",
+ "root": "/workspace/rideguard-wt-backend-P2-123j-nf-before/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "T1": {
+   "steps": [
+    {
+     "step": "reserve rev=0 vs grant rev 1",
+     "verdict": "PASS",
+     "detail": "409/STALE_AUTHORIZATION want 409/STALE_AUTHORIZATION",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "reserve rev=2 vs grant rev 1",
+     "verdict": "PASS",
+     "detail": "409/STALE_AUTHORIZATION want 409/STALE_AUTHORIZATION",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "reserve rev=99 vs grant rev 1",
+     "verdict": "PASS",
+     "detail": "409/STALE_AUTHORIZATION want 409/STALE_AUTHORIZATION",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "reserve rev=-1 vs grant rev 1",
+     "verdict": "PASS",
+     "detail": "409/STALE_AUTHORIZATION want 409/STALE_AUTHORIZATION",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "non-integer 1.5 -> not 5xx (409/STALE_AUTHORIZATION)",
+     "verdict": "PASS",
+     "detail": "409/STALE_AUTHORIZATION",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "reserve rev=1 -> 200 (200/ok)",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "stored reservation revision == grant revision (server value equal at check time)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "T2": {
+   "steps": [
+    {
+     "step": "delegate party reserve rev=2 refused",
+     "verdict": "PASS",
+     "detail": "409/STALE_AUTHORIZATION want 409/STALE_AUTHORIZATION",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "delegate reserve omitted rev -> 200 (200/ok)",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "omitted -> stored = grant revision (1)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "guardian party reserve with rev=99 -> 200, value ignored (200/ok)",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "guardian reservation stores 0 (client value never persisted)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "T3": {
+   "steps": [
+    {
+     "step": "delegation: commit after grant revision moved 1->2 refused",
+     "verdict": "PASS",
+     "detail": "409/STALE_AUTHORIZATION want 409/STALE_AUTHORIZATION,VERSION_CONFLICT,STALE_REVISION",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "delegation: grant not consumed",
+     "verdict": "PASS",
+     "detail": "{\"state\":\"active\",\"version\":1,\"rev\":2,\"c\":null}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "party: commit after grant revision moved 1->2 refused",
+     "verdict": "PASS",
+     "detail": "409/STALE_AUTHORIZATION want 409/STALE_AUTHORIZATION,VERSION_CONFLICT,STALE_REVISION",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "party: grant not consumed",
+     "verdict": "PASS",
+     "detail": "{\"state\":\"active\",\"version\":1,\"rev\":2,\"c\":null}",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "T4": {
+   "steps": [
+    {
+     "step": "delegation: creator revoke -> 200 (200/ok)",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "delegation: revoke bumped revision to 2",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "delegation: commit of the pre-revoke reservation refused",
+     "verdict": "PASS",
+     "detail": "409/GRANT_REVOKED want 409/GRANT_REVOKED,GRANT_NOT_ACTIVE,STALE_AUTHORIZATION,VISIT_MISMATCH",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "delegation: grant still revoked, never consumed",
+     "verdict": "PASS",
+     "detail": "{\"state\":\"revoked\",\"version\":2,\"rev\":2,\"c\":null}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "delegation: new reserve with the OLD revision 1 refused",
+     "verdict": "PASS",
+     "detail": "409/VISIT_MISMATCH want 409/STALE_AUTHORIZATION,GRANT_NOT_ACTIVE,GRANT_REVOKED,VISIT_MISMATCH",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "delegation: new reserve with the CURRENT revision 2 refused (state, not revision, blocks)",
+     "verdict": "PASS",
+     "detail": "409/VISIT_MISMATCH want 409/GRANT_NOT_ACTIVE,GRANT_REVOKED,VISIT_MISMATCH",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "party: creator revoke -> 200 (200/ok)",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "party: revoke bumped revision to 2",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "party: commit of the pre-revoke reservation refused",
+     "verdict": "PASS",
+     "detail": "409/VISIT_MISMATCH want 409/GRANT_REVOKED,GRANT_NOT_ACTIVE,STALE_AUTHORIZATION,VISIT_MISMATCH",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "party: grant still revoked, never consumed",
+     "verdict": "PASS",
+     "detail": "{\"state\":\"revoked\",\"version\":2,\"rev\":2,\"c\":null}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "party: new reserve with the OLD revision 1 refused",
+     "verdict": "PASS",
+     "detail": "409/VISIT_MISMATCH want 409/STALE_AUTHORIZATION,GRANT_NOT_ACTIVE,GRANT_REVOKED,VISIT_MISMATCH",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "party: new reserve with the CURRENT revision 2 refused (state, not revision, blocks)",
+     "verdict": "PASS",
+     "detail": "409/VISIT_MISMATCH want 409/GRANT_NOT_ACTIVE,GRANT_REVOKED,VISIT_MISMATCH",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "handoff after revoke (verification 403/AUTHORIZATION_INVALID) refused 403, dismissal unchanged",
+     "verdict": "PASS",
+     "detail": "403/DRIVER_VERIFICATION_REQUIRED",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "T5": {
+   "steps": [
+    {
+     "step": "commit after creator restricted refused",
+     "verdict": "PASS",
+     "detail": "409/VISIT_MISMATCH want 403|409",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "reserve with the correct revision after creator restricted refused",
+     "verdict": "PASS",
+     "detail": "409/VISIT_MISMATCH want 403|409",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "T6": {
+   "steps": [
+    {
+     "step": "verification with forged revision 99 (grant rev 1) is refused",
+     "verdict": "FINDING",
+     "detail": "201/ok"
+    },
+    {
+     "step": "verification with forged revision 0 (grant rev 1) is refused",
+     "verdict": "FINDING",
+     "detail": "201/ok"
+    },
+    {
+     "step": "verification with forged revision -5 (grant rev 1) is refused",
+     "verdict": "FINDING",
+     "detail": "201/ok"
+    },
+    {
+     "step": "person_ref is server-resolved (== delegation id) regardless of the forged revision (no relabel)",
+     "verdict": "PASS",
+     "detail": "{\"person_ref\":\"315c7f0b-5611-4f47-8cf2-d3d942a10df5\",\"rev\":99}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "stored revision equals the forged client value 99 (documents the gap)",
+     "verdict": "PASS",
+     "detail": "{\"person_ref\":\"315c7f0b-5611-4f47-8cf2-d3d942a10df5\",\"rev\":99}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "verification list echo",
+     "verdict": "N/A",
+     "detail": "listVerificationsForVisit (verificationService.ts:116) has no route in register.ts: the stored revision is never returned except in the POST response itself"
+    },
+    {
+     "step": "handoff with a verification whose revision != committed revision -> 403 DRIVER_VERIFICATION_REQUIRED",
+     "verdict": "PASS",
+     "detail": "403/DRIVER_VERIFICATION_REQUIRED",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "control: honest revision 1 -> verification 201/ok + handoff 200/ok",
+     "verdict": "PASS",
+     "detail": "201/ok 200/ok",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "T7": {
+   "steps": [
+    {
+     "step": "guardian-party verification with revision 12345 stores a server value (0/null) or is refused (observed 201/ok)",
+     "verdict": "FINDING",
+     "detail": "201/ok"
+    },
+    {
+     "step": "guardian handoff succeeds irrespective of revision (not compared, per OpenAPI) (200/ok)",
+     "verdict": "PASS",
+     "detail": "200/ok",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "T8": {
+   "steps": [
+    {
+     "step": "verification authorizationRevision=1.5 is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 500/INTERNAL stored=-)",
+     "verdict": "FINDING",
+     "detail": "500/INTERNAL"
+    },
+    {
+     "step": "verification authorizationRevision=2^31 is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 500/INTERNAL stored=-)",
+     "verdict": "FINDING",
+     "detail": "500/INTERNAL"
+    },
+    {
+     "step": "verification authorizationRevision=2^53 is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 500/INTERNAL stored=-)",
+     "verdict": "FINDING",
+     "detail": "500/INTERNAL"
+    },
+    {
+     "step": "verification authorizationRevision=\"Infinity\" is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 500/INTERNAL stored=-)",
+     "verdict": "FINDING",
+     "detail": "500/INTERNAL"
+    },
+    {
+     "step": "verification authorizationRevision=\"1e400\" is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 500/INTERNAL stored=-)",
+     "verdict": "FINDING",
+     "detail": "500/INTERNAL"
+    },
+    {
+     "step": "verification authorizationRevision=\"\" is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 201/ok stored=0)",
+     "verdict": "FINDING",
+     "detail": "201/ok"
+    },
+    {
+     "step": "verification authorizationRevision=true is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 201/ok stored=1)",
+     "verdict": "FINDING",
+     "detail": "201/ok"
+    },
+    {
+     "step": "verification authorizationRevision=[7] is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 201/ok stored=7)",
+     "verdict": "FINDING",
+     "detail": "201/ok"
+    },
+    {
+     "step": "verification authorizationRevision=\"7\" is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 201/ok stored=7)",
+     "verdict": "FINDING",
+     "detail": "201/ok"
+    },
+    {
+     "step": "verification authorizationRevision=null is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 400/INVALID_VERIFICATION stored=-)",
+     "verdict": "PASS",
+     "detail": "400/INVALID_VERIFICATION"
+    },
+    {
+     "step": "verification authorizationRevision=\"abc\" is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 400/INVALID_VERIFICATION stored=-)",
+     "verdict": "PASS",
+     "detail": "400/INVALID_VERIFICATION"
+    }
+   ],
+   "matrix": [
+    "1.5=>500/INTERNAL stored=-",
+    "2^31=>500/INTERNAL stored=-",
+    "2^53=>500/INTERNAL stored=-",
+    "\"Infinity\"=>500/INTERNAL stored=-",
+    "\"1e400\"=>500/INTERNAL stored=-",
+    "\"\"=>201/ok stored=0",
+    "true=>201/ok stored=1",
+    "[7]=>201/ok stored=7",
+    "\"7\"=>201/ok stored=7",
+    "null=>400/INVALID_VERIFICATION stored=-",
+    "\"abc\"=>400/INVALID_VERIFICATION stored=-"
+   ]
+  },
+  "T9": {
+   "steps": [
+    {
+     "step": "first verification 201/ok",
+     "verdict": "PASS",
+     "detail": "201/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay of key with revision 99 -> 409 IDEMPOTENCY_KEY_REUSE, no write (observed 409/IDEMPOTENCY_KEY_REUSE; changed none)",
+     "verdict": "PASS",
+     "detail": "409/IDEMPOTENCY_KEY_REUSE",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "exact replay returns the original verification (201/ok)",
+     "verdict": "PASS",
+     "detail": "201/ok",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "audit row exists for the verification and carries no authorization revision field",
+     "verdict": "PASS",
+     "detail": "{\"before_state\":null,\"after_state\":null,\"reason\":null}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "reserve same key different revision -> 409 IDEMPOTENCY_KEY_REUSE (409/IDEMPOTENCY_KEY_REUSE)",
+     "verdict": "PASS",
+     "detail": "200/ok 409/IDEMPOTENCY_KEY_REUSE",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "T10": {
+   "steps": [
+    {
+     "step": "48 racing pairs: no 5xx, no commit on a revoked grant (0 violations)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ],
+   "tally": {
+    "revoke-vs-reserveD: revoke=200/confirmed op=409/VISIT_MISMATCH end=revoked": 6,
+    "revoke-vs-reserveP: revoke=200/confirmed op=409/VISIT_MISMATCH end=revoked": 6,
+    "revoke-vs-commitD: revoke=200/confirmed op=409/GRANT_REVOKED end=revoked": 6,
+    "revoke-vs-commitP: revoke=200/confirmed op=409/VISIT_MISMATCH end=revoked": 6,
+    "revoke-vs-reserveD: revoke=200/confirmed op=200/ok end=revoked": 6,
+    "revoke-vs-reserveD: reservation-on-revoked-grant-exists -> commit 409/GRANT_REVOKED": 6,
+    "revoke-vs-reserveP: revoke=200/confirmed op=200/ok end=revoked": 6,
+    "revoke-vs-reserveP: reservation-on-revoked-grant-exists -> commit 409/VISIT_MISMATCH": 6,
+    "revoke-vs-commitD: revoke=409/VERSION_CONFLICT op=200/ok end=consumed": 2,
+    "revoke-vs-commitP: revoke=200/already_committed op=200/ok end=consumed": 6,
+    "revoke-vs-commitD: revoke=200/already_committed op=200/ok end=consumed": 4
+   }
+  },
+  "NF22": {
+   "steps": [
+    {
+     "step": "48 racing pairs: a revoke that answers 200/confirmed implies the grant is revoked (spec 05:26: if commit wins the parent must see already_committed) - 0 lost-update responses",
+     "verdict": "PASS",
+     "detail": ""
+    }
+   ]
+  }
+ }
+}
