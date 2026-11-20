@@ -17,11 +17,15 @@ import {
   startStandardSession,
   type Harness,
 } from './helpers.ts';
+import { observedAtOnSchoolDate, schoolDatesFromSeed } from './school-dates-from-seed.ts';
 
 let h: Harness;
+/** Unused school-days after the latest seed date (not wall-clock literals). */
+let days: string[];
 
 before(async () => {
   h = await openHarness();
+  days = (await schoolDatesFromSeed(h.db, IDS.schoolOak, 5)).derived;
 });
 
 after(async () => {
@@ -30,12 +34,12 @@ after(async () => {
 
 describe('INV-08 duplicate arrival / observation (SIMULATED)', () => {
   it('duplicate deviceId+deviceSequence returns duplicate:true and does not create a second visit', async () => {
-    const sessionId = await startStandardSession(h.app, '2026-10-02', 'w1010-dup');
+    const sessionId = await startStandardSession(h.app, days[0], 'w1010-dup');
     const payload = {
       sessionId,
       deviceId: 'sim-lpr-qa-dup',
       deviceSequence: 77,
-      observedAt: '2026-10-02T21:00:00.000Z',
+      observedAt: observedAtOnSchoolDate(days[0]),
       laneId: 'L1',
       observationType: 'lpr',
       plateNormalized: 'SYN001',
@@ -91,7 +95,7 @@ describe('INV-03 wrong school / tenant scope (SIMULATED)', () => {
   });
 
   it('Pine actor cannot ingest into Oak session', async () => {
-    const sessionId = await startStandardSession(h.app, '2026-10-03', 'w1010-xschool');
+    const sessionId = await startStandardSession(h.app, days[1], 'w1010-xschool');
     const res = await inject(h.app, 'POST', '/v1/observations', {
       actorId: IDS.userPineRcc,
       schoolId: IDS.schoolPine,
@@ -100,7 +104,7 @@ describe('INV-03 wrong school / tenant scope (SIMULATED)', () => {
         sessionId,
         deviceId: 'sim-lpr-xschool',
         deviceSequence: 1,
-        observedAt: '2026-10-03T21:00:00.000Z',
+        observedAt: observedAtOnSchoolDate(days[1]),
         laneId: 'L1',
         observationType: 'lpr',
         plateNormalized: 'SYN001',
@@ -112,7 +116,7 @@ describe('INV-03 wrong school / tenant scope (SIMULATED)', () => {
   });
 
   it('cannot attach Pine student to Oak visit', async () => {
-    const sessionId = await startStandardSession(h.app, '2026-10-04', 'w1010-xstudent');
+    const sessionId = await startStandardSession(h.app, days[2], 'w1010-xstudent');
     const visit = await inject(h.app, 'POST', '/v1/visits', {
       actorId: IDS.userOakRcc,
       schoolId: IDS.schoolOak,
@@ -137,7 +141,7 @@ describe('Stale version / optimistic concurrency (SIMULATED)', () => {
       idem: 'w1010-stale-create',
       body: {
         schoolId: IDS.schoolOak,
-        schoolDate: '2026-10-05',
+        schoolDate: days[3],
         mode: 'STANDARD',
         policyRevision: 1,
       },
@@ -207,7 +211,7 @@ describe('Blocked / held denial (SIMULATED)', () => {
       idem: 'w1010-bay',
       body: {
         schoolId: IDS.schoolOak,
-        schoolDate: '2026-10-06',
+        schoolDate: days[4],
         mode: 'STANDARD',
         policyRevision: 1,
         bayId: 'bay-9',

@@ -7,11 +7,15 @@ import {linkedGuardianFixture} from './p2-126/positive-fixture.ts';
 import assert from 'node:assert/strict';
 import { describe, it, before, after } from 'node:test';
 import { IDS, closeHarness, inject, openHarness, type Harness } from './helpers.ts';
+import { schoolDatesFromSeed } from './school-dates-from-seed.ts';
 
 let h: Harness;
+/** Unused school-day after the latest seed date (not a wall-clock literal). */
+let schoolDate: string;
 
 before(async () => {
   h = await openHarness();
+  schoolDate = (await schoolDatesFromSeed(h.db, IDS.schoolOak, 1)).derived[0];
 });
 
 after(async () => {
@@ -26,7 +30,7 @@ describe('T01 Standard single child happy path (SIMULATED)', () => {
       idem: 't01-sess-create',
       body: {
         schoolId: IDS.schoolOak,
-        schoolDate: '2026-09-17',
+        schoolDate,
         mode: 'STANDARD',
         policyRevision: 1,
       },
