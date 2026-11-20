@@ -1,0 +1,34 @@
+# RUN 2026-11-20 03:40:44 CST probe=tests/security/p2-125s-r2-nf14.test.mts driver=pg expect=fixed target=d4c57244 root=/workspace/rideguard-wt-security-p2125s4/services/cloud-api
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s","file":"/workspace/rideguard-wt-security-p2125s4/tests/security/p2-125s-r2-nf14.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55895,"urlHost":"127.0.0.1","urlPort":55895,"url":"postgresql://rgsec:***@127.0.0.1:55895/rg_sec_p2125s_s4_fe0578a6012a4f65","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55895,"current_database":"rg_sec_p2125s_s4_fe0578a6012a4f65","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-20T09:40:44.957Z"}
+R2[pg/fixed] opened pg root=/workspace/rideguard-wt-security-p2125s4/services/cloud-api
+R2[pg/fixed] NF14 wrong person (another guardian) FRESH 422/DRIVER_PERSON_MISMATCH and REPLAY 422/DRIVER_PERSON_MISMATCH both refused 422, no driver_verification row => PASS 422/DRIVER_PERSON_MISMATCH 422/DRIVER_PERSON_MISMATCH ch=
+R2[pg/fixed] NF14 right person FRESH 201/ok + REPLAY 201/ok: identical verificationId, exactly one row, person_ref = guardian => PASS 201/ok 201/ok
+R2[pg/fixed] NF14 same key + DIFFERENT person -> 409 IDEMPOTENCY_KEY_REUSE, no write (observed 409/IDEMPOTENCY_KEY_REUSE changed=none) => PASS 409/IDEMPOTENCY_KEY_REUSE 
+R2[pg/fixed] NF14 delegate party: creator guardian id as person refused (observed 422/DRIVER_PERSON_MISMATCH), no row => PASS 422/DRIVER_PERSON_MISMATCH 
+R2[pg/fixed] NF14 delegate party: the delegation id as person accepted (201/ok), stored person_ref = delegation id => PASS 201/ok
+▶ P2-125s NF-14 replay + race (pg, fixed)
+  ✔ replay: wrong person refused (fresh + replay, no row); right person cached replay identical; same key + other person -> 409 key reuse (108.476812ms)
+R2[pg/fixed] NF14 after takeover: REPLAY of old delegate verification key 422/DRIVER_PERSON_MISMATCH and FRESH delegate-person verify 422/DRIVER_PERSON_MISMATCH are refused 4xx; no new verification/party write => PASS 422/DRIVER_PERSON_MISMATCH 422/DRIVER_PERSON_MISMATCH ch=
+R2[pg/fixed] NF14 after takeover the GUARDIAN person is accepted (201/ok) and stored as the guardian => PASS 201/ok
+R2[pg/fixed] NF14 party is the guardian only (never relabelled back to the delegate by the replay) => PASS [{"guardian_user_id":"910ad24f-4341-4acf-bfa6-a38a8671ccfb","delegation_id":null}]
+  ✔ replay after party change (delegate -> guardian takeover): old delegate-bound verification key replay and fresh delegate-person verify refused; guardian person accepted (49.520708ms)
+R2[pg/fixed] NF14R rep2 same-key replay race 24x2: exactly one row, all 201 same id (or in-flight 409), no 5xx; outcomes={"201/201":24} => PASS 
+R2[pg/fixed] NF14R rep3 same-key replay race 12x3: exactly one row, all 201 same id (or in-flight 409), no 5xx; outcomes={"201/201/201":12} => PASS 
+  ✔ race: same key x2 (24) / x3 (12) (538.135697ms)
+R2[pg/fixed] NF14R wr2 wrong-person vs right-person race 24x2 (guardian+delegate parties): wrong refused 422 + wrote nothing, exactly one row bound to the recorded person; outcomes={"guardian: wrong=422 right=201":12,"delegate: wrong=422 right=201":12} => PASS 
+R2[pg/fixed] NF14R wr3 wrong-person vs right-person race 12x3 (guardian+delegate parties): wrong refused 422 + wrote nothing, exactly one row bound to the recorded person; outcomes={"guardian: wrong=422/422 right=201":6,"delegate: wrong=422/422 right=201":6} => PASS 
+  ✔ race: wrong vs right person x2 (24) / x3 (12) (499.062089ms)
+R2[pg/fixed] NF14R tk3 takeover vs verify(delegate) vs verify(guardian) 12x3: single guardian party; writes == accepted verifies; no guardian-bound verification predates the guardian party; no 5xx; outcomes={"takeover=200 verifyDelegate=403 verifyGuardian=201":1,"takeover=200 verifyDelegate=422 verifyGuardian=422":3,"takeover=200 verifyDelegate=403 verifyGuardian=422":4,"takeover=200 verifyDelegate=422 verifyGuardian=201":4} => PASS 
+R2[pg/fixed] TALLY {"rep2":{"201/201":24},"rep3":{"201/201/201":12},"wr2":{"guardian: wrong=422 right=201":12,"delegate: wrong=422 right=201":12},"wr3":{"guardian: wrong=422/422 right=201":6,"delegate: wrong=422/422 right=201":6},"tk3":{"takeover=200 verifyDelegate=403 verifyGuardian=201":1,"takeover=200 verifyDelegate=422 verifyGuardian=422":3,"takeover=200 verifyDelegate=403 verifyGuardian=422":4,"takeover=200 verifyDelegate=422 verifyGuardian=201":4}}
+R2[pg/fixed] BAD(0)=[]
+  ✔ race: takeover vs delegate-verify vs guardian-verify x3 (12) (275.815343ms)
+✔ P2-125s NF-14 replay + race (pg, fixed) (1764.531576ms)
+ℹ tests 5
+ℹ suites 1
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1974.407841
+# EXIT 0 2026-11-20 03:40:46 CST

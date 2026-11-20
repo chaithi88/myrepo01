@@ -1,0 +1,32 @@
+# RUN 2026-11-20 03:36:57 CST probe=tests/security/p2-125s3/p2-125s3-lockstress.test.mts driver=sqljs expect=fixed target=d4c57244 root=/workspace/rideguard-wt-security-p2125s4/services/cloud-api
+S3LK[sqljs/fixed] opened sqljs root=/workspace/rideguard-wt-security-p2125s4/services/cloud-api
+S3LK[sqljs/fixed] hex student X=abcdefab-cdef-4abc-8def-abcdefabcd01 UPPER=ABCDEFAB-CDEF-4ABC-8DEF-ABCDEFABCD01
+S3LK[sqljs/fixed] STRESS rounds=90 hangs=0 invariantViolations=0 5xxOr40P01Rounds=0
+S3LK[sqljs/fixed] NF20 s3 stress 90 rounds incl reserve/takeover: 0 5xx / 0 40P01 (rounds=0) => PASS 
+S3LK[sqljs/fixed] !!! STRESS s3 stress invariants rounds=90 (>=160) hangs=0: 
+S3LK[sqljs/fixed] STRESS s3 stress invariants rounds=90 (>=160) hangs=0 => FAIL 
+▶ P2-125s3 lock stress incl. reserve/takeover + lock-key derivation (sqljs, fixed) STRESS=90
+  ✔ mixed crossed-order stress >= 160 rounds: k0 authorized(RTC/confirm/hold/commitReplay/neutralReserve lower+UPPER/verify/takeover) k1 live delegate(reserveD lower+UPPER, neutralReserve, verify, QR replay, takeover, hold) (1331.29542ms)
+S3LK[sqljs/fixed] KEY sequential after RTC(200/ok): UPPER reserve=409/VISIT_MISMATCH lower reserve=200/ok
+S3LK[sqljs/fixed] NF20 lock-key UPPER races 24: 0 5xx/40P01 (rounds=0) => PASS 
+S3LK[sqljs/fixed] KEY lock-key UPPER races invariants (0 violations) => PASS 
+S3LK[sqljs/fixed] TALLY {"k0":{"rtc final=expected rN=200 rNU=409 tk=404":15,"confirm final=handed_over rN=409 rNU=409 tk=404":12,"hold final=held rN=409 rNU=409 tk=404":15,"rtc final=expected rN=409 rNU=409 tk=404":3},"k1":{"hold=200 qr=200 reserveD=200 reserveDUPPER=200 reserveN=200 takeover=409 verify=201":45},"key":{"reserveNUPPER rtc=200/ok other=409/VISIT_MISMATCH final=expected reservations=1":12,"takeoverUPPER rtc=200/ok other=404/NOT_FOUND final=expected reservations=1":12}}
+S3LK[sqljs/fixed] BAD(1)=["STRESS s3 stress invariants rounds=90 (>=160) hangs=0: "]
+  ✔ lock-key derivation: UPPER-case studentId on reserve routes / takeover (client-supplied advisory key) vs return-to-class, 24x2 each (342.628394ms)
+✔ P2-125s3 lock stress incl. reserve/takeover + lock-key derivation (sqljs, fixed) STRESS=90 (1791.457661ms)
+✖ tests/security/p2-125s3/p2-125s3-lockstress.test.mts (2003.214412ms)
+ℹ tests 3
+ℹ suites 1
+ℹ pass 2
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2011.268221
+
+✖ failing tests:
+
+test at tests/security/p2-125s3/p2-125s3-lockstress.test.mts:1:1
+✖ tests/security/p2-125s3/p2-125s3-lockstress.test.mts (2003.214412ms)
+  'test failed'
+# EXIT 1 2026-11-20 03:36:59 CST
