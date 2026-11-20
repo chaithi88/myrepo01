@@ -1,0 +1,30 @@
+# RUN 2026-11-20 03:00:48 CST probe=tests/security/p2-125s3/p2-125s3-nf19-diag.test.mts driver=pg expect=fixed target=b86a3095 root=/workspace/rideguard-wt-security-p2125s3/services/cloud-api
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s","file":"/workspace/rideguard-wt-security-p2125s3/tests/security/p2-125s3/p2-125s3-nf19-diag.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55894,"urlHost":"127.0.0.1","urlPort":55894,"url":"postgresql://rgsec:***@127.0.0.1:55894/rg_sec_p2125s_486a3d8a805048a7","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55894,"current_database":"rg_sec_p2125s_486a3d8a805048a7","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-20T09:00:48.941Z"}
+NF19D[pg/fixed] opened pg root=/workspace/rideguard-wt-security-p2125s3/services/cloud-api
+NF19D[pg/fixed] POST /v1/sessions/not-a-uuid/start -> 500/INTERNAL body={"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwor1f5x_owfunh"} dbErr=22P02 invalid input syntax for type uuid: "not-a-uuid" | SQL: SELECT * FROM dismissal_session WHERE id = ? AND school_id = ? AND tenant_id = ?
+NF19D[pg/fixed] POST /v1/batches/not-a-uuid/hold -> 500/INTERNAL body={"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwor1f60_9rqmpg"} dbErr=22P02 invalid input syntax for type uuid: "not-a-uuid" | SQL: SELECT * FROM batch WHERE id = ? AND school_id = ? AND tenant_id = ?
+NF19D[pg/fixed] POST /v1/invitations/not-a-uuid/approve -> 500/INTERNAL body={"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwor1f68_adxvqy"} dbErr=22P02 invalid input syntax for type uuid: "not-a-uuid" | SQL: SELECT id, tenant_id, school_id, family_id, guardian_user_id, student_id, state, permissions_json, expires_at,
+NF19D[pg/fixed] POST /v1/invitations/not-a-uuid/deny -> 500/INTERNAL body={"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwor1f6g_40gckc"} dbErr=22P02 invalid input syntax for type uuid: "not-a-uuid" | SQL: SELECT id, tenant_id, school_id, family_id, guardian_user_id, student_id, state, permissions_json, expires_at,
+NF19D[pg/fixed] GET /v1/pickup-plans/not-a-uuid -> 403/ROLE_DENIED body={"code":"ROLE_DENIED","message":"Actor roles [school_admin] lack required role(s): guardian","reques dbErr=-
+NF19D[pg/fixed] GET /v1/pickup-plans/not-a-uuid/change-requests -> 403/ROLE_DENIED body={"code":"ROLE_DENIED","message":"Actor roles [school_admin] lack required role(s): guardian","reques dbErr=-
+NF19D[pg/fixed] POST /v1/pickup-plans/not-a-uuid/change-requests -> 403/ROLE_DENIED body={"code":"ROLE_DENIED","message":"Actor roles [school_admin] lack required role(s): guardian","reques dbErr=-
+NF19D[pg/fixed] GET /v1/imports/not-a-uuid -> 500/INTERNAL body={"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwor1f6w_n3lsa3"} dbErr=22P02 invalid input syntax for type uuid: "not-a-uuid" | SQL: SELECT id, tenant_id, school_id, created_by_user_id, source_filename, checksum_sha256, importer_version, statu
+NF19D[pg/fixed] GET /v1/imports/not-a-uuid/preview -> 500/INTERNAL body={"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwor1f6y_gt9kef"} dbErr=22P02 invalid input syntax for type uuid: "not-a-uuid" | SQL: SELECT id, tenant_id, school_id, created_by_user_id, source_filename, checksum_sha256, importer_version, statu
+NF19D[pg/fixed] POST /v1/imports/not-a-uuid/commit -> 500/INTERNAL body={"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwor1f76_e0guxl"} dbErr=22P02 invalid input syntax for type uuid: "not-a-uuid" | SQL: SELECT id, tenant_id, school_id, created_by_user_id, source_filename, checksum_sha256, importer_version, statu
+NF19D[pg/fixed] GET /v1/exceptions/not-a-uuid -> 500/INTERNAL body={"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwor1f7e_iqyoxd"} dbErr=22P02 invalid input syntax for type uuid: "not-a-uuid" | SQL:  SELECT c.*, owner.display_name AS owner_name, reviewer.display_name AS reviewer_name, (SELECT d.id FROM visit
+NF19D[pg/fixed] GET /v1/exceptions/not-a-uuid/secondary-review -> 500/INTERNAL body={"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwor1f7l_jwqbr0"} dbErr=22P02 invalid input syntax for type uuid: "not-a-uuid" | SQL:  SELECT c.*, owner.display_name AS owner_name, reviewer.display_name AS reviewer_name, (SELECT d.id FROM visit
+NF19D[pg/fixed] POST /v1/delegations/<UPPER existing>/reserve-release body={} -> 500/INTERNAL dbErr=22P02 invalid input syntax for type uuid: "undefined" | SQL: SELECT * FROM release_reservation WHERE school_id = ? AND idempotency_key = ? AND delegation_id = ? AND studen
+NF19D[pg/fixed] POST /v1/delegations/<UPPER existing>/reserve-release full body -> 409/VISIT_MISMATCH dbErr=- rows=[]
+NF19D[pg/fixed] BAD(0)=[]
+▶ NF-19 residual diagnostics (pg)
+  ✔ residual 500 root causes (86.728242ms)
+✔ NF-19 residual diagnostics (pg) (462.39986ms)
+ℹ tests 1
+ℹ suites 1
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 663.022064
+# EXIT 0 2026-11-20 03:00:49 CST
