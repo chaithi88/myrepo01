@@ -1,0 +1,42 @@
+# RUN 2026-11-20 04:19:18 CST probe=tests/security/p2-125s4/p2-125s4-audit.test.mts driver=pg expect=fixed target=09d16982 prefix=rg_sec_p2125s2 (default s2 probe-db; retry after wrong prefix)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s2","file":"/workspace/rideguard-wt-backend-P2-123k/tests/security/p2-125s4/p2-125s4-audit.test.mts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55421,"urlHost":"127.0.0.1","urlPort":55421,"url":"postgresql://rg_p2123kb:***@127.0.0.1:55421/postgres","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55421,"current_database":"rg_sec_p2125s2_fa38f8696ee94203","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-20T10:19:18.920Z"}
+R2[pg/fixed] opened pg root=/workspace/rideguard-wt-backend-P2-123k/services/cloud-api
+R2[pg/fixed] F ["delegation.created/insert: 500/INTERNAL state unchanged audit 0->0 tablesChanged=none","  control delegation.created: 201/ok rows(entity)=1","delegation.created/commit: 500/INTERNAL state unchanged audit 1->1 tablesChanged=none","  control delegation.created: 201/ok rows(entity)=1","delegation.revoked/insert: 500/INTERNAL state unchanged audit 0->0 tablesChanged=none","  control delegation.revoked: 200/ok rows(entity)=1","delegation.revoked/commit: 500/INTERNAL state unchanged audit 1->1 tablesChanged=none","  control delegation.revoked: 200/ok rows(entity)=1","delegation.expired/insert: 500/INTERNAL state unchanged audit 0->0 tablesChanged=none","  control delegation.expired: 200/ok rows(entity)=1","delegation.expired/commit: 500/INTERNAL state unchanged audit 1->1 tablesChanged=none","  control delegation.expired: 200/ok rows(entity)=1","release.reserve/insert: 500/INTERNAL state unchanged audit 0->0 tablesChanged=none","  control release.reserve: 200/ok rows(entity)=1","release.reserve/commit: 500/INTERNAL state unchanged audit 1->1 tablesChanged=none","  control release.reserve: 200/ok rows(entity)=1","release.commit/insert: 500/INTERNAL state unchanged audit 0->0 tablesChanged=none","  control release.commit: 200/ok rows(entity)=1","release.commit/commit: 500/INTERNAL state unchanged audit 1->1 tablesChanged=none","  control release.commit: 200/ok rows(entity)=1","guardian_invitation.expired/insert: 500/INTERNAL state unchanged audit 0->0 tablesChanged=none","  control guardian_invitation.expired: 200/ok rows(entity)=1","guardian_invitation.expired/commit: 500/INTERNAL state unchanged audit 4->4 tablesChanged=none","  control guardian_invitation.expired: 200/ok rows(entity)=1"]
+R2[pg/fixed] F forced audit failure (insert+commit) leaves state, audit and every table unchanged; unforced writes exactly 1 row (0 violations) => PASS 
+▶ P2-125s4 AU audit recheck [pg/fixed]
+  ✔ F forced failure: no state change without its audit row, no orphan audit row (6 events) (435.371228ms)
+R2[pg/fixed] X {"X1":[1,1,1,1,1,1,1,1],"X2":["200/200/200/200:11111","200/200/200/200:11111","200/200/200/200:11111","200/200/200/200:11111","200/200/200/200:11111","200/200/200/200:11111","200/200/200/200:11111","200/200/200/200:11111"],"X3":["200/ok,409/NOT_ACTIVE,409/NOT_ACTIVE,409/NOT_ACTIVE rows=1","200/ok,409/NOT_ACTIVE,409/NOT_ACTIVE,409/NOT_ACTIVE rows=1","200/ok,409/NOT_ACTIVE,409/NOT_ACTIVE,409/NOT_ACTIVE rows=1","200/ok,409/NOT_ACTIVE,409/NOT_ACTIVE,409/NOT_ACTIVE rows=1","200/ok,409/NOT_ACTIVE,409/NOT_ACTIVE,409/NOT_ACTIVE rows=1","200/ok,409/NOT_ACTIVE,409/NOT_ACTIVE,409/NOT_ACTIVE rows=1","409/NOT_ACTIVE,200/ok,409/NOT_ACTIVE,409/NOT_ACTIVE rows=1","200/ok,409/NOT_ACTIVE,409/NOT_ACTIVE,409/NOT_ACTIVE rows=1"],"X4":"409/NOT_ACTIVE end=active/v1 expiredRows=0 revokedRows=0","X4b":"after GET 200/ok state=expired expiredRows=1","X5":"create 201/ok replay 409/IDEMPOTENCY_KEY_REUSE rows=1","X6":"reserve 200/ok/200/ok rows=1; commit 200/ok/200/ok rows=1"}
+R2[pg/fixed] X exactly-one-row gates under concurrency and replay (0 violations) => PASS 
+  ✔ X exactly-one-row gates and concurrency (290.472484ms)
+R2[pg/fixed] R ["revoke wrong version: 409/VERSION_CONFLICT audit +0","revoke other guardian: 404/NOT_FOUND audit +0","revoke empty reason: 422/VALIDATION audit +0","revoke 501-char reason: 422/VALIDATION audit +0","create no consent: 422/CONSENT_REQUIRED audit +0","reserve stale revision: 409/STALE_AUTHORIZATION audit +0","commit unknown reservation: 404/RESERVATION_UNKNOWN audit +0","commit on revoked grant: 409/GRANT_REVOKED audit +0","revoke already revoked: 409/NOT_ACTIVE audit +0","revoke after commit: 200/ok already_committed audit +0"]
+R2[pg/fixed] R refusals and already_committed write no audit row (0) => PASS 
+  ✔ R refusals write no audit row (52.874598ms)
+R2[pg/fixed] C11 reserve UPPER studentId refused 409/STUDENT_MISMATCH (no audit possible) => PASS 
+R2[pg/fixed] C11-create delegation.created audit studentId canonical (create UPPER studentId -> 201/ok audit studentId=abcdefab-cdef-4abc-8def-abcdefabcd02) => PASS create UPPER studentId -> 201/ok audit studentId=abcdefab-cdef-4abc-8def-abcdefabcd02
+R2[pg/fixed] RR revoke reason stored trimmed verbatim, actor = revoking guardian (revoke 200/ok stored reason "Custody order: S4MARKd19ea12d not allowed, call 555-0100" (trimmed=true) actor=revoking guardian) => PASS revoke 200/ok stored reason "Custody order: S4MARKd19ea12d not allowed, call 555-0100" (trimmed=true) actor=revoking guardian
+R2[pg/fixed] C9 revoke free-text reason not exposed to non-school_admin readers (Q-AUD-READ / P2-120f C9, policy OPEN) (GET /v1/audit-events as rcc_operator -> 200/ok; revoke reason text visible=true) => FINDING GET /v1/audit-events as rcc_operator -> 200/ok; revoke reason text visible=true
+R2[pg/fixed] C/RR {"C1":"reserve UPPER studentId refused 409/STUDENT_MISMATCH (no audit possible)","C1b":"control: reserve lowercase studentId -> 200/ok","C2":"create UPPER studentId -> 201/ok audit studentId=abcdefab-cdef-4abc-8def-abcdefabcd02","RR1":"revoke 200/ok stored reason \"Custody order: S4MARKd19ea12d not allowed, call 555-0100\" (trimmed=true) actor=revoking guardian","RR2":"500-char reason -> 200/ok stored len=500","RR3":"GET /v1/audit-events as rcc_operator -> 200/ok; revoke reason text visible=true"}
+  ✔ C/RR canonical ids and revoke reason handling (52.687279ms)
+R2[pg/fixed] P rows by action {"delegation.created":4,"delegation.revoked":13,"delegation.expired":11,"release.reserve":10,"release.commit":4,"guardian_invitation.expired":48}
+R2[pg/fixed] P 90 audit rows: exact catalog key sets, no forbidden key (catalog 26 + widened 13), no name/contact/token/hash/note value, system actor + fixed reasons (0) => PASS  seen={"delegation.created":4,"delegation.revoked":13,"delegation.expired":11,"release.reserve":10,"release.commit":4,"guardian_invitation.expired":48}
+R2[pg/fixed] BAD(0)=[]
+R2[pg/fixed] FINDINGS(1) exit 3 = known open finding(s), not a regression: ["C9 revoke free-text reason not exposed to non-school_admin readers (Q-AUD-READ / P2-120f C9, policy OPEN) (GET /v1/audit-events as rcc_operator -> 200/ok; revoke reason text visible=true): GET /v1/audit-events as rcc_operator -> 200/ok; revoke reason text visible=true"]
+  ✔ P payload field-by-field (all rows of the 6 actions written by this probe) (2.698813ms)
+✔ P2-125s4 AU audit recheck [pg/fixed] (1133.616767ms)
+✖ tests/security/p2-125s4/p2-125s4-audit.test.mts (1329.857473ms)
+ℹ tests 6
+ℹ suites 1
+ℹ pass 5
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1335.757116
+
+✖ failing tests:
+
+test at tests/security/p2-125s4/p2-125s4-audit.test.mts:1:1
+✖ tests/security/p2-125s4/p2-125s4-audit.test.mts (1329.857473ms)
+  'test failed'
+EXIT 1
+# END 2026-11-20 04:19:19 CST

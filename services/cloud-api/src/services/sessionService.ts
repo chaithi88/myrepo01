@@ -6,6 +6,7 @@ import { ApiError } from '../util/errors.js';
 import { assertRequestTextMaxLength } from '../util/textLimits.js';
 import { assertSchoolDate } from '../util/schoolDate.js';
 import { schoolDateOnly } from '../util/dbTime.js';
+import { insertSuccessAuditEvent } from '../util/auditEvent.js';
 
 export interface SessionRow {
   id: string;
@@ -106,19 +107,15 @@ async function assertOperationalSlot(db:DbClient,row:SessionRow):Promise<void>{
  if(other) throw sessionDateActive();
 }
 
+const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function startSession(
   db: DbClient,
   actor: ActorContext,
   sessionId: string,
   expectedVersion: number,
 ) {
-  const row = await db.get<SessionRow>(
-    `SELECT * FROM dismissal_session WHERE id = ? AND school_id = ? AND tenant_id = ?`,
-    [sessionId, actor.schoolId, actor.tenantId],
-  );
-  if (!row) {
-    throw new ApiError(404, 'SESSION_NOT_FOUND', 'Session not found in school scope');
-  }
+  const row = await getSessionScoped(db, actor, sessionId);
   if (Number(row.version) !== expectedVersion) {
     throw new ApiError(
       409,
@@ -134,24 +131,45 @@ export async function startSession(
   const closedDated = await db.get<{id:string}>(`SELECT id FROM dismissal_session WHERE school_id = ? AND school_date = ? AND id <> ? AND status = 'closed'`,[row.school_id,row.school_date,row.id]);
   if(closedDated) throw new ApiError(409,'INVALID_STATE','Reopen the existing dated session instead of starting a replacement');
   const nextVersion = Number(row.version) + 1;
-  // P2-073: row-count guard. Single statement (no other writes), so nothing else to roll back;
-  // a concurrent start that won leaves 0 rows → 409 STALE_VERSION instead of a silent 200.
-  let startRun;
-  try { startRun = await db.run(
-    `UPDATE dismissal_session SET status = 'active', version = ?
-     WHERE id = ? AND school_id = ? AND version = ? AND status IN ('draft', 'ready')`,
-    [nextVersion, sessionId, actor.schoolId, expectedVersion],
-  );
-  } catch(e) { if(operationalDateViolation(e)) throw sessionDateActive(); throw e; }
-  if (startRun.changes !== 1) {
-    throw new ApiError(409, 'STALE_VERSION', 'Session version changed before start');
-  }
+  // P2-073 + AU-3: wrap the guarded start UPDATE, audit INSERT, and result re-read in one
+  // transaction. changes !== 1 → existing 409 STALE_VERSION (or sessionDateActive on the date
+  // unique violation). A failed audit rolls the start back.
+  return await db.transaction(async () => {
+    let startRun;
+    try { startRun = await db.run(
+      `UPDATE dismissal_session SET status = 'active', version = ?
+       WHERE id = ? AND school_id = ? AND version = ? AND status IN ('draft', 'ready')`,
+      [nextVersion, sessionId, actor.schoolId, expectedVersion],
+    );
+    } catch(e) { if(operationalDateViolation(e)) throw sessionDateActive(); throw e; }
+    if (startRun.changes !== 1) {
+      throw new ApiError(409, 'STALE_VERSION', 'Session version changed before start');
+    }
 
-  const updated = (await db.get<SessionRow>(`SELECT * FROM dismissal_session WHERE id = ?`, [sessionId]))!;
-  return toSessionDto(updated);
+    const updated = (await db.get<SessionRow>(`SELECT * FROM dismissal_session WHERE id = ?`, [sessionId]))!;
+    await insertSuccessAuditEvent(db, {
+      tenantId: actor.tenantId,
+      schoolId: actor.schoolId,
+      actorId: actor.actorId,
+      action: 'session.started',
+      entityType: 'dismissal_session',
+      entityId: String(updated.id),
+      reason: 'session_started',
+      stateVersion: Number(updated.version),
+      sessionId: String(updated.id),
+      beforeState: { status: String(row.status), version: Number(row.version) },
+      afterState: {
+        status: String(updated.status),
+        version: Number(updated.version),
+        schoolDate: schoolDateOnly(updated.school_date),
+        mode: updated.mode,
+        policyRevision: Number(updated.policy_revision),
+        actorRole: String(actor.roles[0] ?? ''),
+      },
+    });
+    return toSessionDto(updated);
+  });
 }
-
-const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function getSessionScoped(
   db: DbClient, actor: ActorContext, sessionId: string): Promise<SessionRow>  {

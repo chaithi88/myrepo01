@@ -670,15 +670,21 @@ export async function reserveRelease(
     throw new ApiError(404, 'NOT_FOUND', 'Delegation not found');
   }
   await assertStudentAvailable(db, actor.schoolId, body.sessionId, body.studentId);
+  // NF-19: do not bind a non-UUID studentId/visitId on a uuid column (pg/PGlite 22P02).
+  // Missing or malformed studentId still reaches the existing 409 STUDENT_MISMATCH after the
+  // visitId required check, matching sql.js. Malformed visitId uses the existing 404 NOT_FOUND.
+  const studentIdOk = typeof body.studentId === 'string' && UUID_RE.test(body.studentId);
   // P2-088 round 4 (NF-5 on the delegation route): stored key scoped to (actor, student, visit), same
   // as the party-neutral route; lookup also matches delegation, student and visit.
   const scopedKey = `p2088d:${actor.actorId}:${String(body.studentId)}:${String(body.visitId ?? '')}:${idempotencyKey}`;
-  const findExisting = () =>
-    db.get<ReservationRow>(
+  const findExisting = () => {
+    if (!studentIdOk) return Promise.resolve(undefined);
+    return db.get<ReservationRow>(
       `SELECT * FROM release_reservation
        WHERE school_id = ? AND idempotency_key = ? AND delegation_id = ? AND student_id = ?`,
       [actor.schoolId, scopedKey, delegationId, String(body.studentId)],
     );
+  };
   const replayOf = (existing: ReservationRow) => ({
     reservationId: String(existing.id),
     delegationId: String(existing.delegation_id),
@@ -702,9 +708,12 @@ export async function reserveRelease(
     throw new ApiError(422, 'VISIT_REQUIRED', 'visitId is required for Enhanced reserve-release');
   }
   const visitId = String(body.visitId);
+  if (!UUID_RE.test(visitId)) {
+    throw new ApiError(404, 'NOT_FOUND', 'Visit not found');
+  }
 
   const grant = await loadDelegation(db, actor, delegationId);
-  if (String(grant.student_id) !== body.studentId) {
+  if (!studentIdOk || String(grant.student_id) !== body.studentId) {
     throw new ApiError(409, 'STUDENT_MISMATCH', 'studentId does not match delegation');
   }
 

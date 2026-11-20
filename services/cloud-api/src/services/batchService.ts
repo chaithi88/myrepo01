@@ -144,8 +144,14 @@ async function batchRaceConflict(
   );
 }
 
+const UUID_TEXT_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function getBatchScoped(
   db: DbClient, actor: ActorContext, batchId: string): Promise<BatchRow>  {
+  // NF-19: existing 404 BATCH_NOT_FOUND, before the uuid column read (pg/PGlite 500).
+  if (!UUID_TEXT_RE.test(batchId)) {
+    throw new ApiError(404, 'BATCH_NOT_FOUND', 'Batch not found in school scope');
+  }
   const row = await db.get<BatchRow>(
     `SELECT * FROM batch WHERE id = ? AND school_id = ? AND tenant_id = ?`,
     [batchId, actor.schoolId, actor.tenantId],

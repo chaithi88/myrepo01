@@ -1,0 +1,151 @@
+# RUN 2026-11-20 04:17:35 CST probe=tests/security/p2-125s2/p2-125s2-lazy-expiry-claims.test.mts driver=sqljs expect=fixed target=09d16982 prefix=rg_sec_p2125s2
+R2[sqljs/fixed] opened sqljs root=/workspace/rideguard-wt-backend-P2-123k/services/cloud-api
+R2[sqljs/fixed] A1 GET by creator on a past-window active grant -> 200 state=expired (200/ok expired) => PASS 200/ok
+R2[sqljs/fixed] A1 tables changed by the lazy expiry: audit_event,delegation; delegation row now {"id":"e8a450cd-9c59-4264-899c-c99a9fce5bdd","tenant_id":"11111111-1111-4111-8111-111111111111","school_id":"22222222-2222-4222-8222-222222222201","student_id":"44444444-4444-4444-8444-444444444404","delegate_name":"P2125s2","delegate_contact":"x","school_date":"2026-11-20","window_start":"2026-11-20T08:17:36.257Z","window_end":"2026-11-20T10:16:36.257Z","creator_user_id":"579a0497-a72e-4c67-9270-0de7b1f40610","authorization_revision":1,"state":"expired","consumption_release_commit_id":null,"version":2,"created_at":"2026-11-20T10:17:36.257Z"}
+R2[sqljs/fixed] !!! A1 ONLY the delegation row changed (state active->expired, version 1->2, authorization_revision unchanged): audit_event,delegation
+R2[sqljs/fixed] A1 ONLY the delegation row changed (state active->expired, version 1->2, authorization_revision unchanged) => FAIL audit_event,delegation
+R2[sqljs/fixed] A1 expiry transition leaves an audit_event (actor system, before/after state, version) (tables changed: audit_event,delegation) => PASS audit_event,delegation
+R2[sqljs/fixed] A1 the row records WHEN it expired (an expired_at/updated_at column) - columns: id,tenant_id,school_id,student_id,delegate_name,delegate_contact,school_date,window_start,window_end,creator_user_id,authorization_revision,state,consumption_release_commit_id,version,created_at => FINDING id,tenant_id,school_id,student_id,delegate_name,delegate_contact,school_date,window_start,window_end,creator_user_id,authorization_revision,state,consumption_release_commit_id,version,created_at
+R2[sqljs/fixed] A1 an outbox/event row exists for the expiry (delegation.expired event) => FINDING audit_event,delegation
+R2[sqljs/fixed] A1 second GET after the flip writes nothing (idempotent, no version drift) => PASS none
+▶ P2-125s2 lazy-expiry audit + write-on-read [sqljs/fixed]
+  ✔ A1 lazy expiry (authenticated GET by id): what is written, what is NOT (audit_event, outbox) and what can be reconstructed (31.145502ms)
+R2[sqljs/fixed] A2 POST /v1/delegations (create) writes an audit_event (201/ok; audit rows +1) => PASS 201/ok
+R2[sqljs/fixed] A2 the revoke reason string is stored in tables: audit_event
+R2[sqljs/fixed] A2 the revoke reason (required by the API) is persisted in a durable audit/state record (found in: audit_event) => PASS audit_event
+R2[sqljs/fixed] A2 POST /v1/delegations/:id/revoke writes an audit_event (200/ok; audit rows +1) => PASS 200/ok
+R2[sqljs/fixed] A2 delegation-route reserve-release writes an audit_event (200/ok; +1) => PASS 200/ok
+R2[sqljs/fixed] A2 delegation-route commit-consumption writes an audit_event (200/ok; +1) => PASS 200/ok
+R2[sqljs/fixed] A2 party-neutral reserve writes release.reserve audit (200/ok; +1) => PASS 200/ok
+R2[sqljs/fixed] A2 party-neutral commit writes release.commit audit (200; +1) => PASS 200/ok
+R2[sqljs/fixed] A2 summary: audit rows per transition: create=1 revoke=1 reserveD=1 commitD=1 reserveP=1 commitP=1
+  ✔ A2 audit coverage of every delegation lifecycle transition (is expiry an outlier, or is the whole delegation lifecycle un-audited?) (31.635919ms)
+R2[sqljs/fixed] A3 precondition: grant still state=active (never flipped) => PASS 
+R2[sqljs/fixed] A3 commit of a reservation whose grant window closed (grant unflipped) refused (409/GRANT_NOT_ACTIVE) and not consumed => PASS 409/GRANT_NOT_ACTIVE
+R2[sqljs/fixed] A3 QR validate on the unflipped past-window grant -> valid:false (200/valid:false:GRANT_EXPIRED) => PASS 200/valid:false:GRANT_EXPIRED
+R2[sqljs/fixed] !!! A3 reserve (delegation route) refused on an unflipped past-window grant: 409/VISIT_MISMATCH want 403|409|410 WROTE:audit_event(14->15)
+R2[sqljs/fixed] A3 reserve (delegation route) refused on an unflipped past-window grant => FAIL 409/VISIT_MISMATCH want 403|409|410 WROTE:audit_event(14->15)
+R2[sqljs/fixed] A3 party-route commit after the window closed (unflipped) refused (409/GRANT_NOT_ACTIVE) and grant not consumed (active) => PASS 409/GRANT_NOT_ACTIVE
+R2[sqljs/fixed] A3 public claim mint on unflipped past-window grant: no presentation (200/expired outcome=expired) => PASS 200/expired
+  ✔ A3 expiry is NOT load-bearing: every decision path refuses a past-window grant that was never flipped (no read, no sweep needed) (36.174427ms)
+R2[sqljs/fixed] A4 refused commit on past-window grant 409/GRANT_NOT_ACTIVE: tables changed = none
+R2[sqljs/fixed] A4 refused commit writes at most delegation (state expired); no reservation/consumption/dismissal/audit write => PASS none
+  ✔ A4 refused requests on an expired grant: exactly what is written (ruling-1 inventory) and that nothing else is touched (11.742993ms)
+R2[sqljs/fixed] A5 tally {"burst end=expired v=2 rev=1":10,"commit-vs-expire: get=200 commit=409/GRANT_NOT_ACTIVE end=expired":10}
+R2[sqljs/fixed] A5 20 race rounds: no 5xx, terminal state expired/version 2/revision 1, no consumption after window_end (0 violations) => PASS 
+  ✔ A5 races: lazy-expiry vs commit/revoke/other expiries - single terminal state, exactly one version bump, never consumed after the window (135.913608ms)
+R2[sqljs/fixed] B1 1272 forged requests (GET/approve/mint/renew): zero tables changed (changed: none), zero 5xx (0) => PASS none
+R2[sqljs/fixed] B1 every forged token resolves to the single neutral outcome (invalid/denied) - nothing about the real grant leaks => PASS {"GET:200/invalid":317,"approve:200/invalid":317,"mint:200/invalid":317,"renew:200/invalid":317,"GET:414/FST_ERR_MAX_PARAM_LENGTH":1,"approve:414/FST_ERR_MAX_PARAM_LENGTH":1,"mint:414/FST_ERR_MAX_PARAM_LENGTH":1,"renew:414/FST_ERR_MAX_PARAM_LENGTH":1}
+R2[sqljs/fixed] B1 a staff Authorization header on the public route changes nothing about authorization (200/expired; grant expired) => PASS 200/expired
+R2[sqljs/fixed] B1 claim/grant school mismatch -> denied (200/denied denied/denied), no write (changed none), grant stays active => PASS none
+  ✔ B1 unauthenticated, forged / unknown / cross-school identifiers: no state change, no 5xx, no row growth (295.215273ms)
+R2[sqljs/fixed] B2 per-IP cap: first 90 -> 200, then 429 (observed 90x200 10x429), rows unchanged (none) => PASS 200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,429,429,429,429,429,429,429,429,429,429
+R2[sqljs/fixed] B2 a different IP is not collaterally limited (200) => PASS 
+R2[sqljs/fixed] B2 per-claim cap: 30 ok then 429 even from rotating IPs (30x200 2x429) => PASS 
+R2[sqljs/fixed] B2 limiter after 3000 distinct invalid tokens: claimHits.size=3000 ipHits.size=1
+R2[sqljs/fixed] B2 rate-limiter state is bounded/evicted (claimHits entries after 3000 distinct invalid tokens = 3000; never pruned unless the same token returns) => FINDING claimHits=3000
+R2[sqljs/fixed] B2 limiter claimHits.size 10 min later (window long expired) = 3001
+R2[sqljs/fixed] B2 entries from expired windows are evicted (claimHits.size 10 min later = 3001) => FINDING claimHits=3001
+  ✔ B2 unauthenticated rate and volume: caps hold, 429 writes nothing; limiter memory growth is unbounded per distinct token (482.152638ms)
+R2[sqljs/fixed] B3 matrix:
+  eligible/GET: 200 eligible presentation=no writes=none
+  eligible/approve: 200 eligible presentation=no writes=none
+  eligible/mint: 200 eligible presentation=yes writes=qr_presentation
+  eligible/renew: 200 eligible presentation=yes writes=qr_presentation
+  eligible-unapproved/GET: 200 eligible presentation=no writes=none
+  eligible-unapproved/approve: 200 eligible presentation=no writes=delegation_claim
+  eligible-unapproved/mint: 403 ACCESS_NOT_APPROVED presentation=no writes=none
+  eligible-unapproved/renew: 403 ACCESS_NOT_APPROVED presentation=no writes=none
+  active-past-window/GET: 200 expired presentation=no writes=audit_event,delegation
+  active-past-window/approve: 200 expired presentation=no writes=audit_event,delegation
+  active-past-window/mint: 200 expired presentation=no writes=audit_event,delegation
+  active-past-window/renew: 200 expired presentation=no writes=audit_event,delegation
+  before-window/GET: 200 wrong-window presentation=no writes=none
+  before-window/approve: 200 wrong-window presentation=no writes=none
+  before-window/mint: 200 wrong-window presentation=no writes=none
+  before-window/renew: 200 wrong-window presentation=no writes=none
+  revoked/GET: 200 revoked presentation=no writes=none
+  revoked/approve: 200 revoked presentation=no writes=none
+  revoked/mint: 200 revoked presentation=no writes=none
+  revoked/renew: 200 revoked presentation=no writes=none
+  consumed/GET: 200 consumed presentation=no writes=none
+  consumed/approve: 200 consumed presentation=no writes=none
+  consumed/mint: 200 consumed presentation=no writes=none
+  consumed/renew: 200 consumed presentation=no writes=none
+  expired-state/GET: 200 expired presentation=no writes=none
+  expired-state/approve: 200 expired presentation=no writes=none
+  expired-state/mint: 200 expired presentation=no writes=none
+  expired-state/renew: 200 expired presentation=no writes=none
+  claim-expired/GET: 200 expired presentation=no writes=none
+  claim-expired/approve: 200 expired presentation=no writes=none
+  claim-expired/mint: 200 expired presentation=no writes=none
+  claim-expired/renew: 200 expired presentation=no writes=none
+R2[sqljs/fixed] !!! B3 write inventory matches the intended set (GET: lazy-expire delegation only; approve: delegation_claim only when eligible+unapproved; mint/renew: qr_presentation only when eligible+approved) and nothing mints for any non-eligible state (4 violations): active-past-window/GET wrote audit_event,delegation; active-past-window/approve wrote audit_event,delegation; active-past-window/mint wrote audit_event,delegation; active-past-window/renew wrote audit_event,delegation
+R2[sqljs/fixed] B3 write inventory matches the intended set (GET: lazy-expire delegation only; approve: delegation_claim only when eligible+unapproved; mint/renew: qr_presentation only when eligible+approved) and nothing mints for any non-eligible state (4 violations) => FAIL active-past-window/GET wrote audit_event,delegation; active-past-window/approve wrote audit_event,delegation; active-past-window/mint wrote audit_event,delegation; active-past-window/renew wrote audit_event,delegation
+  ✔ B3 write inventory for a VALID claim token: which route writes which table in which grant condition (state matrix) (422.957063ms)
+R2[sqljs/fixed] B4 first GET (flips) and second GET (no write) return byte-identical bodies except generatedAt (flip state not observable) - v2->v2 => PASS {"claimTokenFingerprint":"cafc309b0009","outcome":"expired","schoolName":"Oakridge Elementary (synthetic)","schoolDate":"2026-11-20","windowLabel":"Fri, Nov 20, 2026, 2:17 AM – Fri, Nov 20, 2026, 4:16
+R2[sqljs/fixed] B4 outcome strings: invalid-token=invalid expired(unflipped)=expired expired(flipped)=expired
+R2[sqljs/fixed] B4 unflipped-expired and flipped-expired are indistinguishable (same outcome and fields) => PASS expired
+R2[sqljs/fixed] B4 timing medians (ms): invalid-token=0.08 valid-expired-no-write=0.95 first-flip(write)=1.34 (informational; attacker needs a valid 192-bit token to reach the flip path at all)
+R2[sqljs/fixed] B4 10 concurrent public GETs on one past-window grant: all 200, one flip (version 2), no 5xx (expired v2) => PASS {"state":"expired","version":2,"rev":1,"c":null}
+R2[sqljs/fixed] B4 headers GET /v1/claims/:t cache-control=(none) etag=(none) last-modified=(none) vary=Origin | GET /v1/delegations/:id cache-control=(none) etag=(none) last-modified=(none) vary=Origin | POST mint cache-control=(none) etag=(none) last-modified=(none) vary=Origin
+R2[sqljs/fixed] B4 token-bearing responses carry Cache-Control: no-store (claim GET: cache-control=(none) etag=(none) last-modified=(none) vary=Origin; mint POST: cache-control=(none) etag=(none) last-modified=(none) vary=Origin) => FINDING cache-control=(none) etag=(none) last-modified=(none) vary=Origin
+R2[sqljs/fixed] B5 other guardian, same school: 404/NOT_FOUND and no write (changed none) => PASS 404/NOT_FOUND none
+  ✔ B4 observing the expiry flip is not an oracle; retries/idempotency of the GET write (126.618266ms)
+R2[sqljs/fixed] B5 staff role (RCC): 403/ROLE_DENIED and no write (changed none) => PASS 403/ROLE_DENIED none
+R2[sqljs/fixed] B5 verifier role: 403/ROLE_DENIED and no write (changed none) => PASS 403/ROLE_DENIED none
+R2[sqljs/fixed] B5 creator, wrong school header: 403/CROSS_SCHOOL_DENIED and no write (changed none) => PASS 403/CROSS_SCHOOL_DENIED none
+R2[sqljs/fixed] B5 malformed id: 404/NOT_FOUND and no write (changed none) => PASS 404/NOT_FOUND none
+R2[sqljs/fixed] B5 uppercase id of the creator's own grant -> 404/NOT_FOUND (driver-dependent: pg/pglite uuid columns are case-insensitive; the caller is still the creator, so no scope difference)
+R2[sqljs/fixed] B5 restricted creator: 404/NOT_FOUND and no expiry write (changed none) => PASS 404/NOT_FOUND none
+R2[sqljs/fixed] B5 creator GET -> 200 expired (the only principal that can trigger the by-id write) (200/ok) => PASS 
+R2[sqljs/fixed] B5 list: 1 GET flipped 25/25 rows in 23ms; changed audit_event,delegation; 200
+R2[sqljs/fixed] !!! B5 GET list is creator-scoped: only the creator's own rows are written (25/25), nothing else (changed audit_event,delegation): audit_event,delegation
+R2[sqljs/fixed] B5 GET list is creator-scoped: only the creator's own rows are written (25/25), nothing else (changed audit_event,delegation) => FAIL audit_event,delegation
+R2[sqljs/fixed] B5 a read request does not perform up to N unaudited, non-transactional row writes (list wrote 25 rows; sequential UPDATEs, no tx) => FINDING 25 writes in one GET
+  ✔ B5 authenticated GET /v1/delegations/:id and GET /v1/delegations: who can trigger the write; scope/eligibility gates run BEFORE the write (140.186153ms)
+R2[sqljs/fixed] B6 sequential: 30x200 2x429, qr_presentation rows=30 live=1
+R2[sqljs/fixed] B6 per-claim cap bounds row growth: 30 mints stored, 429 after (rows=30) => PASS 30
+R2[sqljs/fixed] B6 sequential mints leave exactly ONE live presentation (rolling renewal invalidates priors, spec 05:18) (live=1) => PASS 1
+R2[sqljs/fixed] B6 concurrent 6 rounds x 12 parallel mints: live presentations per round=1,1,1,1,1,1 rounds-with-duplicate-key_version=0
+R2[sqljs/fixed] NF23 12 concurrent mints leave exactly one live presentation and unique key_version (live per round: 1,1,1,1,1,1; dup-key_version rounds 0/6) - spec 05:18 'replacement invalidates prior active presentations' => PASS live=1,1,1,1,1,1
+R2[sqljs/fixed] B6 concurrent mints: no 5xx => PASS 
+  ✔ B6 mint volume, row growth and single-live-presentation (sequential and concurrent) (160.142099ms)
+R2[sqljs/fixed] B7 mint inside the window -> presentation (200/eligible) => PASS 200/eligible
+R2[sqljs/fixed] B7 presentation.expiresAt - grant.window_end = 56003 ms (positive = the QR outlives the pickup window)
+R2[sqljs/fixed] B7 presentation expiry is capped at window_end (spec 05:14 "rolling renewal while the underlying grant remains valid") (outlives by 56003 ms) => FINDING 56003ms
+R2[sqljs/fixed] B7 staff QR validate AFTER window_end with the still-unexpired presentation -> valid:false (200/valid:false:GRANT_EXPIRED) => PASS 200/valid:false:GRANT_EXPIRED
+R2[sqljs/fixed] B7 mint/renew after window_end -> no presentation (expired) => PASS 200/expired
+R2[sqljs/fixed] B7 claim expires_at unchanged by mint/approve; grant ended expired (never revived to active) => PASS expired
+  ✔ B7 mint cannot extend or revive: presentation outlives window_end by <= TTL but QR validate still refuses; claim expiry/state never extended (4306.727659ms)
+R2[sqljs/fixed] B8 tally {"revoke=200 mint=200/revoked end=revoked":5,"revoke=200 mint=200/eligible+pres end=revoked":5}
+R2[sqljs/fixed] B8 10 rounds: any presentation minted concurrently with a revoke is unusable; no reserve/validate success on the revoked grant (0 violations) => PASS 
+  ✔ B8 races: public mint/approve vs revoke/commit - nothing minted or approved can release a revoked/consumed grant (71.61372ms)
+R2[sqljs/fixed] B9 student absent: claim resolve outcome=eligible mint outcome=eligible presentation=yes
+R2[sqljs/fixed] B9 no pass is minted for a child marked absent (outcome=eligible, presentation=yes) => FINDING eligible
+R2[sqljs/fixed] B9 downstream reserve refuses 409 STUDENT_UNAVAILABLE for a child marked absent (409/STUDENT_UNAVAILABLE) => PASS 409/STUDENT_UNAVAILABLE
+R2[sqljs/fixed] B9 validate of that pass: 200/ok valid=true
+R2[sqljs/fixed] B9 student dismissed_other_method: claim resolve outcome=eligible mint outcome=eligible presentation=yes
+R2[sqljs/fixed] B9 no pass is minted for a child marked dismissed_other_method (outcome=eligible, presentation=yes) => FINDING eligible
+R2[sqljs/fixed] B9 downstream reserve refuses 409 STUDENT_UNAVAILABLE for a child marked dismissed_other_method (409/STUDENT_UNAVAILABLE) => PASS 409/STUDENT_UNAVAILABLE
+R2[sqljs/fixed] B9 validate of that pass: 200/ok valid=true
+R2[sqljs/fixed] BAD(4)=["A1 ONLY the delegation row changed (state active->expired, version 1->2, authorization_revision unchanged): audit_event,delegation","A3 reserve (delegation route) refused on an unflipped past-window grant: 409/VISIT_MISMATCH want 403|409|410 WROTE:audit_event(14->15)","B3 write inventory matches the intended set (GET: lazy-expire delegation only; approve: delegation_claim only when eligible+unapproved; mint/renew: qr_presentation only when eligible+approved) and nothing mints for any non-eligible state (4 violations): active-past-window/GET wrote audit_event,delegation; active-past-window/approve wrote audit_event,delegation; active-past-window/mint wrote audit_event,delegation; active-past-window/renew wrote audit_event,delegation","B5 GET list is creator-scoped: only the creator's own rows are written (25/25), nothing else (changed audit_event,delegation): audit_event,delegation"]
+  ✔ B9 a delegate pass for a child marked absent / dismissed another way: does the public route still mint (downstream refusal)? (14.374209ms)
+✔ P2-125s2 lazy-expiry audit + write-on-read [sqljs/fixed] (6389.835156ms)
+✖ tests/security/p2-125s2/p2-125s2-lazy-expiry-claims.test.mts (6632.810088ms)
+ℹ tests 15
+ℹ suites 1
+ℹ pass 14
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6639.100895
+
+✖ failing tests:
+
+test at tests/security/p2-125s2/p2-125s2-lazy-expiry-claims.test.mts:1:1
+✖ tests/security/p2-125s2/p2-125s2-lazy-expiry-claims.test.mts (6632.810088ms)
+  'test failed'
+EXIT 1
+# END 2026-11-20 04:17:42 CST

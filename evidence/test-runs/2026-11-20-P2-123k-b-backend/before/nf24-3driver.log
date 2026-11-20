@@ -1,0 +1,87 @@
+# RUN 2026-11-20 03:56:11 CST BEFORE nf24-idempotent-p2-123k.test.ts 3-driver throwaway 127.0.0.1:55421 (password redacted) HEAD=28ebcafd product=unfixed official
+▶ P2-123k-b NF-24 same-key idempotency (sqljs)
+  ✔ POST /v1/sessions same-key overlap: replay, no 500, one session row (28.302662ms)
+  ✔ POST pickup change-request same-key overlap: replay, no 500, one request row (15.766916ms)
+  ✔ POST /v1/exceptions same-key overlap: replay, no 500, one case row (15.654237ms)
+✔ P2-123k-b NF-24 same-key idempotency (sqljs) (189.394271ms)
+▶ P2-123k-b NF-24 same-key idempotency (pglite)
+  ✔ POST /v1/sessions same-key overlap: replay, no 500, one session row (43.7516ms)
+  ✔ POST pickup change-request same-key overlap: replay, no 500, one request row (41.653617ms)
+  ✔ POST /v1/exceptions same-key overlap: replay, no 500, one case row (57.423787ms)
+✔ P2-123k-b NF-24 same-key idempotency (pglite) (2149.226333ms)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-123k-b","file":"/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/nf24-idempotent-p2-123k.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55421,"urlHost":"127.0.0.1","urlPort":55421,"url":"postgresql://rg_p2123kb:***@127.0.0.1:55421/postgres","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55421,"current_database":"rg_p2123kb_043ab92dfc2248e7","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-20T09:56:14.500Z"}
+▶ P2-123k-b NF-24 same-key idempotency (pg)
+  ✖ POST /v1/sessions same-key overlap: replay, no 500, one session row (17.219871ms)
+  ✖ POST pickup change-request same-key overlap: replay, no 500, one request row (25.442123ms)
+  ✖ POST /v1/exceptions same-key overlap: replay, no 500, one case row (21.686088ms)
+✖ P2-123k-b NF-24 same-key idempotency (pg) (286.402608ms)
+ℹ tests 9
+ℹ suites 3
+ℹ pass 6
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2970.700995
+
+✖ failing tests:
+
+test at test/nf24-idempotent-p2-123k.test.ts:1:2276
+✖ POST /v1/sessions same-key overlap: replay, no 500, one session row (17.219871ms)
+  AssertionError [ERR_ASSERTION]: session round 1 5xx 500/201 {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwot0p4m_2zi27a"} {"sessionId":"a50ec845-318a-4f5a-971d-4d10adab35ed","schoolId":"22222222-2222-4222-8222-222222222201","schoolDate":"2028-08-01","mode":"STANDARD","status":"draft","version":1,"policyRevision":1}
+  
+  false !== true
+  
+      at raceCreate (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/nf24-idempotent-p2-123k.test.ts:61:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/nf24-idempotent-p2-123k.test.ts:85:7)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/nf24-idempotent-p2-123k.test.ts:1:2609
+✖ POST pickup change-request same-key overlap: replay, no 500, one request row (25.442123ms)
+  AssertionError [ERR_ASSERTION]: change-request round 1 500/201 {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwot0p58_getaon"} {"changeRequest":{"changeRequestId":"866ae44b-8c6f-477f-acb8-ea8286410cc7","studentId":"44444444-4444-4444-8444-444444444404","schoolId":"22222222-2222-4222-8222-222222222201","planDate":"2026-11-20","requestedByUserId":"33333333-3333-4333-8333-333333333306","fromMethod":"car","toMethod":"bus","disposition":"pending_school_review","cutoffClass":"within-cutoff","reason":"synthetic nf24 eb7ab882-5359-494e-9438-8d5d706a3ab0-1","decidedByUserId":null,"decidedAt":null,"cancelReason":null,"version":1,"createdAt":"2026-11-20T09:56:14.544Z"},"plan":{"planId":"aaaa1111-1111-4111-8111-111111111101","studentId":"44444444-4444-4444-8444-444444444404","schoolId":"22222222-2222-4222-8222-222222222201","planDate":"2026-11-20","method":"car","windowStart":null,"windowEnd":null,"version":1},"policyNote":"School review required (bus method and/or cutoff passed). Live plan not mutated."}
+  
+  false !== true
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/nf24-idempotent-p2-123k.test.ts:127:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/nf24-idempotent-p2-123k.test.ts:1:3972
+✖ POST /v1/exceptions same-key overlap: replay, no 500, one case row (21.686088ms)
+  AssertionError [ERR_ASSERTION]: exception round 0 5xx 201/500 {"exceptionId":"66bf5e06-9e91-452a-9720-b3e1d48f93bf","schoolId":"22222222-2222-4222-8222-222222222201","sessionId":"e4df13f3-eca4-4283-b60c-4e8862cd22a0","studentId":null,"dismissalId":null,"visitId":null,"laneId":null,"delegationId":null,"visitDisassociation":null,"familyLabel":null,"type":"custody_restriction","severity":"critical","status":"in_progress","reason":"Synthetic P2-123k-b NF-24 case.","restrictionDetail":null,"ownerUserId":"33333333-3333-4333-8333-333333333304","ownerName":"Oak School Admin","evidenceSummary":null,"policySummary":null,"priorActions":[],"allowedResolutions":[],"resolutionActions":[{"exceptionType":"custody_restriction","resolution":null,"status":"unsupported","underlyingWorkflow":null,"blockCode":null,"blockReason":null,"evidenceRequired":false,"grantsGuardianAuthority":false,"clearsCustodyRestriction":false,"confirmsPhysicalHandoff":false,"authorizesExit":false,"marksCollected":false,"writesSignalState":false}],"secondaryReviewerRequired":true,"secondaryReviewerUserId":null,"secondaryReviewerName":null,"openedAt":"2026-11-20T09:56:14.562Z","version":1} {"code":"INTERNAL","message":"Unexpected server error","requestId":"req_mwot0p5s_fl2v4z"}
+  
+  false !== true
+  
+      at raceCreate (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/nf24-idempotent-p2-123k.test.ts:61:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123k/services/cloud-api/test/nf24-idempotent-p2-123k.test.ts:157:7)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+EXIT 1
+# END 2026-11-20 03:56:14 CST

@@ -42,7 +42,7 @@ import {
 } from '../auth/roles.js';
 import { ApiError, errorBody } from '../util/errors.js';
 import { claimsRateLimiter } from '../util/claimsRateLimit.js';
-import { beginIdempotent, completeIdempotent, completeIdempotentOrReplay, createIdempotentInTx } from '../services/idempotency.js';
+import { beginIdempotent, completeIdempotentOrReplay, createIdempotentInTx } from '../services/idempotency.js';
 import * as sessions from '../services/sessionService.js';
 import * as visits from '../services/visitService.js';
 import * as dismissals from '../services/dismissalService.js';
@@ -168,17 +168,13 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     });
     if (replay) return reply.status(replay.status).send(replay.body);
 
-    const body = await sessions.createSession(db, actor, req.body);
-    await completeIdempotent(db, {
-      actorId: actor.actorId,
-      route,
-      target,
-      key,
-      requestBody: req.body,
-      status: 201,
-      body,
-    });
-    return reply.status(201).send(body);
+    const done = await createIdempotentInTx(
+      db,
+      { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 201 },
+      () => sessions.createSession(db, actor, req.body),
+      (b) => b,
+    );
+    return reply.status(done.status).send(done.body);
   });
 
   app.post<{
@@ -200,7 +196,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     if (replay) return reply.status(replay.status).send(replay.body);
 
     const body = await sessions.startSession(db, actor, req.params.sessionId, req.body.expectedVersion);
-    await completeIdempotent(db, {
+    const done = await completeIdempotentOrReplay(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -209,7 +205,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       status: 200,
       body,
     });
-    return body;
+    return done.body;
   });
 
   app.post<{
@@ -231,7 +227,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     if (replay) return reply.status(replay.status).send(replay.body);
 
     const body = await sessions.closeSession(db, actor, req.params.sessionId, req.body);
-    await completeIdempotent(db, {
+    const done = await completeIdempotentOrReplay(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -240,7 +236,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       status: 200,
       body,
     });
-    return body;
+    return done.body;
   });
 
   app.post<{
@@ -262,7 +258,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     if (replay) return reply.status(replay.status).send(replay.body);
 
     const body = await sessions.reopenSession(db, actor, req.params.sessionId, req.body);
-    await completeIdempotent(db, {
+    const done = await completeIdempotentOrReplay(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -271,7 +267,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       status: 200,
       body,
     });
-    return body;
+    return done.body;
   });
 
   /**
@@ -327,17 +323,13 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     });
     if (replay) return reply.status(replay.status).send(replay.body);
 
-    const body = await visits.createAndQueueVisit(db, actor, req.body, key);
-    await completeIdempotent(db, {
-      actorId: actor.actorId,
-      route,
-      target,
-      key,
-      requestBody: req.body,
-      status: 201,
-      body,
-    });
-    return reply.status(201).send(body);
+    const done = await createIdempotentInTx(
+      db,
+      { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 201 },
+      () => visits.createAndQueueVisit(db, actor, req.body, key),
+      (b) => b,
+    );
+    return reply.status(done.status).send(done.body);
   });
 
   app.get<{ Querystring: { sessionId: string } }>('/v1/visits', async (req) => {
@@ -367,7 +359,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     if (replay) return reply.status(replay.status).send(replay.body);
 
     const body = await visits.resolveVisit(db, actor, req.params.visitId, req.body, key);
-    await completeIdempotent(db, {
+    const done = await completeIdempotentOrReplay(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -376,7 +368,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       status: 200,
       body,
     });
-    return body;
+    return done.body;
   });
 
   // P2-077 (ADR-012 / P2-076): staff-confirmed guardian arrival. Writes a guardian visit_party row
@@ -475,17 +467,13 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     });
     if (replay) return reply.status(replay.status).send(replay.body);
 
-    const body = await batches.createBatch(db, actor, req.body);
-    await completeIdempotent(db, {
-      actorId: actor.actorId,
-      route,
-      target,
-      key,
-      requestBody: req.body,
-      status: 201,
-      body,
-    });
-    return reply.status(201).send(body);
+    const done = await createIdempotentInTx(
+      db,
+      { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 201 },
+      () => batches.createBatch(db, actor, req.body),
+      (b) => b,
+    );
+    return reply.status(done.status).send(done.body);
   });
 
   app.get<{ Querystring: { sessionId: string } }>('/v1/batches', async (req) => {
@@ -515,7 +503,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     if (replay) return reply.status(replay.status).send(replay.body);
 
     const body = await batches.lockBatch(db, actor, req.params.batchId, req.body, key);
-    await completeIdempotent(db, {
+    const done = await completeIdempotentOrReplay(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -524,7 +512,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       status: 200,
       body,
     });
-    return body;
+    return done.body;
   });
 
   app.post<{
@@ -550,7 +538,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     if (replay) return reply.status(replay.status).send(replay.body);
 
     const body = await batches.stageBatch(db, actor, req.params.batchId, req.body, key);
-    await completeIdempotent(db, {
+    const done = await completeIdempotentOrReplay(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -559,7 +547,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       status: 200,
       body,
     });
-    return body;
+    return done.body;
   });
 
   app.post<{
@@ -581,7 +569,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     if (replay) return reply.status(replay.status).send(replay.body);
 
     const body = await batches.authorizeBatchExit(db, actor, req.params.batchId, req.body, key);
-    await completeIdempotent(db, {
+    const done = await completeIdempotentOrReplay(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -590,7 +578,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       status: 200,
       body,
     });
-    return body;
+    return done.body;
   });
 
 
@@ -614,7 +602,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     if (replay) return reply.status(replay.status).send(replay.body);
 
     const body = await batches.holdBatch(db, actor, req.params.batchId, req.body, key);
-    await completeIdempotent(db, {
+    const done = await completeIdempotentOrReplay(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -623,7 +611,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       status: 200,
       body,
     });
-    return body;
+    return done.body;
   });
 
   app.get<{ Querystring: { sessionId: string; classroomId?: string } }>('/v1/dismissals', async (req) => {
@@ -669,7 +657,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       req.body.expectedVersion,
       key,
     );
-    await completeIdempotent(db, {
+    const done = await completeIdempotentOrReplay(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -678,7 +666,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       status: 200,
       body,
     });
-    return body;
+    return done.body;
   });
 
   app.post<{
@@ -706,7 +694,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       req.body.expectedVersion,
       key,
     );
-    await completeIdempotent(db, {
+    const done = await completeIdempotentOrReplay(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -715,7 +703,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       status: 200,
       body,
     });
-    return body;
+    return done.body;
   });
 
   app.post<{
@@ -737,7 +725,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     if (replay) { await assertCachedReleaseUsable(db,actor.schoolId,replay.body,true); return reply.status(replay.status).send(replay.body); }
 
     const body = await dismissals.authorizeRelease(db, actor, req.params.dismissalId, req.body, key);
-    await completeIdempotent(db, {
+    const done = await completeIdempotentOrReplay(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -746,7 +734,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       status: 200,
       body,
     });
-    return body;
+    return done.body;
   });
 
   app.post<{
@@ -774,7 +762,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       req.body,
       key,
     );
-    await completeIdempotent(db, {
+    const done = await completeIdempotentOrReplay(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -783,7 +771,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       status: 200,
       body,
     });
-    return body;
+    return done.body;
   });
   app.post<{
     Params: { dismissalId: string };
@@ -812,7 +800,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       req.body,
       key,
     );
-    await completeIdempotent(db, {
+    const done = await completeIdempotentOrReplay(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -821,7 +809,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       status: 200,
       body,
     });
-    return body;
+    return done.body;
   });
 
   app.post<{
@@ -856,7 +844,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       req.body,
       key,
     );
-    await completeIdempotent(db, {
+    const done = await completeIdempotentOrReplay(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -865,7 +853,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       status: 200,
       body,
     });
-    return body;
+    return done.body;
   });
 
 
@@ -966,18 +954,14 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     });
     if (replay) return reply.status(replay.status).send(replay.body);
 
-    const body = await guardians.createInvitation(db, actor, req.body ?? {});
-    await completeIdempotent(db, {
-      actorId: actor.actorId,
-      route,
-      target,
-      key,
-      requestBody: req.body,
-      status: 201,
-      // P2-105 (NF-13): never persist the plaintext acceptToken; a replay returns the invitation without it.
-      body: guardians.invitationIdempotencyBody(body),
-    });
-    return reply.status(201).send(body);
+    const done = await createIdempotentInTx(
+      db,
+      { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 201 },
+      () => guardians.createInvitation(db, actor, req.body ?? {}),
+      // P2-105 (NF-13): toStored strips acceptToken; the first response still returns it.
+      (b) => guardians.invitationIdempotencyBody(b),
+    );
+    return reply.status(done.status).send(done.body);
   });
 
   app.post<{
@@ -1006,7 +990,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       'approve',
       req.body,
     );
-    await completeIdempotent(db, {
+    const done = await completeIdempotentOrReplay(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -1015,7 +999,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       status: 200,
       body,
     });
-    return body;
+    return done.body;
   });
 
   app.post<{
@@ -1044,7 +1028,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       'deny',
       req.body,
     );
-    await completeIdempotent(db, {
+    const done = await completeIdempotentOrReplay(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -1053,7 +1037,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       status: 200,
       body,
     });
-    return body;
+    return done.body;
   });
 
   app.post<{
@@ -1075,7 +1059,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     if (replay) return reply.status(replay.status).send(replay.body);
 
     const body = await guardians.acceptInvitation(db, actor, req.body?.token ?? '');
-    await completeIdempotent(db, {
+    const done = await completeIdempotentOrReplay(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -1084,7 +1068,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       status: 200,
       body,
     });
-    return body;
+    return done.body;
   });
 
   /** SEC-013: verified phone/email ≠ guardianship — always LINK_REVIEW_REQUIRED. */
@@ -1162,22 +1146,18 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     });
     if (replay) return reply.status(replay.status).send(replay.body);
 
-    const body = await pickupPlans.createChangeRequest(
+    const done = await createIdempotentInTx(
+      db,
+      { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 201 },
+      () => pickupPlans.createChangeRequest(
       db,
       actor,
       req.params.studentId,
       req.body ?? { toMethod: '' },
+    ),
+      (b) => b,
     );
-    await completeIdempotent(db, {
-      actorId: actor.actorId,
-      route,
-      target,
-      key,
-      requestBody: req.body,
-      status: 201,
-      body,
-    });
-    return reply.status(201).send(body);
+    return reply.status(done.status).send(done.body);
   });
 
   app.post<{
@@ -1205,7 +1185,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       req.params.changeRequestId,
       req.body,
     );
-    await completeIdempotent(db, {
+    const done = await completeIdempotentOrReplay(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -1214,7 +1194,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       status: 200,
       body,
     });
-    return body;
+    return done.body;
   });
 
   app.post<{
@@ -1254,7 +1234,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       req.params.changeRequestId,
       req.body ?? {},
     );
-    await completeIdempotent(db, {
+    const done = await completeIdempotentOrReplay(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -1263,7 +1243,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       status: 200,
       body,
     });
-    return body;
+    return done.body;
   });
 
   app.get<{
@@ -1357,7 +1337,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       req.params.delegationId,
       req.body,
     );
-    await completeIdempotent(db, {
+    const done = await completeIdempotentOrReplay(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -1366,7 +1346,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       status: 200,
       body,
     });
-    return body;
+    return done.body;
   });
 
   app.post<{
@@ -1592,20 +1572,16 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     });
     if (replay) return reply.status(replay.status).send(replay.body);
 
-    const body = await rosterImport.createImport(db, actor, {
+    const done = await createIdempotentInTx(
+      db,
+      { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 201 },
+      () => rosterImport.createImport(db, actor, {
       csv: String((req.body as { csv?: string })?.csv ?? ''),
       filename: (req.body as { filename?: string | null })?.filename ?? null,
-    });
-    await completeIdempotent(db, {
-      actorId: actor.actorId,
-      route,
-      target,
-      key,
-      requestBody: req.body,
-      status: 201,
-      body,
-    });
-    return reply.status(201).send(body);
+    }),
+      (b) => b,
+    );
+    return reply.status(done.status).send(done.body);
   });
 
   app.get<{ Params: { importId: string } }>('/v1/imports/:importId', async (req) => {
@@ -1638,7 +1614,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       if (replay) return reply.status(replay.status).send(replay.body);
 
       const body = await rosterImport.commitImport(db, actor, req.params.importId);
-      await completeIdempotent(db, {
+      const done = await completeIdempotentOrReplay(db, {
         actorId: actor.actorId,
         route,
         target,
@@ -1647,7 +1623,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
         status: 200,
         body,
       });
-      return body;
+      return done.body;
     },
   );
 
@@ -1675,17 +1651,13 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       requestBody: req.body,
     });
     if (replay) return reply.status(replay.status).send(replay.body);
-    const body = await exceptionsApi.createException(db, actor, req.body);
-    await completeIdempotent(db, {
-      actorId: actor.actorId,
-      route,
-      target,
-      key,
-      requestBody: req.body,
-      status: 201,
-      body,
-    });
-    return reply.status(201).send(body);
+    const done = await createIdempotentInTx(
+      db,
+      { actorId: actor.actorId, route, target, key, requestBody: req.body, status: 201 },
+      () => exceptionsApi.createException(db, actor, req.body),
+      (b) => b,
+    );
+    return reply.status(done.status).send(done.body);
   });
 
   app.get<{ Params: { exceptionId: string } }>('/v1/exceptions/:exceptionId', async (req) => {
@@ -1721,7 +1693,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       });
       if (replay) return reply.status(replay.status).send(replay.body);
       const body = await exceptionsApi.proposeExceptionResolution(db, actor, req.params.exceptionId, req.body);
-      await completeIdempotent(db, {
+      const done = await completeIdempotentOrReplay(db, {
         actorId: actor.actorId,
         route,
         target,
@@ -1730,7 +1702,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
         status: 201,
         body,
       });
-      return reply.status(201).send(body);
+      return reply.status(done.status).send(done.body);
     },
   );
 
@@ -1752,7 +1724,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       });
       if (replay) return reply.status(replay.status).send(replay.body);
       const body = await exceptionsApi.approveExceptionSecondary(db, actor, req.params.exceptionId, req.body);
-      await completeIdempotent(db, {
+      const done = await completeIdempotentOrReplay(db, {
         actorId: actor.actorId,
         route,
         target,
@@ -1761,7 +1733,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
         status: 201,
         body,
       });
-      return reply.status(201).send(body);
+      return reply.status(done.status).send(done.body);
     },
   );
 
@@ -1792,7 +1764,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       });
       if (replay) return reply.status(replay.status).send(replay.body);
       const body = await exceptionsApi.assignExceptionOwner(db, actor, req.params.exceptionId, req.body);
-      await completeIdempotent(db, {
+      const done = await completeIdempotentOrReplay(db, {
         actorId: actor.actorId,
         route,
         target,
@@ -1801,7 +1773,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
         status: 200,
         body,
       });
-      return reply.status(200).send(body);
+      return reply.status(done.status).send(done.body);
     },
   );
 
@@ -1823,7 +1795,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       });
       if (replay) return reply.status(replay.status).send(replay.body);
       const body = await exceptionsApi.resolveException(db, actor, req.params.exceptionId, req.body);
-      await completeIdempotent(db, {
+      const done = await completeIdempotentOrReplay(db, {
         actorId: actor.actorId,
         route,
         target,
@@ -1832,7 +1804,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
         status: 200,
         body,
       });
-      return reply.status(200).send(body);
+      return reply.status(done.status).send(done.body);
     },
   );
 
@@ -1858,7 +1830,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     });
     if (replay) return reply.status(replay.status).send(replay.body);
     const result = await exceptionsApi.assignMembership(db, actor, req.body);
-    await completeIdempotent(db, {
+    const done = await completeIdempotentOrReplay(db, {
       actorId: actor.actorId,
       route,
       target,
@@ -1867,7 +1839,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       status: result.status,
       body: result.body,
     });
-    return reply.status(result.status).send(result.body);
+    return reply.status(done.status).send(done.body);
   });
 
   // ----- P2-010 / SEC-014: public claim resolve + presentation mint/renew (no staff Bearer) -----

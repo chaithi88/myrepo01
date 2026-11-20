@@ -1,6 +1,6 @@
 import {recordedPickupEligible} from './rf5Eligibility.js';
 import {pickupPersonId} from './pickupPersonBinding.js';
-import { beginIdempotent, completeIdempotent } from './idempotency.js';
+import { beginIdempotent, createIdempotentInTx } from './idempotency.js';
 import { assertStudentAvailable } from './releaseAvailability.js';
 import { v4 as uuidv4 } from 'uuid';
 import {
@@ -19,6 +19,7 @@ import { getSessionScoped, hasStaffRole } from './sessionService.js';
 import { assertVisitNotDisassociated, getVisitScoped } from './visitService.js';
 import { guardianEligibility } from './guardianService.js';
 import { lockStudentRelease, assertNoReleaseElsewhereToday } from './studentDateRelease.js';
+import { insertSuccessAuditEvent } from '../util/auditEvent.js';
 import {
   assertAssignedClassroomForStaging,
   resolveClassroomReadScope,
@@ -515,11 +516,15 @@ async function boundDriverVerification(
   verificationId: string | null | undefined,
   commit: CommittedConsumption | null,
 ): Promise<boolean> {
+  // NF-19: a malformed verificationId is treated as no bound verification (existing
+  // 403 DRIVER_VERIFICATION_REQUIRED), not a uuid-column 500 on pg/PGlite.
   const vers = verificationId
-    ? await db.all<{ id: string; person_ref:string; authorization_revision: number; recorded_at: unknown }>(
-        `SELECT id, person_ref, authorization_revision, recorded_at FROM driver_verification WHERE id = ? AND visit_id = ?`,
-        [verificationId, visitId],
-      )
+    ? (typeof verificationId === 'string' && UUID_TEXT_RE.test(verificationId)
+        ? await db.all<{ id: string; person_ref:string; authorization_revision: number; recorded_at: unknown }>(
+            `SELECT id, person_ref, authorization_revision, recorded_at FROM driver_verification WHERE id = ? AND visit_id = ?`,
+            [verificationId, visitId],
+          )
+        : [])
     : await db.all<{ id: string; person_ref:string; authorization_revision: number; recorded_at: unknown }>(
         `SELECT id, person_ref, authorization_revision, recorded_at FROM driver_verification WHERE visit_id = ?`,
         [visitId],
@@ -576,7 +581,8 @@ export async function authorizeRelease(
   // Order (P2-086a): scope/role, NOT_FOUND, NOT_ASSOCIATED 409, VISIT_DISASSOCIATED 409, 403s, version.
   const row = await getDismissalScoped(db, actor, dismissalId);
   await assertStudentAvailable(db,actor.schoolId,String(row.session_id),String(row.student_id));
-  await getVisitScoped(db, actor, body.visitId);
+  const visit = await getVisitScoped(db, actor, body.visitId);
+  const canonicalVisitId = String(visit.id);
 
   // P2-086 (R-2): replaces VISIT_MISMATCH at handoff; no forced association.
   const associatedWithVisit = await isAssociatedWithVisit(db, actor.schoolId, row, body.visitId);
@@ -626,11 +632,37 @@ export async function authorizeRelease(
       driverVerified,
       authorizationValid,
     },
-    async (current) => {
-      await db.run(
+    async (current, nextVersion) => {
+      const detail = await db.run(
         `UPDATE student_dismissal SET visit_id = ?, release_commit_id = ? WHERE id = ?`,
-        [body.visitId, releaseCommitId, current.id],
+        [canonicalVisitId, releaseCommitId, current.id],
       );
+      if (Number(detail.changes) !== 1) {
+        throw new ApiError(409, 'STALE_VERSION', 'Dismissal detail could not be written');
+      }
+      const after = await getDismissalScoped(db, actor, String(current.id));
+      const sess = await getSessionScoped(db, actor, String(after.session_id));
+      await insertSuccessAuditEvent(db, {
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        actorId: actor.actorId,
+        action: 'dismissal.release_authorized',
+        entityType: 'student_dismissal',
+        entityId: String(current.id),
+        reason: 'handoff_authorized',
+        stateVersion: nextVersion,
+        sessionId: String(after.session_id),
+        beforeState: { state: String(current.state), version: Number(current.version) },
+        afterState: {
+          state: String(after.state),
+          version: Number(after.version),
+          studentId: String(after.student_id),
+          visitId: String(after.visit_id),
+          releaseCommitId: String(after.release_commit_id),
+          mode: sess.mode,
+          actorRole: String(actor.roles[0] ?? ''),
+        },
+      });
     },
     async (inTx) => {
       // P2-115b: serialize this student's release writes before any guard read.
@@ -684,7 +716,31 @@ export async function confirmPhysicalHandoff(
     body.expectedVersion,
     idempotencyKey,
     { associatedWithVisit: Boolean(row.visit_id) },
-    undefined,
+    async (current, nextVersion) => {
+      const after = await getDismissalScoped(db, actor, String(current.id));
+      const sess = await getSessionScoped(db, actor, String(after.session_id));
+      await insertSuccessAuditEvent(db, {
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        actorId: actor.actorId,
+        action: 'dismissal.physical_handoff_confirmed',
+        entityType: 'student_dismissal',
+        entityId: String(current.id),
+        reason: 'physical_handoff_confirmed',
+        stateVersion: nextVersion,
+        sessionId: String(after.session_id),
+        beforeState: { state: String(current.state), version: Number(current.version) },
+        afterState: {
+          state: String(after.state),
+          version: Number(after.version),
+          studentId: String(after.student_id),
+          visitId: after.visit_id == null ? null : String(after.visit_id),
+          releaseCommitId: String(after.release_commit_id),
+          mode: sess.mode,
+          actorRole: String(actor.roles[0] ?? ''),
+        },
+      });
+    },
     async (inTx) => {
       const vid = inTx.visit_id == null ? null : String(inTx.visit_id);
       if (vid) await assertVisitNotDisassociated(db, actor.schoolId, vid);
@@ -896,15 +952,24 @@ export async function returnToClass(db:DbClient,actor:ActorContext,dismissalId:s
  assertRequestTextMaxLength(b.reason,'reason');
  if(typeof b.responsibleStaffId!=='string'||!b.responsibleStaffId.trim()) throw new ApiError(422,'RESPONSIBLE_STAFF_REQUIRED','responsibleStaffId is required');
  const pre=await getDismissalScoped(db,actor,dismissalId);
- return db.transaction(async()=>{
+ const idem={actorId:actor.actorId,route:'POST /v1/dismissals/:dismissalId/return-to-class',target:dismissalId,key:idempotencyKey,requestBody:raw};
+ const preflight=async()=>{
   await lockStudentRelease(db,actor.schoolId,String(pre.student_id));
   const row=await getDismissalScoped(db,actor,dismissalId);
   if(row.state==='handed_over') throw new ApiError(409,'HANDOFF_ALREADY_CONFIRMED','Physical handoff already recorded');
   if(!actor.roles.includes('pickup_staff')) await assertAssignedClassroomForStaging(db,actor,String(row.student_id));
   await assertResponsibleStaff(db,actor,b.responsibleStaffId!);
-  const idem={actorId:actor.actorId,route:'POST /v1/dismissals/:dismissalId/return-to-class',target:dismissalId,key:idempotencyKey,requestBody:raw};
-  const replay=await beginIdempotent(db,idem);
-  if(replay) return replay.body;
+  return row;
+ };
+ const early=await beginIdempotent(db,idem);
+ if(early){
+  return db.transaction(async()=>{
+   await preflight();
+   return early.body;
+  });
+ }
+ const done=await createIdempotentInTx(db,{...idem,status:200},async()=>{
+  const row=await preflight();
   if(row.state!=='release_authorized') throw new ApiError(409,'INVALID_TRANSITION','Only electronic release authorization can be returned to class');
   const session=await getSessionScoped(db,actor,String(row.session_id));
   const tr=transitionStudentDismissal(row.state as StudentDismissalState,'return_to_classroom',buildCtx(actor,String(row.session_id),session.mode as OperatingMode,Number(row.version),Number(b.expectedVersion),idempotencyKey,{}));
@@ -917,8 +982,7 @@ export async function returnToClass(db:DbClient,actor:ActorContext,dismissalId:s
   await db.run(`UPDATE visit_party SET recorded_at = ? WHERE visit_id = ? AND student_id = ?`,[now,row.visit_id,row.student_id]);
   const invalidatedVerificationIds=(await db.all<{id:string}>(`SELECT id FROM driver_verification WHERE visit_id = ?`,[row.visit_id])).map(v=>String(v.id));
   await db.run(`INSERT INTO audit_event (id,tenant_id,school_id,actor_id,action,entity_type,entity_id,reason,outcome,state_version,before_state,after_state,session_id,recorded_at) VALUES (?,?,?,?,'dismissal_return_to_class','student_dismissal',?,?,'success',?,?,?,?,?)`,[uuidv4(),actor.tenantId,actor.schoolId,actor.actorId,row.id,b.reason!,tr.version,JSON.stringify(row),JSON.stringify({state:tr.to,releaseCommitId:null,responsibleStaffId:b.responsibleStaffId,invalidatedVerificationIds}),row.session_id,now]);
-  const result={dismissalId:String(row.id),state:tr.to,releasePermissionInvalidated:true,responsibleStaffId:b.responsibleStaffId,reason:b.reason};
-  await completeIdempotent(db,{...idem,status:200,body:result});
-  return result;
- });
+  return {dismissalId:String(row.id),state:tr.to,releasePermissionInvalidated:true,responsibleStaffId:b.responsibleStaffId,reason:b.reason};
+ },(created)=>created);
+ return done.body;
 }

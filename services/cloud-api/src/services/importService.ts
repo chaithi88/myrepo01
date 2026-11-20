@@ -10,6 +10,7 @@ import type { DbClient } from '../db/types.js';
 import { ApiError } from '../util/errors.js';
 import { sha256 } from '../util/hash.js';
 import { isoTs, isoTsOrNull } from '../util/dbTime.js';
+import { insertSuccessAuditEvent } from '../util/auditEvent.js';
 
 export const IMPORTER_VERSION = 'synth-csv-v1';
 
@@ -518,6 +519,10 @@ async function loadJob(
   actor: ActorContext,
   importId: string,
 ): Promise<Record<string, unknown>> {
+  // NF-19: existing 404 IMPORT_NOT_FOUND, before the uuid column read (pg/PGlite 500).
+  if (typeof importId !== 'string' || !UUID_TEXT_RE.test(importId)) {
+    throw new ApiError(404, 'IMPORT_NOT_FOUND', 'Import job not found in school scope');
+  }
   const row = await db.get<Record<string, unknown>>(
     `SELECT id, tenant_id, school_id, created_by_user_id, source_filename, checksum_sha256,
             importer_version, status, csv_text, preview_json, commit_result_json,
@@ -606,17 +611,53 @@ async function createPendingInvitation(
   );
   const col = permsCol(db);
   if (open) {
-    await db.run(
+    const lockSql =
+      db.driver === 'sqljs'
+        ? `SELECT id, state, version, expires_at FROM guardian_invitation WHERE id = ?`
+        : `SELECT id, state, version, expires_at FROM guardian_invitation WHERE id = ? FOR UPDATE`;
+    const before = await db.get<{ id: string; state: string; version: number; expires_at: unknown }>(
+      lockSql,
+      [open.id],
+    );
+    if (!before) {
+      throw new ApiError(500, 'INTERNAL', 'Open invitation disappeared during import');
+    }
+    const upd = await db.run(
       `UPDATE guardian_invitation SET ${col} = ?, note = ?, version = version + 1 WHERE id = ?`,
       [permVal(db, opts.permissions), opts.note, open.id],
     );
-    return String(open.id);
+    if (Number(upd.changes) !== 1) {
+      throw new ApiError(500, 'INTERNAL', 'Invitation update did not apply');
+    }
+    const after = await db.get<{ id: string; state: string; version: number }>(
+      `SELECT id, state, version FROM guardian_invitation WHERE id = ?`,
+      [open.id],
+    );
+    if (!after) throw new ApiError(500, 'INTERNAL', 'Invitation updated but not readable');
+    await insertSuccessAuditEvent(db, {
+      tenantId: actor.tenantId,
+      schoolId: actor.schoolId,
+      actorId: actor.actorId,
+      action: 'guardian_invitation.updated',
+      entityType: 'guardian_invitation',
+      entityId: String(after.id),
+      reason: 'invitation_updated',
+      stateVersion: Number(after.version),
+      sessionId: null,
+      beforeState: { state: String(before.state), version: Number(before.version) },
+      afterState: {
+        state: String(after.state),
+        version: Number(after.version),
+        actorRole: String(actor.roles[0] ?? ''),
+      },
+    });
+    return String(after.id);
   }
 
   const id = randomUUID();
   const tokenHash = sha256(`inv_${randomBytes(24).toString('base64url')}`);
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-  await db.run(
+  const ins = await db.run(
     `INSERT INTO guardian_invitation
       (id, tenant_id, school_id, family_id, guardian_user_id, student_id, issued_by_user_id,
        state, ${col}, note, accept_token_hash, expires_at, version)
@@ -634,8 +675,36 @@ async function createPendingInvitation(
       expiresAt,
     ],
   );
+  if (Number(ins.changes) !== 1) {
+    throw new ApiError(500, 'INTERNAL', 'Invitation insert did not apply');
+  }
+  const row = await db.get<{ state: string; version: number; expires_at: unknown }>(
+    `SELECT state, version, expires_at FROM guardian_invitation WHERE id = ?`,
+    [id],
+  );
+  if (!row) throw new ApiError(500, 'INTERNAL', 'Invitation created but not readable');
+  await insertSuccessAuditEvent(db, {
+    tenantId: actor.tenantId,
+    schoolId: actor.schoolId,
+    actorId: actor.actorId,
+    action: 'guardian_invitation.created',
+    entityType: 'guardian_invitation',
+    entityId: id,
+    reason: 'invitation_created',
+    stateVersion: Number(row.version),
+    sessionId: null,
+    beforeState: null,
+    afterState: {
+      state: String(row.state),
+      version: Number(row.version),
+      expiresAt: isoTs(row.expires_at),
+      actorRole: String(actor.roles[0] ?? ''),
+    },
+  });
   return id;
 }
+
+const UUID_TEXT_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function createImport(
   db: DbClient,
