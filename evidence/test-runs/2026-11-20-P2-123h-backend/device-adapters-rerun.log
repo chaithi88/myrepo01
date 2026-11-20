@@ -1,0 +1,56 @@
+# RUN 2026-11-20 03:24:07 CST device-adapters build then test (prior fail was MODULE_NOT_FOUND dist/index.js)
+
+> @rideguard/device-adapters@0.0.1 typecheck
+> tsc -p tsconfig.json --noEmit
+
+DA_TSC_EXIT 0
+
+> @rideguard/device-adapters@0.0.1 build
+> tsc -p tsconfig.json
+
+DA_BUILD_EXIT 0
+
+> @rideguard/device-adapters@0.0.1 test
+> node --import tsx --test ../../tests/device-fixtures/*.test.ts
+
+▶ SIMULATED adapters — normalized observations
+  ✔ RFID adapter emits schema-aligned observation with simulationMode (0.976944ms)
+  ✔ LPR adapter normalizes plate and labels SIMULATED (0.25807ms)
+  ✔ Loop adapter emits occupancy with simulationMode (0.186658ms)
+✔ SIMULATED adapters — normalized observations (2.223143ms)
+▶ SIMULATED dedupe
+  ✔ dedupes identical credential rapid re-reads and sequence keys (0.233432ms)
+✔ SIMULATED dedupe (0.359728ms)
+▶ SIMULATED association conflict
+  ✔ flags RFID vs LPR disagreement for human — no auto-authorize (0.27482ms)
+  ✔ does not conflict when synthetic PAIR:plate matches (0.09992ms)
+✔ SIMULATED association conflict (0.503063ms)
+▶ SIMULATED signal controller fencing
+  ✔ rejects stale controller epoch (INV-09) (0.387099ms)
+  ✔ rejects expired command — timeouts never auto-green (INV-10) (0.174376ms)
+  ✔ missed feedback → unverified then failed (not silent success) (0.213053ms)
+  ✔ acknowledged is not observed until feedback — never infer light from write (0.269674ms)
+✔ SIMULATED signal controller fencing (1.244063ms)
+▶ SIMULATED signal phases — requested before ack (W1-014)
+  ✔ emits requested phase before acknowledged (0.690086ms)
+  ✔ conflicting feedback → FEEDBACK_MISMATCH / failed (0.176504ms)
+  ✔ hydrateFromJournal does not claim live actuation (0.243073ms)
+✔ SIMULATED signal phases — requested before ack (W1-014) (1.231405ms)
+▶ SIMULATED scenario fixtures
+  ✔ two-lane arrival/exit accepts paired observations and observes exit feedback (2.821425ms)
+  ✔ duplicate reads are duplicate-safe (0.523672ms)
+  ✔ identification conflict flags human resolution — no auto-authorize (0.433769ms)
+  ✔ missed exit feedback ends in failed/unverified path (not silent success) (0.715991ms)
+  ✔ stale epoch and expired commands are rejected (0.591589ms)
+  ✔ conflicting feedback → FEEDBACK_MISMATCH failed (not silent success) (0.535883ms)
+✔ SIMULATED scenario fixtures (6.61794ms)
+ℹ tests 19
+ℹ suites 6
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 208.309621
+DA_TEST_EXIT 0
+# END 2026-11-20 03:24:09 CST

@@ -1,0 +1,66 @@
+# RUN 2026-11-20 03:13:15 CST BEFORE pg-path-fixes-p2-042g.test.ts HEAD=23f16cb219083d3c7b4b0973dde07f507a738051 SEED_TODAY check
+▶ P2-042g sql-prep SELECT alias rewrite (driver-independent unit)
+  ✔ rewrites: SELECT m.roles_json AS roles_json FROM membership m (0.948043ms)
+  ✔ rewrites: SELECT id, permissions AS permissions_json FROM r (0.17846ms)
+  ✔ rewrites: SELECT tenant_id, roles_json, version FROM membership (0.075453ms)
+  ✔ rewrites: SELECT r.permissions_json, r.note FROM r (1.987013ms)
+  ✔ rewrites: SELECT m.roles_json AS r FROM membership m (0.108994ms)
+  ✔ non-SELECT still maps to the PG column names (0.171843ms)
+✔ P2-042g sql-prep SELECT alias rewrite (driver-independent unit) (4.575799ms)
+▶ P2-042g PG-path regressions [sqljs]
+  ✔ GET /health reports this driver (8.344268ms)
+  ✖ hold with named staff, then school_admin close with that held student, succeeds (no 500) (9.912465ms)
+  ✔ CSV import validate + commit creates an active student (no 500) (9.99067ms)
+✖ P2-042g PG-path regressions [sqljs] (132.914283ms)
+▶ P2-042g PG-path regressions [pglite]
+  ✔ GET /health reports this driver (4.406572ms)
+  ✖ hold with named staff, then school_admin close with that held student, succeeds (no 500) (18.140536ms)
+  ✔ CSV import validate + commit creates an active student (no 500) (28.987632ms)
+✖ P2-042g PG-path regressions [pglite] (1924.734446ms)
+ℹ tests 12
+ℹ suites 3
+ℹ pass 10
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2356.698462
+
+✖ failing tests:
+
+test at test/pg-path-fixes-p2-042g.test.ts:1:2995
+✖ hold with named staff, then school_admin close with that held student, succeeds (no 500) (9.912465ms)
+  AssertionError [ERR_ASSERTION]: {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mworhflz_lg6ers"}
+  
+  409 !== 200
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123h/services/cloud-api/test/pg-path-fixes-p2-042g.test.ts:110:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 409,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/pg-path-fixes-p2-042g.test.ts:1:2995
+✖ hold with named staff, then school_admin close with that held student, succeeds (no 500) (18.140536ms)
+  AssertionError [ERR_ASSERTION]: {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mworhh2r_90ybsn"}
+  
+  409 !== 200
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123h/services/cloud-api/test/pg-path-fixes-p2-042g.test.ts:110:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 409,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+# EXIT 1 2026-11-20 03:13:18 CST

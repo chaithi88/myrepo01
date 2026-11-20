@@ -1,0 +1,41 @@
+P2-123h Backend — PARTIAL: today's two SESSION_DATE_ACTIVE failures only
+Recorded: 2026-11-20 CST (America/Chicago UTC-6)
+Worktree: /workspace/rideguard-wt-backend-P2-123h
+Branch: task/P2-123h-date-independence-sweep
+Base / recorded main tip: 23f16cb219083d3c7b4b0973dde07f507a738051 (reset 2026-11-20 03:13:04–03:13:05 CST)
+Test-only commit: 3637b2a350693980bb6b53c898fa294714f4035a (2026-11-20 03:25:17 CST)
+Evidence commit: 06225af92043b5968f024bba6a63e30165edda21 (2026-11-20 03:25:17 CST)
+SHA appendix: (this file / handoff SHA fill; see git log -1 after this commit)
+
+Scope: TEST-ONLY fix of event-payloads-p2-042b and pg-path-fixes-p2-042g.
+The rest of the Backend-owned date-independence inventory (TASK-P2-123f.md / TASK-P2-123g-qa.md and inventory-missed literals) is DEFERRED.
+
+Old → new dates (both files):
+  schoolDate '2026-11-20' → SESSION_DATE = schoolDateOffset(1)  (2026-11-21 on this seed date)
+  UTC date-only math; spacing n/a (single date each); assertions unchanged.
+  Drivers: sql.js + PGlite only (no TCP pg matrix; 042g does not cover pg).
+
+Live before (HEAD 23f16cb2, unfixed):
+  event-payloads-p2-042b  03:13:12–03:13:15 CST  12 tests, 6 pass, 6 fail, EXIT 1
+  pg-path-fixes-p2-042g   03:13:15–03:13:18 CST  12 tests, 10 pass, 2 fail, EXIT 1
+
+Live after:
+  event-payloads-p2-042b  03:13:49–03:13:52 CST  12 tests, 12 pass, 0 fail, EXIT 0
+  pg-path-fixes-p2-042g   03:13:52–03:13:55 CST  12 tests, 12 pass, 0 fail, EXIT 0
+
+Owned tsc (cloud-api, domain, device-adapters) EXIT 0:
+  cloud-api  03:22:12–03:22:13 CST
+  domain     03:23:50–03:23:51 CST
+  device-adapters 03:23:51 CST (and again 03:24:07–03:24:09 CST with the official test rerun)
+
+Full sql.js+PGlite suites + domain + device-adapters: 1548 tests, 1547 pass, 0 fail, 1 skip
+  cloud-api test/*.test.ts  03:22:12–03:23:17 CST  1504 tests, 1503 pass, 0 fail, 1 skip, EXIT 0
+  domain (tests/state-machine)  03:23:50–03:23:51 CST  25 tests, 25 pass, 0 fail, EXIT 0
+  device-adapters official after tsc build  03:24:07–03:24:09 CST  19 tests, 19 pass, 0 fail, EXIT 0
+  (First device-adapters attempt 03:23:51–03:23:52 CST was 13 pass / 1 fail: MODULE_NOT_FOUND dist/index.js; not a product failure. Official rerun after `npm run build -w @rideguard/device-adapters` is 19/19.)
+
+package-lock.json unchanged vs prior pause tip e07165b2; node_modules reused, then removed at teardown.
+No throwaway pg started for this partial. Demo ports and rideguard_cloud not used.
+P2-123j leftovers: not deleted (see handoff).
+
+Handoff: evidence/handoffs/TASK-P2-123h-backend.md
