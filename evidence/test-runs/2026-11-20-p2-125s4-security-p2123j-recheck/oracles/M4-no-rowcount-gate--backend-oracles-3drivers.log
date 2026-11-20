@@ -1,0 +1,179 @@
+# 2026-11-20 03:29:55 CST M4-no-rowcount-gate audit-coverage-p2-123j RG_TEST_TCP_PG=1 (pg 55895) + sqljs + pglite
+▶ P2-123j AU-1/AU-2 audit coverage (sqljs)
+  ✔ create writes one delegation.created with the contracted keys; replay writes none (17.370296ms)
+  ✔ refused create writes no audit row (2.201879ms)
+  ✔ confirmed revoke writes one delegation.revoked with the request reason; already_committed and refusals write none (6.580956ms)
+  ✔ lazyExpire: first read writes one delegation.expired; second write none; refused revoke rolls flip+audit back (6.140517ms)
+  ✔ 10 concurrent first-touch readers write exactly one delegation.expired (8.023285ms)
+  ✔ delegation-route reserve and commit write one release audit each; replay and refusal write none (16.773404ms)
+  ✔ invitation sweep writes one guardian_invitation.expired per overdue row and none on a second sweep; concurrent CAS writes one (4.675731ms)
+  ✔ concurrent expire vs accept/approve: exactly one expiry audit, never a successful accept/approve after expiry (16.921813ms)
+revoke-vs-commit tally (sqljs): {"revoke=200/confirmed commit=409 state=revoked revokedAudits=1 commitAudits=0":6}
+  ✔ concurrent revoke vs commit: exactly one winning event (revoked or commit), never both audits (37.266988ms)
+✔ P2-123j AU-1/AU-2 audit coverage (sqljs) (232.240652ms)
+▶ P2-123j AU-1/AU-2 audit coverage (pglite)
+  ✔ create writes one delegation.created with the contracted keys; replay writes none (30.248055ms)
+  ✔ refused create writes no audit row (4.191523ms)
+  ✔ confirmed revoke writes one delegation.revoked with the request reason; already_committed and refusals write none (19.834171ms)
+  ✔ lazyExpire: first read writes one delegation.expired; second write none; refused revoke rolls flip+audit back (18.567295ms)
+  ✔ 10 concurrent first-touch readers write exactly one delegation.expired (41.67036ms)
+  ✔ delegation-route reserve and commit write one release audit each; replay and refusal write none (59.656208ms)
+  ✔ invitation sweep writes one guardian_invitation.expired per overdue row and none on a second sweep; concurrent CAS writes one (15.368084ms)
+  ✔ concurrent expire vs accept/approve: exactly one expiry audit, never a successful accept/approve after expiry (63.330997ms)
+revoke-vs-commit tally (pglite): {"revoke=200/confirmed commit=409 state=revoked revokedAudits=1 commitAudits=0":6}
+  ✔ concurrent revoke vs commit: exactly one winning event (revoked or commit), never both audits (216.144354ms)
+✔ P2-123j AU-1/AU-2 audit coverage (pglite) (2377.432457ms)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s4","file":"/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/audit-coverage-p2-123j.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55895,"urlHost":"127.0.0.1","urlPort":55895,"url":"postgresql://rgsec:***@127.0.0.1:55895/rg_sec_p2125s4_79d3e67b98e34885","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55895,"current_database":"rg_sec_p2125s4_79d3e67b98e34885","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-20T09:29:58.994Z"}
+▶ P2-123j AU-1/AU-2 audit coverage (pg)
+  ✔ create writes one delegation.created with the contracted keys; replay writes none (9.848664ms)
+  ✔ refused create writes no audit row (1.662144ms)
+  ✔ confirmed revoke writes one delegation.revoked with the request reason; already_committed and refusals write none (9.771269ms)
+  ✔ lazyExpire: first read writes one delegation.expired; second write none; refused revoke rolls flip+audit back (7.970739ms)
+  ✔ 10 concurrent first-touch readers write exactly one delegation.expired (14.36052ms)
+  ✔ delegation-route reserve and commit write one release audit each; replay and refusal write none (27.35006ms)
+  ✖ invitation sweep writes one guardian_invitation.expired per overdue row and none on a second sweep; concurrent CAS writes one (10.538236ms)
+  ✖ concurrent expire vs accept/approve: exactly one expiry audit, never a successful accept/approve after expiry (6.596019ms)
+revoke-vs-commit tally (pg): {"revoke=200/confirmed commit=409 state=revoked revokedAudits=1 commitAudits=0":20}
+  ✔ concurrent revoke vs commit: exactly one winning event (revoked or commit), never both audits (265.284658ms)
+✖ P2-123j AU-1/AU-2 audit coverage (pg) (547.305755ms)
+▶ P2-107 invitation approve/deny/expire are atomic conditional transitions (sqljs)
+  ✔ X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship (21.125611ms)
+  ✔ X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired (6.322552ms)
+  ✔ X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship (6.631555ms)
+  ✔ X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship (8.033541ms)
+  ✔ X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship (4.922319ms)
+  ✔ X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body (5.004182ms)
+  ✔ L1 lazy expire never flips an approved or denied invitation, even after expires_at passes (9.043914ms)
+  ✔ C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve (293.866533ms)
+  ✔ C2 approve vs deny race (two admins, same expectedVersion): 6 rounds (27.806172ms)
+  ✔ C3 triple approve race (distinct keys, two admins): 4 rounds x3 (20.589367ms)
+P2-107[sqljs] STATS {"X1":"409/INVITATION_EXPIRED state=expired rels=0","X1deny":"409/INVITATION_EXPIRED state=expired rels=0","X2":"deny=200/ok approve=409/INVITATION_NOT_OPEN state=denied rels=0","X2deny":"approve=200/ok deny=409/INVITATION_NOT_OPEN state=active rels=1","X4":"inner=200/ok outer=409/INVITATION_NOT_OPEN state=active rels=1","X3":"409/INVITATION_EXPIRED state=expired accepted=false","C1":{"rounds":6,"histogram":{"409/INVITATION_EXPIRED":9,"200/ok":7,"409/INVITATION_NOT_ACCEPTED":8},"fiveXX":0,"approvedRounds":0,"bad":[]},"C2":{"rounds":6,"histogram":{"200/ok":6,"409/INVITATION_NOT_OPEN":6},"fiveXX":0,"bad":[]},"C3":{"rounds":4,"histogram":{"200/ok":4,"409/INVITATION_NOT_OPEN":8},"fiveXX":0,"bad":[]},"C4":{"rounds":6,"histogram":{"200/ok":10,"409/INVITATION_NOT_OPEN":3,"409/INVITATION_EXPIRED":5},"fiveXX":0,"bad":[]}}
+  ✔ C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds (208.107567ms)
+✔ P2-107 invitation approve/deny/expire are atomic conditional transitions (sqljs) (750.526601ms)
+▶ P2-107 invitation approve/deny/expire are atomic conditional transitions (pglite)
+  ✔ X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship (42.864298ms)
+  ✔ X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired (18.617494ms)
+  ✔ X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship (19.124989ms)
+  ✔ X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship (20.101501ms)
+  ✔ X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship (25.219633ms)
+  ✔ X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body (16.770909ms)
+  ✔ L1 lazy expire never flips an approved or denied invitation, even after expires_at passes (32.303207ms)
+  ✔ C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve (359.096694ms)
+  ✔ C2 approve vs deny race (two admins, same expectedVersion): 6 rounds (100.574454ms)
+  ✔ C3 triple approve race (distinct keys, two admins): 4 rounds x3 (75.657095ms)
+P2-107[pglite] STATS {"X1":"409/INVITATION_EXPIRED state=expired rels=0","X1deny":"409/INVITATION_EXPIRED state=expired rels=0","X2":"deny=200/ok approve=409/INVITATION_NOT_OPEN state=denied rels=0","X2deny":"approve=200/ok deny=409/INVITATION_NOT_OPEN state=active rels=1","X4":"inner=200/ok outer=409/INVITATION_NOT_OPEN state=active rels=1","X3":"409/INVITATION_EXPIRED state=expired accepted=false","C1":{"rounds":6,"histogram":{"409/INVITATION_EXPIRED":11,"200/ok":6,"409/INVITATION_NOT_ACCEPTED":7},"fiveXX":0,"approvedRounds":0,"bad":[]},"C2":{"rounds":6,"histogram":{"200/ok":6,"409/INVITATION_NOT_OPEN":6},"fiveXX":0,"bad":[]},"C3":{"rounds":4,"histogram":{"200/ok":4,"409/INVITATION_NOT_OPEN":8},"fiveXX":0,"bad":[]},"C4":{"rounds":6,"histogram":{"200/ok":9,"409/INVITATION_EXPIRED":9},"fiveXX":0,"bad":[]}}
+  ✔ C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds (279.344234ms)
+✔ P2-107 invitation approve/deny/expire are atomic conditional transitions (pglite) (2793.659104ms)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s4","file":"/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55895,"urlHost":"127.0.0.1","urlPort":55895,"url":"postgresql://rgsec:***@127.0.0.1:55895/rg_sec_p2125s4_6d6afe997cdc4b6e","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55895,"current_database":"rg_sec_p2125s4_6d6afe997cdc4b6e","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-20T09:29:59.945Z"}
+▶ P2-107 invitation approve/deny/expire are atomic conditional transitions (pg)
+  ✔ X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship (14.552058ms)
+  ✔ X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired (11.179368ms)
+  ✔ X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship (9.709288ms)
+  ✔ X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship (9.546205ms)
+  ✔ X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship (11.243523ms)
+  ✔ X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body (8.379938ms)
+  ✔ L1 lazy expire never flips an approved or denied invitation, even after expires_at passes (16.192396ms)
+  ✔ C1 lazy-expire race across the expiry instant: 24 rounds of approve + accept + lazy-expiring read + approve (1401.4986ms)
+  ✔ C2 approve vs deny race (two admins, same expectedVersion): 24 rounds (184.868791ms)
+  ✔ C3 triple approve race (distinct keys, two admins): 12 rounds x3 (115.483664ms)
+P2-107[pg] STATS {"X1":"409/INVITATION_EXPIRED state=expired rels=0","X1deny":"409/INVITATION_EXPIRED state=expired rels=0","X2":"deny=200/ok approve=409/INVITATION_NOT_OPEN state=denied rels=0","X2deny":"approve=200/ok deny=409/INVITATION_NOT_OPEN state=active rels=1","X4":"inner=200/ok outer=409/INVITATION_NOT_OPEN state=active rels=1","X3":"409/INVITATION_EXPIRED state=expired accepted=false","C1":{"rounds":24,"histogram":{"409/INVITATION_EXPIRED":35,"200/ok":25,"409/INVITATION_NOT_ACCEPTED":36},"fiveXX":0,"approvedRounds":0,"bad":[]},"C2":{"rounds":24,"histogram":{"409/INVITATION_NOT_OPEN":24,"200/ok":24},"fiveXX":0,"bad":[]},"C3":{"rounds":12,"histogram":{"200/ok":12,"409/INVITATION_NOT_OPEN":24},"fiveXX":0,"bad":[]},"C4":{"rounds":24,"histogram":{"409/INVITATION_NOT_OPEN":11,"200/ok":35,"409/INVITATION_EXPIRED":26},"fiveXX":0,"bad":[]}}
+  ✔ C4 approve vs deny vs expire race (expiry instant inside the window): 24 rounds (945.802661ms)
+✔ P2-107 invitation approve/deny/expire are atomic conditional transitions (pg) (2935.117599ms)
+▶ P2-104 invitation expiry (sqljs)
+  ✔ accept: control (expires in 1 h) succeeds (15.75493ms)
+  ✔ accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (4.851775ms)
+  ✔ accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (3.3142ms)
+  ✔ accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (4.385662ms)
+  ✔ accept: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (4.108461ms)
+  ✔ approve: control (expires in 1 h) succeeds (5.559641ms)
+  ✔ approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (2.618475ms)
+  ✔ approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (2.995934ms)
+  ✔ approve: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (3.644452ms)
+  ✔ approve: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (3.726633ms)
+  ✔ deny: control (expires in 1 h) succeeds (2.592141ms)
+  ✔ deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (2.427494ms)
+  ✔ deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (2.144114ms)
+  ✔ deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (2.992982ms)
+  ✔ deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (3.492363ms)
+✔ P2-104 invitation expiry (sqljs) (197.270714ms)
+▶ P2-104 invitation expiry (pglite)
+  ✔ accept: control (expires in 1 h) succeeds (26.84882ms)
+  ✔ accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (11.66758ms)
+  ✔ accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (10.378457ms)
+  ✔ accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (12.581732ms)
+  ✔ accept: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (12.248008ms)
+  ✔ approve: control (expires in 1 h) succeeds (10.748845ms)
+  ✔ approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (11.021153ms)
+  ✔ approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (11.359606ms)
+  ✔ approve: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (17.452002ms)
+  ✔ approve: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (12.756085ms)
+  ✔ deny: control (expires in 1 h) succeeds (7.907661ms)
+  ✔ deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (8.866803ms)
+  ✔ deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (8.965298ms)
+  ✔ deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (10.172972ms)
+  ✔ deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (11.078048ms)
+✔ P2-104 invitation expiry (pglite) (2060.945444ms)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s4","file":"/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/invitation-expiry-p2-104.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55895,"urlHost":"127.0.0.1","urlPort":55895,"url":"postgresql://rgsec:***@127.0.0.1:55895/rg_sec_p2125s4_4ce4c3cd4ea648e5","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55895,"current_database":"rg_sec_p2125s4_4ce4c3cd4ea648e5","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-20T09:29:58.743Z"}
+▶ P2-104 invitation expiry (pg)
+  ✔ accept: control (expires in 1 h) succeeds (9.134795ms)
+  ✔ accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (19.475351ms)
+  ✔ accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (6.816769ms)
+  ✔ accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (7.164693ms)
+  ✔ accept: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (10.673596ms)
+  ✔ approve: control (expires in 1 h) succeeds (6.984657ms)
+  ✔ approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (5.843737ms)
+  ✔ approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (4.799876ms)
+  ✔ approve: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (5.553049ms)
+  ✔ approve: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (7.435191ms)
+  ✔ deny: control (expires in 1 h) succeeds (5.150445ms)
+  ✔ deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (4.486665ms)
+  ✔ deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (4.54064ms)
+  ✔ deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (5.352445ms)
+  ✔ deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (12.907668ms)
+✔ P2-104 invitation expiry (pg) (420.878794ms)
+ℹ tests 105
+ℹ suites 9
+ℹ pass 103
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6725.095633
+
+✖ failing tests:
+
+test at test/audit-coverage-p2-123j.test.ts:12:8312
+✖ invitation sweep writes one guardian_invitation.expired per overdue row and none on a second sweep; concurrent CAS writes one (10.538236ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  2 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/audit-coverage-p2-123j.test.ts:446:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/audit-coverage-p2-123j.test.ts:14:1818
+✖ concurrent expire vs accept/approve: exactly one expiry audit, never a successful accept/approve after expiry (6.596019ms)
+  AssertionError [ERR_ASSERTION]: accept#0 expiry audit count
+  
+  2 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/audit-coverage-p2-123j.test.ts:508:18)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

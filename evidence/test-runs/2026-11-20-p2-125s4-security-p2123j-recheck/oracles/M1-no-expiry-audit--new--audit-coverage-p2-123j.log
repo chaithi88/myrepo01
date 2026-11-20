@@ -1,0 +1,106 @@
+▶ P2-123j AU-1/AU-2 audit coverage (sqljs)
+  ✔ create writes one delegation.created with the contracted keys; replay writes none (17.436919ms)
+  ✔ refused create writes no audit row (2.644265ms)
+  ✔ confirmed revoke writes one delegation.revoked with the request reason; already_committed and refusals write none (6.685138ms)
+  ✔ lazyExpire: first read writes one delegation.expired; second write none; refused revoke rolls flip+audit back (6.673124ms)
+  ✔ 10 concurrent first-touch readers write exactly one delegation.expired (8.26521ms)
+  ✔ delegation-route reserve and commit write one release audit each; replay and refusal write none (15.773509ms)
+  ✖ invitation sweep writes one guardian_invitation.expired per overdue row and none on a second sweep; concurrent CAS writes one (7.27377ms)
+  ✖ concurrent expire vs accept/approve: exactly one expiry audit, never a successful accept/approve after expiry (3.616303ms)
+revoke-vs-commit tally (sqljs): {"revoke=200/confirmed commit=409 state=revoked revokedAudits=1 commitAudits=0":6}
+  ✔ concurrent revoke vs commit: exactly one winning event (revoked or commit), never both audits (41.467831ms)
+✖ P2-123j AU-1/AU-2 audit coverage (sqljs) (215.591306ms)
+▶ P2-123j AU-1/AU-2 audit coverage (pglite)
+  ✔ create writes one delegation.created with the contracted keys; replay writes none (20.88959ms)
+  ✔ refused create writes no audit row (4.242372ms)
+  ✔ confirmed revoke writes one delegation.revoked with the request reason; already_committed and refusals write none (20.184268ms)
+  ✔ lazyExpire: first read writes one delegation.expired; second write none; refused revoke rolls flip+audit back (19.014041ms)
+  ✔ 10 concurrent first-touch readers write exactly one delegation.expired (43.072865ms)
+  ✔ delegation-route reserve and commit write one release audit each; replay and refusal write none (59.18657ms)
+  ✖ invitation sweep writes one guardian_invitation.expired per overdue row and none on a second sweep; concurrent CAS writes one (9.255975ms)
+  ✖ concurrent expire vs accept/approve: exactly one expiry audit, never a successful accept/approve after expiry (12.469304ms)
+revoke-vs-commit tally (pglite): {"revoke=200/confirmed commit=409 state=revoked revokedAudits=1 commitAudits=0":6}
+  ✔ concurrent revoke vs commit: exactly one winning event (revoked or commit), never both audits (206.103555ms)
+✖ P2-123j AU-1/AU-2 audit coverage (pglite) (2034.995552ms)
+ℹ tests 18
+ℹ suites 2
+ℹ pass 14
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2526.105752
+
+✖ failing tests:
+
+test at test/audit-coverage-p2-123j.test.ts:12:8312
+✖ invitation sweep writes one guardian_invitation.expired per overdue row and none on a second sweep; concurrent CAS writes one (7.27377ms)
+  AssertionError [ERR_ASSERTION]: []
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/audit-coverage-p2-123j.test.ts:429:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/audit-coverage-p2-123j.test.ts:14:1818
+✖ concurrent expire vs accept/approve: exactly one expiry audit, never a successful accept/approve after expiry (3.616303ms)
+  AssertionError [ERR_ASSERTION]: accept#0 expiry audit count
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/audit-coverage-p2-123j.test.ts:508:18)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/audit-coverage-p2-123j.test.ts:12:8312
+✖ invitation sweep writes one guardian_invitation.expired per overdue row and none on a second sweep; concurrent CAS writes one (9.255975ms)
+  AssertionError [ERR_ASSERTION]: []
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/audit-coverage-p2-123j.test.ts:429:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/audit-coverage-p2-123j.test.ts:14:1818
+✖ concurrent expire vs accept/approve: exactly one expiry audit, never a successful accept/approve after expiry (12.469304ms)
+  AssertionError [ERR_ASSERTION]: accept#0 expiry audit count
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-security-p2125s4-mutant/services/cloud-api/test/audit-coverage-p2-123j.test.ts:508:18)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
