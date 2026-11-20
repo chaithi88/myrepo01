@@ -1,0 +1,39 @@
+P2-126e last known-good official journeys 138/0/5/0
+===================================================
+Recorded 2026-11-20 02:57:36 -0600 America/Chicago (UTC-6)
+
+Last QA run with journeys 138/0/5/0:
+  Product SHA: 1db6e61f5b77ec9e59fb00044ec397bf0c068eea (main at P2-108)
+  Evidence: evidence/test-runs/2026-10-30-p2-108/SUMMARY.md
+            (also committed as 96d10520 on task/P2-108q-rerun)
+  Counts: 138 passed / 0 failed / 5 skipped / 0 not-run
+  Command: bash tests/e2e-journeys/p2-091/run-p2091.sh 1db6e61 "" <evid>/journeys
+  DB: throwaway TCP PG 127.0.0.1:55480, 13 fresh DBs
+
+Why not 25eea934 (P2-108i / P2-118r2 merge):
+  That SHA was an RCC / connector campaign, not a full official journeys
+  138/0/5/0 run. It is an ancestor of e07165b2, but it is not the last
+  documented full journeys official.
+
+Older official 138/0/5/0: b474535 (P2-091, Oct 25) is older than 1db6e61.
+Later subset runs exist (P2-108e J2-J4 58/0/1/0; Nov 7 P2-126 baseline on
+8bec993 already showed DRIVER_PERSON_MISMATCH on some J2 verify steps) but
+no later full official 138/0/5/0 was found between 1db6e61 and e07165b2.
+
+Bisect range:
+  good: 1db6e61f5b77ec9e59fb00044ec397bf0c068eea  (to be confirmed with
+        current failing harness + targeted J1, because the official 138/0
+        used the then-harness)
+  bad:  e07165b2db99489ae482ef2e46de228b3cf499d9
+        (P2-126d official3 control: 111/5/5/22; same 5 failing steps)
+  Distance: 391 commits (1db6e61f..e07165b2)
+  Hypothesis (not a substitute for bisect): 0c01df3d / merge fdfb54fc
+        P2-123b introduced assertDriverPersonBound / DRIVER_PERSON_MISMATCH.
+
+Dedicated bisect worktree: /workspace/rideguard-wt-qa-p2126e-bisect
+QA worktree / branch: /workspace/rideguard-wt-qa-p2126e task/P2-126e-qa @ 4d8f2628
+Harness for every bisect step: current tests/e2e-journeys/p2-091 from the
+QA tree (run-p2091.sh copies it onto a detached scratch worktree of the
+product SHA). No history rewrite. Unique RG_QA_PG_ROOT per step; port 55480
+(script-hardcoded), never 5432/demo/55410. Inherited RG_QA_PG_* unset except
+RG_QA_PG_NATIVE + unique ROOT.
