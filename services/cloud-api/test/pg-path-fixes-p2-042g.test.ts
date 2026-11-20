@@ -19,12 +19,22 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openCloudDb, type DbClient } from '../src/db/client.js';
-import { seedSyntheticFixture } from '../src/db/seed.js';
+import { seedSyntheticFixture, SEED_SCHOOL_DATE } from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { rewriteSqliteSqlForPg } from '../src/db/sql-prep.js';
 import type { FastifyInstance } from 'fastify';
 import { authHeaders } from './helpers/authHeaders.js';
+
+
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+// One day after the seed date so POST /v1/sessions does not 409 SESSION_DATE_ACTIVE
+// when SEED_SCHOOL_DATE is 2026-11-20 (the former literal).
+const SESSION_DATE = schoolDateOffset(1);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const HAPPY_CSV = readFileSync(path.join(__dirname, '../fixtures/imports/happy-path.csv'), 'utf8');
@@ -100,7 +110,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
     it('hold with named staff, then school_admin close with that held student, succeeds (no 500)', async () => {
       const create = await inject('POST', '/v1/sessions', IDS.userOakAdmin, {
         schoolId: IDS.schoolOak,
-        schoolDate: '2026-11-20',
+        schoolDate: SESSION_DATE,
         mode: 'STANDARD',
         policyRevision: 1,
       });
