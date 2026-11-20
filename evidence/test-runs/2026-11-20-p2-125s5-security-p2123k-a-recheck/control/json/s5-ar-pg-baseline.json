@@ -1,0 +1,429 @@
+{
+ "driver": "pg",
+ "expect": "baseline",
+ "root": "/workspace/rideguard-wt-security-p2125s5-control/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "A1": {
+   "steps": [
+    {
+     "step": "omitted -> 201, stored == echoed == grant revision 1 (400/INVALID_VERIFICATION stored=undefined echo=undefined)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "omitted-revision verification + handoff -> 200 (403/DRIVER_VERIFICATION_REQUIRED)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "omitted on grant rev 3 -> stored/echo 3 (server value) (400/INVALID_VERIFICATION stored=undefined)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "A2": {
+   "steps": [
+    {
+     "step": "sent 1 -> 201 stored 1 (201/ok stored=1)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "sent 1.0 -> 201 stored 1 (201/ok stored=1)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "A5": {
+   "steps": [
+    {
+     "step": "sent 1 on grant rev 3 -> 409 STALE_AUTHORIZATION, no write (201/ok diff=audit_event(8->9),driver_verification(3->4),idempotency_record(8->9))",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "sent 2 on rev 1 -> 409 STALE_AUTHORIZATION \"Authorization revision mismatch\", keys {code,message,requestId}, no write (201/ok msg=undefined diff=audit_event(28->29),driver_verification(18->19),idempotency_record(28->29))",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "sent 99 on rev 1 -> 409 STALE_AUTHORIZATION \"Authorization revision mismatch\", keys {code,message,requestId}, no write (201/ok msg=undefined diff=audit_event(29->30),driver_verification(19->20),idempotency_record(29->30))",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "sent 2147483647 on rev 1 -> 409 STALE_AUTHORIZATION \"Authorization revision mismatch\", keys {code,message,requestId}, no write (201/ok msg=undefined diff=audit_event(30->31),driver_verification(20->21),idempotency_record(30->31))",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "A3": {
+   "steps": [
+    {
+     "step": "0 -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (201/ok diff=audit_event(10->11),driver_verification(4->5),idempotency_record(10->11))",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "-1 -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (201/ok diff=audit_event(11->12),driver_verification(5->6),idempotency_record(11->12))",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "-0 -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (201/ok diff=audit_event(12->13),driver_verification(6->7),idempotency_record(12->13))",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "2147483648 -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (500/INTERNAL diff=)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "2^53 -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (500/INTERNAL diff=)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "1.5 -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (500/INTERNAL diff=)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "\"1\" -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (201/ok diff=audit_event(13->14),driver_verification(7->8),idempotency_record(13->14))",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "raw 1e400 -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (500/INTERNAL diff=)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "400-digit literal (Infinity) -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (500/INTERNAL diff=)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "-1e400 -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (500/INTERNAL diff=)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "\"Infinity\" -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (500/INTERNAL diff=)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "null -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (400/INVALID_VERIFICATION diff=)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "true -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (201/ok diff=audit_event(14->15),driver_verification(8->9),idempotency_record(14->15))",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "false -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (201/ok diff=audit_event(15->16),driver_verification(9->10),idempotency_record(15->16))",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "[] -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (201/ok diff=audit_event(16->17),driver_verification(10->11),idempotency_record(16->17))",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "[1] -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (201/ok diff=audit_event(17->18),driver_verification(11->12),idempotency_record(17->18))",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "{} -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (400/INVALID_VERIFICATION diff=)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "\"\" -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (201/ok diff=audit_event(18->19),driver_verification(12->13),idempotency_record(18->19))",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "\"abc\" -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (400/INVALID_VERIFICATION diff=)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "100k-char digit string -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (500/INTERNAL diff=)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "100k-char letter string -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (400/INVALID_VERIFICATION diff=)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "1e-7 -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (500/INTERNAL diff=)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "2147483647.5 -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (500/INTERNAL diff=)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "bare Infinity (invalid JSON) -> 4xx parser error, not 5xx, no write (400/VALIDATION)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "1e2 (== 100) is an integer -> passes 422 gate, then 409 STALE_AUTHORIZATION (201/ok)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "2147483647 (upper bound) passes the gate -> 409 mismatch (201/ok)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "no verification row written by any invalid case",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "A4": {
+   "steps": [
+    {
+     "step": "bad 0 (201/ok) then corrected omitted retry same key -> 201 (409/IDEMPOTENCY_KEY_REUSE)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "bad \"7\" (201/ok) then corrected omitted retry same key -> 201 (409/IDEMPOTENCY_KEY_REUSE)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "bad 99 (201/ok) then corrected omitted retry same key -> 201 (409/IDEMPOTENCY_KEY_REUSE)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "A6": {
+   "steps": [
+    {
+     "step": "unknown visit + revision 0 -> 404 (404/VISIT_NOT_FOUND)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "unknown visit + revision 99 -> 404 (404/VISIT_NOT_FOUND)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "unknown visit + revision null -> 404 (404/VISIT_NOT_FOUND)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "unbound driverPersonId + mismatch 99 -> binding refusal (403 or 422 DRIVER_PERSON_MISMATCH), not 409 (422/DRIVER_PERSON_MISMATCH)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "STANDARD session + revision 0 -> 403 ENHANCED_ONLY (403/ENHANCED_ONLY)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "STANDARD session + revision 99 -> 403 ENHANCED_ONLY (403/ENHANCED_ONLY)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "revoked grant (200/ok) + revision 1 -> 403, no write (403/AUTHORIZATION_INVALID diff=)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "revoked grant (200/ok) + revision 2 -> 403, no write (403/AUTHORIZATION_INVALID diff=)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "revoked grant (200/ok) + revision omitted -> 403, no write (400/INVALID_VERIFICATION diff=)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "A7": {
+   "steps": [
+    {
+     "step": "guardian + 12345 -> 201 stored 0 echo 0, person_ref == guardian (201/ok stored=12345)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "guardian omitted -> 201 stored 0 (400/INVALID_VERIFICATION)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "guardian + null -> 422 (400/INVALID_VERIFICATION)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "guardian + \"7\" -> 422 (201/ok)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "guardian + 0 -> 422 (201/ok)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "L1": {
+   "steps": [
+    {
+     "step": "reserve -> revoke 200/ok -> commit 409/GRANT_REVOKED refused -> verify OMITTED 400/INVALID_VERIFICATION refused -> handoff 403/DRIVER_VERIFICATION_REQUIRED refused; dismissal unchanged",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "L2": {
+   "steps": [
+    {
+     "step": "reserve -> revoke 200/ok -> commit 409/GRANT_REVOKED -> verify OLD rev 1 403/AUTHORIZATION_INVALID refused -> handoff 403/DRIVER_VERIFICATION_REQUIRED refused",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "L3": {
+   "steps": [
+    {
+     "step": "reserve -> verify omitted 400/INVALID_VERIFICATION -> revoke 200/ok -> commit 409/GRANT_REVOKED -> handoff with that verification 403/DRIVER_VERIFICATION_REQUIRED refused",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "L4": {
+   "steps": [
+    {
+     "step": "reserve -> verify sent 1 201/ok -> revoke 200/ok -> commit 409/GRANT_REVOKED -> handoff 403/AUTHORIZATION_INVALID refused",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "L5": {
+   "steps": [
+    {
+     "step": "verify 400/INVALID_VERIFICATION key K -> revoke -> replay K refused (400/INVALID_VERIFICATION), still exactly 1 row",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "L7": {
+   "steps": [
+    {
+     "step": "positive: reserve -> commit -> verify omitted 400/INVALID_VERIFICATION -> handoff 403/DRIVER_VERIFICATION_REQUIRED 200",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "RACE": {
+   "steps": [
+    {
+     "step": "verify vs revoke x60: SAFETY (no 5xx/40P01, commit+handoff always refused, rows match response) violations=0; verify201=16 refused=44",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "v201=16 vRef=44",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "NF-25: a 201 verification never records a terminal (post-revoke) revision for a grant revoked mid-request (0/60)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": ""
+    }
+   ]
+  }
+ }
+}

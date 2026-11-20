@@ -1,0 +1,117 @@
+# RUN 2026-11-20 04:01:45 CST probe=tests/security/p2-125s5/p2-125s5-ar.test.mts driver=pg expect=baseline target=23f16cb2 root=/workspace/rideguard-wt-security-p2125s5-control/services/cloud-api
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s2","file":"/workspace/rideguard-wt-security-p2125s5/tests/security/p2-125s5/p2-125s5-ar.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55896,"urlHost":"127.0.0.1","urlPort":55896,"url":"postgresql://rgsec:***@127.0.0.1:55896/rg_sec_p2125s2_0f1f9f68ae1d4cad","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55896,"current_database":"rg_sec_p2125s2_0f1f9f68ae1d4cad","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-20T10:01:46.066Z"}
+R2[pg/baseline] opened pg root=/workspace/rideguard-wt-security-p2125s5-control/services/cloud-api
+R2[pg/baseline] A1 omitted -> 201, stored == echoed == grant revision 1 (400/INVALID_VERIFICATION stored=undefined echo=undefined) => REPRODUCED-GAP 
+R2[pg/baseline] A1 omitted-revision verification + handoff -> 200 (403/DRIVER_VERIFICATION_REQUIRED) => REPRODUCED-GAP 
+R2[pg/baseline] A2 sent 1 -> 201 stored 1 (201/ok stored=1) => HELD-AT-CONTROL 
+R2[pg/baseline] A2 sent 1.0 -> 201 stored 1 (201/ok stored=1) => HELD-AT-CONTROL 
+R2[pg/baseline] A1 omitted on grant rev 3 -> stored/echo 3 (server value) (400/INVALID_VERIFICATION stored=undefined) => REPRODUCED-GAP 
+R2[pg/baseline] A5 sent 1 on grant rev 3 -> 409 STALE_AUTHORIZATION, no write (201/ok diff=audit_event(8->9),driver_verification(3->4),idempotency_record(8->9)) => REPRODUCED-GAP 
+▶ P2-125s5 AR-1/2/3 [pg/baseline]
+  ✔ A1/A2 omitted -> grant revision stored/echoed; sent valid (1, 1.0) accepted; server value wins over client (simulated live revision 3) (137.139386ms)
+R2[pg/baseline] A3 0 -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (201/ok diff=audit_event(10->11),driver_verification(4->5),idempotency_record(10->11)) => REPRODUCED-GAP 
+R2[pg/baseline] A3 -1 -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (201/ok diff=audit_event(11->12),driver_verification(5->6),idempotency_record(11->12)) => REPRODUCED-GAP 
+R2[pg/baseline] A3 -0 -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (201/ok diff=audit_event(12->13),driver_verification(6->7),idempotency_record(12->13)) => REPRODUCED-GAP 
+R2[pg/baseline] A3 2147483648 -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (500/INTERNAL diff=) => REPRODUCED-GAP 
+R2[pg/baseline] A3 2^53 -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (500/INTERNAL diff=) => REPRODUCED-GAP 
+R2[pg/baseline] A3 1.5 -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (500/INTERNAL diff=) => REPRODUCED-GAP 
+R2[pg/baseline] A3 "1" -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (201/ok diff=audit_event(13->14),driver_verification(7->8),idempotency_record(13->14)) => REPRODUCED-GAP 
+R2[pg/baseline] A3 raw 1e400 -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (500/INTERNAL diff=) => REPRODUCED-GAP 
+R2[pg/baseline] A3 400-digit literal (Infinity) -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (500/INTERNAL diff=) => REPRODUCED-GAP 
+R2[pg/baseline] A3 -1e400 -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (500/INTERNAL diff=) => REPRODUCED-GAP 
+R2[pg/baseline] A3 "Infinity" -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (500/INTERNAL diff=) => REPRODUCED-GAP 
+R2[pg/baseline] A3 null -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (400/INVALID_VERIFICATION diff=) => REPRODUCED-GAP 
+R2[pg/baseline] A3 true -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (201/ok diff=audit_event(14->15),driver_verification(8->9),idempotency_record(14->15)) => REPRODUCED-GAP 
+R2[pg/baseline] A3 false -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (201/ok diff=audit_event(15->16),driver_verification(9->10),idempotency_record(15->16)) => REPRODUCED-GAP 
+R2[pg/baseline] A3 [] -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (201/ok diff=audit_event(16->17),driver_verification(10->11),idempotency_record(16->17)) => REPRODUCED-GAP 
+R2[pg/baseline] A3 [1] -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (201/ok diff=audit_event(17->18),driver_verification(11->12),idempotency_record(17->18)) => REPRODUCED-GAP 
+R2[pg/baseline] A3 {} -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (400/INVALID_VERIFICATION diff=) => REPRODUCED-GAP 
+R2[pg/baseline] A3 "" -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (201/ok diff=audit_event(18->19),driver_verification(12->13),idempotency_record(18->19)) => REPRODUCED-GAP 
+R2[pg/baseline] A3 "abc" -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (400/INVALID_VERIFICATION diff=) => REPRODUCED-GAP 
+R2[pg/baseline] A3 100k-char digit string -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (500/INTERNAL diff=) => REPRODUCED-GAP 
+R2[pg/baseline] A3 100k-char letter string -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (400/INVALID_VERIFICATION diff=) => REPRODUCED-GAP 
+R2[pg/baseline] A3 1e-7 -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (500/INTERNAL diff=) => REPRODUCED-GAP 
+R2[pg/baseline] A3 2147483647.5 -> 422 VALIDATION, message exact, body keys {code,message,requestId}, no echo, no write (500/INTERNAL diff=) => REPRODUCED-GAP 
+R2[pg/baseline] A3 bare Infinity (invalid JSON) -> 4xx parser error, not 5xx, no write (400/VALIDATION) => HELD-AT-CONTROL 
+R2[pg/baseline] A3 1e2 (== 100) is an integer -> passes 422 gate, then 409 STALE_AUTHORIZATION (201/ok) => REPRODUCED-GAP 
+R2[pg/baseline] A3 2147483647 (upper bound) passes the gate -> 409 mismatch (201/ok) => REPRODUCED-GAP 
+R2[pg/baseline] A3 matrix: 0=>201/ok | -1=>201/ok | -0=>201/ok | 2147483648=>500/INTERNAL | 2^53=>500/INTERNAL | 1.5=>500/INTERNAL | "1"=>201/ok | raw 1e400=>500/INTERNAL | 400-digit literal (Infinity)=>500/INTERNAL | -1e400=>500/INTERNAL | "Infinity"=>500/INTERNAL | null=>400/INVALID_VERIFICATION | true=>201/ok | false=>201/ok | []=>201/ok | [1]=>201/ok | {}=>400/INVALID_VERIFICATION | ""=>201/ok | "abc"=>400/INVALID_VERIFICATION | 100k-char digit string=>500/INTERNAL | 100k-char letter string=>400/INVALID_VERIFICATION | 1e-7=>500/INTERNAL | 2147483647.5=>500/INTERNAL | bare Infinity=>400/VALIDATION
+R2[pg/baseline] A3 no verification row written by any invalid case => REPRODUCED-GAP 
+  ✔ A3 invalid raw values -> 422 VALIDATION, fixed message, no echo, no write (incl. no idempotency record); never 5xx (346.794901ms)
+R2[pg/baseline] A4 bad 0 (201/ok) then corrected omitted retry same key -> 201 (409/IDEMPOTENCY_KEY_REUSE) => REPRODUCED-GAP 
+R2[pg/baseline] A4 bad "7" (201/ok) then corrected omitted retry same key -> 201 (409/IDEMPOTENCY_KEY_REUSE) => REPRODUCED-GAP 
+R2[pg/baseline] A4 bad 99 (201/ok) then corrected omitted retry same key -> 201 (409/IDEMPOTENCY_KEY_REUSE) => REPRODUCED-GAP 
+  ✔ A4 a refused (422/409) request stores no idempotency record: corrected retry with the SAME key -> 201, not KEY_REUSE (29.556295ms)
+R2[pg/baseline] A5 sent 2 on rev 1 -> 409 STALE_AUTHORIZATION "Authorization revision mismatch", keys {code,message,requestId}, no write (201/ok msg=undefined diff=audit_event(28->29),driver_verification(18->19),idempotency_record(28->29)) => REPRODUCED-GAP 
+R2[pg/baseline] A5 sent 99 on rev 1 -> 409 STALE_AUTHORIZATION "Authorization revision mismatch", keys {code,message,requestId}, no write (201/ok msg=undefined diff=audit_event(29->30),driver_verification(19->20),idempotency_record(29->30)) => REPRODUCED-GAP 
+R2[pg/baseline] A5 sent 2147483647 on rev 1 -> 409 STALE_AUTHORIZATION "Authorization revision mismatch", keys {code,message,requestId}, no write (201/ok msg=undefined diff=audit_event(30->31),driver_verification(20->21),idempotency_record(30->31)) => REPRODUCED-GAP 
+  ✔ A5 mismatch -> 409 STALE_AUTHORIZATION, fixed message, no revision echo, no write (50.106596ms)
+R2[pg/baseline] A6 unknown visit + revision 0 -> 404 (404/VISIT_NOT_FOUND) => HELD-AT-CONTROL 
+R2[pg/baseline] A6 unknown visit + revision 99 -> 404 (404/VISIT_NOT_FOUND) => HELD-AT-CONTROL 
+R2[pg/baseline] A6 unknown visit + revision null -> 404 (404/VISIT_NOT_FOUND) => HELD-AT-CONTROL 
+R2[pg/baseline] A6 unbound driverPersonId + mismatch 99 -> binding refusal (403 or 422 DRIVER_PERSON_MISMATCH), not 409 (422/DRIVER_PERSON_MISMATCH) => HELD-AT-CONTROL 
+R2[pg/baseline] A6 info: unbound driverPersonId + invalid 0 -> 422/DRIVER_PERSON_MISMATCH (ruling: 422 after 404/ENHANCED_ONLY, may precede binding)
+R2[pg/baseline] A6 STANDARD session + revision 0 -> 403 ENHANCED_ONLY (403/ENHANCED_ONLY) => HELD-AT-CONTROL 
+R2[pg/baseline] A6 STANDARD session + revision 99 -> 403 ENHANCED_ONLY (403/ENHANCED_ONLY) => HELD-AT-CONTROL 
+R2[pg/baseline] A6 revoked grant (200/ok) + revision 1 -> 403, no write (403/AUTHORIZATION_INVALID diff=) => HELD-AT-CONTROL 
+R2[pg/baseline] A6 revoked grant (200/ok) + revision 2 -> 403, no write (403/AUTHORIZATION_INVALID diff=) => HELD-AT-CONTROL 
+R2[pg/baseline] A6 revoked grant (200/ok) + revision omitted -> 403, no write (400/INVALID_VERIFICATION diff=) => REPRODUCED-GAP 
+  ✔ A6 check order: 404 and 403 (ENHANCED_ONLY, binding, revoked grant) come before 422/409 (66.978615ms)
+R2[pg/baseline] A7 guardian + 12345 -> 201 stored 0 echo 0, person_ref == guardian (201/ok stored=12345) => REPRODUCED-GAP 
+R2[pg/baseline] A7 guardian omitted -> 201 stored 0 (400/INVALID_VERIFICATION) => REPRODUCED-GAP 
+R2[pg/baseline] A7 guardian + null -> 422 (400/INVALID_VERIFICATION) => REPRODUCED-GAP 
+R2[pg/baseline] A7 guardian + "7" -> 422 (201/ok) => REPRODUCED-GAP 
+R2[pg/baseline] A7 guardian + 0 -> 422 (201/ok) => REPRODUCED-GAP 
+  ✔ A7 guardian party: sent valid revision ignored, stored 0; invalid still 422 (14.786536ms)
+R2[pg/baseline] L1 reserve -> revoke 200/ok -> commit 409/GRANT_REVOKED refused -> verify OMITTED 400/INVALID_VERIFICATION refused -> handoff 403/DRIVER_VERIFICATION_REQUIRED refused; dismissal unchanged => REPRODUCED-GAP 
+R2[pg/baseline] L2 reserve -> revoke 200/ok -> commit 409/GRANT_REVOKED -> verify OLD rev 1 403/AUTHORIZATION_INVALID refused -> handoff 403/DRIVER_VERIFICATION_REQUIRED refused => HELD-AT-CONTROL 
+R2[pg/baseline] L3 reserve -> verify omitted 400/INVALID_VERIFICATION -> revoke 200/ok -> commit 409/GRANT_REVOKED -> handoff with that verification 403/DRIVER_VERIFICATION_REQUIRED refused => REPRODUCED-GAP 
+R2[pg/baseline] L4 reserve -> verify sent 1 201/ok -> revoke 200/ok -> commit 409/GRANT_REVOKED -> handoff 403/AUTHORIZATION_INVALID refused => HELD-AT-CONTROL 
+R2[pg/baseline] L5 verify 400/INVALID_VERIFICATION key K -> revoke -> replay K refused (400/INVALID_VERIFICATION), still exactly 1 row => REPRODUCED-GAP 
+R2[pg/baseline] L7 positive: reserve -> commit -> verify omitted 400/INVALID_VERIFICATION -> handoff 403/DRIVER_VERIFICATION_REQUIRED 200 => REPRODUCED-GAP 
+R2[pg/baseline] L7 info: commit -> revoke 200/ok revocationStatus=already_committed -> verify omitted 400/INVALID_VERIFICATION -> handoff 403/DRIVER_VERIFICATION_REQUIRED (already-committed release; staffAlertRecommended=true)
+  ✔ L1-L6 a stale verification cannot be laundered through handoff or an idempotent replay (handoff otherwise possible: reservation/commit staged) (131.494757ms)
+R2[pg/baseline] RACE#0 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#1 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#4 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#5 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#8 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#9 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#12 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#13 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#16 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#17 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#20 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#21 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#24 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#25 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#28 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#29 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#32 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#33 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#36 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#37 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#40 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#41 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#44 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#45 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#48 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#49 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#52 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#53 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#56 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE#57 VIOLATION v=400/INVALID_VERIFICATION rv=200/ok g={"state":"revoked","rev":2} rows=0 row=null h=403/DRIVER_VERIFICATION_REQUIRED
+R2[pg/baseline] RACE tally {"revoke+0ms sent=omit: v=400/INVALID_VERIFICATION rv=200/ok h=403/DRIVER_VERIFICATION_REQUIRED":5,"verify+1ms sent=omit: v=400/INVALID_VERIFICATION rv=200/ok h=403/DRIVER_VERIFICATION_REQUIRED":5,"revoke+2ms sent=1: v=201/ok rv=200/ok h=403/AUTHORIZATION_INVALID":5,"verify+4ms sent=1: v=403/AUTHORIZATION_INVALID rv=200/ok h=403/DRIVER_VERIFICATION_REQUIRED":5,"revoke+8ms sent=omit: v=400/INVALID_VERIFICATION rv=200/ok h=403/DRIVER_VERIFICATION_REQUIRED":5,"verify+12ms sent=omit: v=400/INVALID_VERIFICATION rv=200/ok h=403/DRIVER_VERIFICATION_REQUIRED":5,"revoke+0ms sent=1: v=201/ok rv=200/ok h=403/AUTHORIZATION_INVALID":5,"verify+1ms sent=1: v=403/AUTHORIZATION_INVALID rv=200/ok h=403/DRIVER_VERIFICATION_REQUIRED":4,"revoke+2ms sent=omit: v=400/INVALID_VERIFICATION rv=200/ok h=403/DRIVER_VERIFICATION_REQUIRED":5,"verify+4ms sent=omit: v=400/INVALID_VERIFICATION rv=200/ok h=403/DRIVER_VERIFICATION_REQUIRED":5,"revoke+8ms sent=1: v=201/ok rv=200/ok h=403/AUTHORIZATION_INVALID":5,"verify+12ms sent=1: v=403/AUTHORIZATION_INVALID rv=200/ok h=403/DRIVER_VERIFICATION_REQUIRED":5,"verify+1ms sent=1: v=201/ok rv=200/ok h=403/AUTHORIZATION_INVALID":1}
+R2[pg/baseline] RACE verify vs revoke x60: verify201=16 verifyRefused=44; invariants violations=30 => REPRODUCED-GAP v201=16 vRef=44
+R2[pg/baseline] BAD(0)=[]
+  ✔ RACE (reservation staged) verify (omitted / sent 1) vs revoke, delay sweep, then commit + handoff: no 5xx/40P01; a 201 is the pre-revoke revision; no handoff ever succeeds (1415.32906ms)
+✔ P2-125s5 AR-1/2/3 [pg/baseline] (2498.097968ms)
+ℹ tests 8
+ℹ suites 1
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2775.765938
+# EXIT 0 2026-11-20 04:01:48 CST
