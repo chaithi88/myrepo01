@@ -1,0 +1,101 @@
+# RUN 2026-11-12 19:06:23 CST probe=tests/security/p2-125s3/p2-125s3-nf21-consistency.test.mts driver=pglite expect=baseline target=6d6d7da1 root=/workspace/rideguard-wt-security-p2125s3-control/services/cloud-api
+R2[pglite/baseline] opened pglite root=/workspace/rideguard-wt-security-p2125s3-control/services/cloud-api
+R2[pglite/baseline] NF21c dv_x2: all rounds hold  outcomes={"guardian 201/201 rows=1 bodies=1":12,"delegate 201/201 rows=1 bodies=1":12} => HELD-AT-CONTROL 
+▶ P2-125s3 NF-21 same-key consistency (pglite, baseline)
+  ✔ driver-verifications same-key x2: identical bodies, 1 row/1 idem/1 audit, 0 5xx (24 rounds) (1040.949535ms)
+R2[pglite/baseline] NF21c dv_x4: all rounds hold  outcomes={"guardian 201/201/201/201 rows=1 bodies=1":6,"delegate 201/201/201/201 rows=1 bodies=1":6} => HELD-AT-CONTROL 
+  ✔ driver-verifications same-key x4: identical bodies, 1 row/1 idem/1 audit, 0 5xx (12 rounds) (596.239052ms)
+R2[pglite/baseline] NF21c dv_diffbody: all rounds hold  outcomes={"201/ok + 409/IDEMPOTENCY_KEY_REUSE":24} => HELD-AT-CONTROL 
+  ✔ driver-verifications same key, DIFFERENT body concurrent (evidenceReference A vs B): exactly one 201, other 409, 1 row (24 rounds) (617.402558ms)
+R2[pglite/baseline] NF21c dv_diffperson: all rounds hold  outcomes={"conc 201/ok+409/IDEMPOTENCY_KEY_REUSE":17,"conc 201/ok+422/DRIVER_PERSON_MISMATCH":7} => HELD-AT-CONTROL 
+  ✔ driver-verifications same key, DIFFERENT PERSON: never a second 2xx / relabel / row for the other person (sequential + concurrent, 24 rounds) (800.950684ms)
+  ✖ QR validate same-key x2 (unvalidated pass): identical bodies, 1 visit_party, 1 audit, 1 idem, 0 5xx (24 rounds) (18.06597ms)
+  ✖ QR validate same-key x4 (unvalidated pass): identical bodies, 1 visit_party, 1 audit, 1 idem, 0 5xx (12 rounds) (92.650741ms)
+R2[pglite/baseline] NF21c qr_diffbody: all rounds hold  outcomes={"200/valid:false:WRONG_SCOPE + 409/IDEMPOTENCY_KEY_REUSE":14,"200/ok + 409/IDEMPOTENCY_KEY_REUSE":10} => HELD-AT-CONTROL 
+  ✔ QR validate same key, DIFFERENT body (other token / other visit): never a second valid:true effect; 409 on concurrent loser (24 rounds) (431.774108ms)
+R2[pglite/baseline] NF21c dv_replay_after_rtc: all rounds hold  outcomes={"403/403/403/403":24} => HELD-AT-CONTROL 
+R2[pglite/baseline] TALLY {"dv_x2":{"guardian 201/201 rows=1 bodies=1":12,"delegate 201/201 rows=1 bodies=1":12},"dv_x4":{"guardian 201/201/201/201 rows=1 bodies=1":6,"delegate 201/201/201/201 rows=1 bodies=1":6},"dv_diffbody":{"201/ok + 409/IDEMPOTENCY_KEY_REUSE":24},"dv_diffperson":{"conc 201/ok+409/IDEMPOTENCY_KEY_REUSE":17,"conc 201/ok+422/DRIVER_PERSON_MISMATCH":7},"qr_diffbody":{"200/valid:false:WRONG_SCOPE + 409/IDEMPOTENCY_KEY_REUSE":14,"200/ok + 409/IDEMPOTENCY_KEY_REUSE":10},"dv_replay_after_rtc":{"403/403/403/403":24}}
+R2[pglite/baseline] BAD(0)=[]
+  ✔ after return-to-class: concurrent replays of the ORIGINAL verification key x2 and fresh keys are refused (403), nothing written (24 rounds) (2481.762055ms)
+✖ P2-125s3 NF-21 same-key consistency (pglite, baseline) (8029.738621ms)
+ℹ tests 8
+ℹ suites 1
+ℹ pass 6
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8310.563101
+
+✖ failing tests:
+
+test at tests/security/p2-125s3/p2-125s3-nf21-consistency.test.mts:2:5367
+✖ QR validate same-key x2 (unvalidated pass): identical bodies, 1 visit_party, 1 audit, 1 idem, 0 5xx (24 rounds) (18.06597ms)
+  error: operator does not exist: text = uuid
+      at pe.Ue (/workspace/rideguard-wt-security-p2125s3-control/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard-wt-security-p2125s3-control/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard-wt-security-p2125s3-control/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard-wt-security-p2125s3-control/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard-wt-security-p2125s3-control/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 196,
+    severity: 'ERROR',
+    code: '42883',
+    detail: undefined,
+    hint: 'No operator matches the given name and argument types. You might need to add explicit type casts.',
+    position: '99',
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'parse_oper.c',
+    line: '644',
+    routine: 'op_error',
+    query: "SELECT COUNT(*) AS c FROM audit_event WHERE action='visit_party.qr_validate_record' AND entity_id IN (SELECT id FROM visit_party WHERE visit_id=$1)",
+    params: [ 'c3e2951c-7aab-4f11-b640-0f0ac752a5cb' ],
+    queryOptions: undefined
+  }
+
+test at tests/security/p2-125s3/p2-125s3-nf21-consistency.test.mts:2:5367
+✖ QR validate same-key x4 (unvalidated pass): identical bodies, 1 visit_party, 1 audit, 1 idem, 0 5xx (12 rounds) (92.650741ms)
+  error: operator does not exist: text = uuid
+      at pe.Ue (/workspace/rideguard-wt-security-p2125s3-control/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard-wt-security-p2125s3-control/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard-wt-security-p2125s3-control/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard-wt-security-p2125s3-control/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard-wt-security-p2125s3-control/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 196,
+    severity: 'ERROR',
+    code: '42883',
+    detail: undefined,
+    hint: 'No operator matches the given name and argument types. You might need to add explicit type casts.',
+    position: '99',
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
+    file: 'parse_oper.c',
+    line: '644',
+    routine: 'op_error',
+    query: "SELECT COUNT(*) AS c FROM audit_event WHERE action='visit_party.qr_validate_record' AND entity_id IN (SELECT id FROM visit_party WHERE visit_id=$1)",
+    params: [ 'c10bf36e-4f03-4407-8f18-7fb1dafd8538' ],
+    queryOptions: undefined
+  }
+# EXIT 1 2026-11-12 19:06:32 CST
