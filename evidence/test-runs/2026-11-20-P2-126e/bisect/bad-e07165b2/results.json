@@ -1,0 +1,359 @@
+{
+  "task": "TASK-P2-091",
+  "kind": "e2e-journeys",
+  "sha": "e07165b2db99489ae482ef2e46de228b3cf499d9",
+  "repoHead": "e07165b2db99489ae482ef2e46de228b3cf499d9",
+  "dbDriver": "pg",
+  "pg": {
+    "version": "PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit",
+    "host": "127.0.0.1",
+    "port": 55480,
+    "adminUrlRedacted": "postgresql://rg_qa_p2091:REDACTED@127.0.0.1:55480/postgres"
+  },
+  "apiBase": "http://127.0.0.1:4185",
+  "apiPort": 4185,
+  "apiHealth": {
+    "ok": true,
+    "service": "cloud-api",
+    "persistence": "pg"
+  },
+  "authMode": "signed-synthetic",
+  "teacherWeb": null,
+  "startedAtCT": "11/20/2026, 02:59:10 CST",
+  "endedAtCT": "11/20/2026, 02:59:11 CST",
+  "startedAtUtc": "2026-11-20T08:59:10.108Z",
+  "endedAtUtc": "2026-11-20T08:59:11.094Z",
+  "command": "bash tests/e2e-journeys/p2-091/run-p2091.sh e07165b2db99489ae482ef2e46de228b3cf499d9 J1",
+  "setupError": null,
+  "totals": {
+    "passed": 7,
+    "failed": 1,
+    "skipped": 1,
+    "not-run": 8,
+    "total": 17
+  },
+  "dbIsolation": {
+    "rule": "each journey/suite gets its own freshly created + migrated + seeded DB and its own EDGE_DATA_DIR, both removed afterwards; no reuse (live suites share seeded Jordan)",
+    "perJourney": {
+      "J1": "rg_qa_p2091_j1_mwoqzaux"
+    },
+    "unique": true
+  },
+  "journeys": [
+    {
+      "journey": "J1",
+      "title": "Guardian Enhanced reserve/commit (no delegation) -> handoff -> consistent surfaces",
+      "db": "rg_qa_p2091_j1_mwoqzaux",
+      "apiLog": "logs/api-J1.txt",
+      "startedAt": "11/20/2026, 02:59:10 CST",
+      "migrationsApplied": [
+        "database/schema.sql",
+        "0002_w1_006_observation_metadata.sql",
+        "0003_p2_002_guardian_invitations.sql",
+        "0004_p2_004_release_reservation.sql",
+        "0005_p2_010_delegation_claim.sql",
+        "0006_p2_014_invitation_accept_token.sql",
+        "0007_p2_017_import_jobs.sql",
+        "0008_p2_020a_pickup_plan_change.sql",
+        "0009_p2_029a_pickup_plan_cancel_reason.sql",
+        "0010_p2_030a_staff_classroom_assignment.sql",
+        "0011_p2_031b_exceptions_api.sql",
+        "0012_p2_039_idempotency_response_status.sql",
+        "0013_p2_042_session_close.sql",
+        "0014_p2_042d_b1_resolution_proposal.sql",
+        "0015_p2_050b_dismissal_hold_detail.sql",
+        "0016_p2_059c_visit_party.sql",
+        "0017_p2_077_visit_party_source.sql",
+        "0018_p2_088_release_reservation_party.sql",
+        "0019_p2_123d_session_release_recovery.sql"
+      ],
+      "migrateExit": 0,
+      "migrateLog": "logs/migrate.txt",
+      "dbUrl": "postgresql://rg_qa_p2091:REDACTED@127.0.0.1:55480/rg_qa_p2091_j1_mwoqzaux",
+      "edgeDataDir": "/tmp/p2091-edge-j1-bEfBDh",
+      "health": {
+        "ok": true,
+        "service": "cloud-api",
+        "persistence": "pg"
+      },
+      "endedAt": "11/20/2026, 02:59:11 CST"
+    }
+  ],
+  "evidence": {
+    "results": "results.json",
+    "summary": "SUMMARY.md",
+    "httpBodies": "http-bodies.jsonl",
+    "apiLogs": "logs/"
+  },
+  "passed": [
+    "J1.00",
+    "J1.01",
+    "J1.02",
+    "J1.03",
+    "J1.04",
+    "J1.05",
+    "J1.05S"
+  ],
+  "failed": [
+    {
+      "step": "J1.06",
+      "error": "driver-verifications: expected 201, got 422 {\"code\":\"DRIVER_PERSON_MISMATCH\",\"message\":\"driverPersonId must match the recorded pickup person on this visit\",\"requestId\":\"req_mwoqzbkk_ocgles\"}",
+      "classification": "unclassified"
+    }
+  ],
+  "skipped": [
+    {
+      "step": "J1.15",
+      "reason": "Q-C (refusal audit rows) is open for Chandra"
+    }
+  ],
+  "notRun": [
+    {
+      "step": "J1.07",
+      "reason": "depends on failed step J1.06"
+    },
+    {
+      "step": "J1.08",
+      "reason": "depends on failed step J1.06"
+    },
+    {
+      "step": "J1.09",
+      "reason": "depends on failed step J1.06"
+    },
+    {
+      "step": "J1.10",
+      "reason": "depends on failed step J1.06"
+    },
+    {
+      "step": "J1.11",
+      "reason": "depends on failed step J1.06"
+    },
+    {
+      "step": "J1.12",
+      "reason": "depends on failed step J1.06"
+    },
+    {
+      "step": "J1.13",
+      "reason": "depends on failed step J1.06"
+    },
+    {
+      "step": "J1.14",
+      "reason": "depends on failed step J1.06"
+    }
+  ],
+  "steps": [
+    {
+      "journey": "J1",
+      "step": "J1.00",
+      "title": "Precondition: Enhanced session, Jordan ready_for_pickup on the seeded visit; fixture: ACTIVE authorized_driver row for Jordan; the SEEDED driver verification is kept (recorded at seed time, before any party; P2-101 makes it stale)",
+      "oracle": "specs/03 dismissal states; seed fixture; OpenAPI authorizeHandoff P2-097b \"Authorized-driver row (Enhanced, as built)\" (seed-only row); TASK-P2-101 open item 4 (seeded verification predates any party)",
+      "status": "passed",
+      "startedAt": "2026-11-20T08:59:10.956Z",
+      "endedAt": "2026-11-20T08:59:10.975Z",
+      "ms": 19,
+      "http": [
+        {
+          "label": "session",
+          "status": 200
+        },
+        {
+          "label": "fixture",
+          "status": 0
+        }
+      ]
+    },
+    {
+      "journey": "J1",
+      "step": "J1.01",
+      "title": "ARRIVAL: pickup_staff confirms guardian arrival -> 200 visitParty, grants no authority",
+      "oracle": "Proposal §2; OpenAPI confirmGuardianArrival (grantsPickupAuthority/confirmsHandoff/marksCollected false)",
+      "status": "passed",
+      "startedAt": "2026-11-20T08:59:10.976Z",
+      "endedAt": "2026-11-20T08:59:10.994Z",
+      "ms": 18,
+      "http": [
+        {
+          "label": "arrival",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "journey": "J1",
+      "step": "J1.02",
+      "title": "AUTHORIZATION: reserve on the visit route -> 200 partyType guardian, delegationId null, not committed",
+      "oracle": "Proposal §5; TASK-P2-088c; OpenAPI reserveVisitRelease",
+      "status": "passed",
+      "startedAt": "2026-11-20T08:59:10.994Z",
+      "endedAt": "2026-11-20T08:59:11.007Z",
+      "ms": 13,
+      "http": [
+        {
+          "label": "reserve",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "journey": "J1",
+      "step": "J1.03",
+      "title": "COMMIT: commit-consumption -> 200 releaseCommitId, delegationState null, no delegation consumed",
+      "oracle": "Proposal §6 (guardian commit consumes no delegation); OpenAPI commitReservation",
+      "status": "passed",
+      "startedAt": "2026-11-20T08:59:11.007Z",
+      "endedAt": "2026-11-20T08:59:11.025Z",
+      "ms": 18,
+      "http": [
+        {
+          "label": "commit",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "journey": "J1",
+      "step": "J1.04",
+      "title": "Commit replay (same key) -> 200 replay true, same releaseCommitId; new key -> 409 ALREADY_CONSUMED",
+      "oracle": "Proposal §7 (idempotent replay; second commit loses with ALREADY_CONSUMED)",
+      "status": "passed",
+      "startedAt": "2026-11-20T08:59:11.025Z",
+      "endedAt": "2026-11-20T08:59:11.034Z",
+      "ms": 9,
+      "http": [
+        {
+          "label": "commit replay",
+          "status": 200
+        },
+        {
+          "label": "commit new key",
+          "status": 409,
+          "code": "ALREADY_CONSUMED"
+        }
+      ]
+    },
+    {
+      "journey": "J1",
+      "step": "J1.05",
+      "title": "NEGATIVE (no current driver verification): committed guardian; the only verification on the visit is the seeded one recorded BEFORE the party; handoff w/o verificationId -> 403 DRIVER_VERIFICATION_REQUIRED, nothing written",
+      "oracle": "OpenAPI authorizeHandoff P2-097b \"Driver verification (Enhanced, both party types)\" (403 DRIVER_VERIFICATION_REQUIRED, guardian path too); TASK-P2-101 NF-10 (only a verification recorded at/after the committed party counts); specs/03:41, specs/13 INV-04",
+      "status": "passed",
+      "startedAt": "2026-11-20T08:59:11.034Z",
+      "endedAt": "2026-11-20T08:59:11.047Z",
+      "ms": 13,
+      "http": [
+        {
+          "label": "handoff no verification",
+          "status": 403,
+          "code": "DRIVER_VERIFICATION_REQUIRED"
+        }
+      ]
+    },
+    {
+      "journey": "J1",
+      "step": "J1.05S",
+      "title": "NEGATIVE (stale verification named): handoff with verificationId = the SEEDED verification (on this visit, recorded before the committed party) -> 403 DRIVER_VERIFICATION_REQUIRED, nothing written",
+      "oracle": "TASK-P2-101 NF-10 (\"verification.recorded_at >= visit_party.recorded_at ... Otherwise 403 DRIVER_VERIFICATION_REQUIRED\"); TASK-P2-091s NF-10 (c); specs/03:41 (changed authorization invalidates the old verification context), specs/13 INV-04",
+      "status": "passed",
+      "startedAt": "2026-11-20T08:59:11.048Z",
+      "endedAt": "2026-11-20T08:59:11.057Z",
+      "ms": 10,
+      "http": [
+        {
+          "label": "handoff stale verification",
+          "status": 403,
+          "code": "DRIVER_VERIFICATION_REQUIRED"
+        }
+      ]
+    },
+    {
+      "journey": "J1",
+      "step": "J1.06",
+      "title": "Staff driver verification on the visit AFTER the commit (enhanced_verifier, product endpoint) -> 201",
+      "oracle": "specs/05 Enhanced staff verification; OpenAPI recordDriverVerification (\"Only enhanced_verifier can record one\", P2-097b)",
+      "status": "failed",
+      "error": "driver-verifications: expected 201, got 422 {\"code\":\"DRIVER_PERSON_MISMATCH\",\"message\":\"driverPersonId must match the recorded pickup person on this visit\",\"requestId\":\"req_mwoqzbkk_ocgles\"}",
+      "startedAt": "2026-11-20T08:59:11.057Z",
+      "endedAt": "2026-11-20T08:59:11.067Z",
+      "ms": 10,
+      "http": [
+        {
+          "label": "verify",
+          "status": 422,
+          "code": "DRIVER_PERSON_MISMATCH"
+        }
+      ]
+    },
+    {
+      "journey": "J1",
+      "step": "J1.07",
+      "title": "NEGATIVE (no active authorized_driver row): fixture sets Jordan's rows inactive; verified+committed handoff -> 403 AUTHORIZATION_INVALID, nothing written; row restored",
+      "oracle": "OpenAPI authorizeHandoff P2-097b \"Authorized-driver row (Enhanced, as built)\": \"requires an active authorized_driver row for the dismissal's student at this school ... Missing -> 403 AUTHORIZATION_INVALID\"",
+      "status": "not-run",
+      "reason": "depends on failed step J1.06"
+    },
+    {
+      "journey": "J1",
+      "step": "J1.08",
+      "title": "HANDOFF (electronic authorize): -> 200 release_authorized with releaseCommitId = commit (separate from physical)",
+      "oracle": "OpenAPI authorizeHandoff P2-086a R-1 + P2-097b preconditions satisfied; specs/03 release_authorized",
+      "status": "not-run",
+      "reason": "depends on failed step J1.06"
+    },
+    {
+      "journey": "J1",
+      "step": "J1.09",
+      "title": "PHYSICAL HANDOFF: confirm-physical-handoff -> 200 handed_over",
+      "oracle": "OpenAPI confirmPhysicalHandoff; specs/03 handed_over distinct from release_authorized",
+      "status": "not-run",
+      "reason": "depends on failed step J1.06"
+    },
+    {
+      "journey": "J1",
+      "step": "J1.10",
+      "title": "Parent surface read (GET /v1/parent/today as Avery): Jordan handed_over / completed",
+      "oracle": "specs/09 ParentView Today reflects authoritative dismissal state",
+      "status": "not-run",
+      "reason": "depends on failed step J1.06"
+    },
+    {
+      "journey": "J1",
+      "step": "J1.11",
+      "title": "Teacher surface reads (classroom_staff: dismissals list + snapshot): handed_over, same releaseCommitId",
+      "oracle": "specs/08 TeacherView reads authoritative dismissal; OpenAPI listDismissals/getSessionSnapshot",
+      "status": "not-run",
+      "reason": "depends on failed step J1.06"
+    },
+    {
+      "journey": "J1",
+      "step": "J1.12",
+      "title": "RCC surface read (rcc_operator snapshot + visits): handed_over, same version/releaseCommitId",
+      "oracle": "specs/07 RCC reads the same session truth",
+      "status": "not-run",
+      "reason": "depends on failed step J1.06"
+    },
+    {
+      "journey": "J1",
+      "step": "J1.13",
+      "title": "Cross-surface consistency: Teacher list = Teacher snapshot = RCC snapshot (state, version, releaseCommitId) and Parent state",
+      "oracle": "specs/13 cross-surface consistency; specs/08/09/07",
+      "status": "not-run",
+      "reason": "depends on failed step J1.06"
+    },
+    {
+      "journey": "J1",
+      "step": "J1.14",
+      "title": "Audit: guardian_arrival_confirm, release.reserve, release.commit recorded for this flow",
+      "oracle": "Proposal §8 audit rows for arrival/reserve/commit",
+      "status": "not-run",
+      "reason": "depends on failed step J1.06"
+    },
+    {
+      "journey": "J1",
+      "step": "J1.15",
+      "title": "Handoff refusals (J1.05/J1.07) write an audit row",
+      "oracle": "Proposal §8 refusal audit",
+      "status": "skipped",
+      "reason": "Q-C (refusal audit rows) is open for Chandra"
+    }
+  ]
+}

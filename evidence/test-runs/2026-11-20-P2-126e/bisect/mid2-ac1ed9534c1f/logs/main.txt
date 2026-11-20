@@ -1,0 +1,24 @@
+P2-091 e2e journeys | sha=ac1ed9534c1f5ec6defc6112395d0316d3b06d8b | repo HEAD=ac1ed9534c1f5ec6defc6112395d0316d3b06d8b | api=http://127.0.0.1:4185 | out=/workspace/rideguard-wt-qa-p2126e/evidence/test-runs/2026-11-20-P2-126e/bisect/mid2-ac1ed9534c1f | start 11/20/2026, 03:00:06 CST
+PG ok: PostgreSQL 18.4 on x86_64-pc-linux-gnu on 127.0.0.1:55480
+
+== J1: Guardian Enhanced reserve/commit (no delegation) -> handoff -> consistent surfaces (db rg_qa_p2091_j1_mwor0iam)
+  [passed] J1.00 Precondition: Enhanced session, Jordan ready_for_pickup on the seeded visit; fixture: ACTIVE authorized_driver row for Jordan; the SEEDED driver verification is kept (recorded at seed time, before any party; P2-101 makes it stale)
+  [passed] J1.01 ARRIVAL: pickup_staff confirms guardian arrival -> 200 visitParty, grants no authority
+  [passed] J1.02 AUTHORIZATION: reserve on the visit route -> 200 partyType guardian, delegationId null, not committed
+  [passed] J1.03 COMMIT: commit-consumption -> 200 releaseCommitId, delegationState null, no delegation consumed
+  [passed] J1.04 Commit replay (same key) -> 200 replay true, same releaseCommitId; new key -> 409 ALREADY_CONSUMED
+  [passed] J1.05 NEGATIVE (no current driver verification): committed guardian; the only verification on the visit is the seeded one recorded BEFORE the party; handoff w/o verificationId -> 403 DRIVER_VERIFICATION_REQUIRED, nothing written
+  [passed] J1.05S NEGATIVE (stale verification named): handoff with verificationId = the SEEDED verification (on this visit, recorded before the committed party) -> 403 DRIVER_VERIFICATION_REQUIRED, nothing written
+  [passed] J1.06 Staff driver verification on the visit AFTER the commit (enhanced_verifier, product endpoint) -> 201
+  [passed] J1.07 NEGATIVE (no active authorized_driver row): fixture sets Jordan's rows inactive; verified+committed handoff -> 403 AUTHORIZATION_INVALID, nothing written; row restored
+  [passed] J1.08 HANDOFF (electronic authorize): -> 200 release_authorized with releaseCommitId = commit (separate from physical)
+  [passed] J1.09 PHYSICAL HANDOFF: confirm-physical-handoff -> 200 handed_over
+  [passed] J1.10 Parent surface read (GET /v1/parent/today as Avery): Jordan handed_over / completed
+  [passed] J1.11 Teacher surface reads (classroom_staff: dismissals list + snapshot): handed_over, same releaseCommitId
+  [passed] J1.12 RCC surface read (rcc_operator snapshot + visits): handed_over, same version/releaseCommitId
+  [passed] J1.13 Cross-surface consistency: Teacher list = Teacher snapshot = RCC snapshot (state, version, releaseCommitId) and Parent state
+  [passed] J1.14 Audit: guardian_arrival_confirm, release.reserve, release.commit recorded for this flow
+  [skipped] J1.15 Handoff refusals (J1.05/J1.07) write an audit row — Q-C (refusal audit rows) is open for Chandra
+
+Totals: {"passed":16,"failed":0,"skipped":1,"not-run":0,"total":17}
+Results: /workspace/rideguard-wt-qa-p2126e/evidence/test-runs/2026-11-20-P2-126e/bisect/mid2-ac1ed9534c1f/results.json

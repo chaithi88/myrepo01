@@ -1,0 +1,99 @@
+P2-126e git bisect log — J1.06 DRIVER_PERSON_MISMATCH
+Range: good 1db6e61f5b77ec9e59fb00044ec397bf0c068eea .. bad e07165b2db99489ae482ef2e46de228b3cf499d9
+Worktree: /workspace/rideguard-wt-qa-p2126e-bisect (no history rewrite)
+Harness: current tests/e2e-journeys/p2-091 from /workspace/rideguard-wt-qa-p2126e
+Endpoint GOOD: 1db6e61f J1.06 passed 16/0/1/0  start 2026-11-20 02:58:29 -0600 end 02:58:49 -0600 America/Chicago
+Endpoint BAD:  e07165b2 J1.06 failed 7/1/1/8 DRIVER_PERSON_MISMATCH  start 2026-11-20 02:58:52 -0600 end 02:59:13 -0600 America/Chicago
+
+bisect start output:
+Bisecting: 194 revisions left to test after this (roughly 8 steps)
+[d30e6713fa22cf945617a9f4a1f86aeeac7a38eb] Merge QA P2-108g (f5a52e12 PASS; NF-18 journey cases)
+
+=== STEP 1  d30e6713fa22  2026-11-20 02:59:30 -0600 America/Chicago  Merge QA P2-108g (f5a52e12 PASS; NF-18 journey cases) ===
+step 1 sha=d30e6713fa22cf945617a9f4a1f86aeeac7a38eb J1.06=passed run_exit=0
+marked good
+Bisecting: 97 revisions left to test after this (roughly 7 steps)
+[ac1ed9534c1f5ec6defc6112395d0316d3b06d8b] P2-124 evidence: P2-120b validation follow-up (interim, CT)
+
+=== STEP 2  ac1ed9534c1f  2026-11-20 02:59:49 -0600 America/Chicago  P2-124 evidence: P2-120b validation follow-up (interim, CT) ===
+step 2 sha=ac1ed9534c1f5ec6defc6112395d0316d3b06d8b J1.06=passed run_exit=0
+marked good
+Bisecting: 48 revisions left to test after this (roughly 6 steps)
+[12a9066d0a362a4b536a1cf4e364c6c7c4ca0bab] P2-126b: preserve as-is failures and complete corrected legacy suite results
+
+=== STEP 3  12a9066d0a36  2026-11-20 03:00:09 -0600 America/Chicago  P2-126b: preserve as-is failures and complete corrected legacy suite results ===
+step 3 sha=12a9066d0a362a4b536a1cf4e364c6c7c4ca0bab J1.06=failed run_exit=1
+marked bad
+Bisecting: 24 revisions left to test after this (roughly 5 steps)
+[45a5137a64448badff00edf454540a077908a0fa] P2-123c: extend E-line controls, all claim use points and fresh/replay refusal coverage
+
+=== STEP 4  45a5137a6444  2026-11-20 03:00:29 -0600 America/Chicago  P2-123c: extend E-line controls, all claim use points and fresh/replay refusal coverage ===
+step 4 sha=45a5137a64448badff00edf454540a077908a0fa J1.06=failed run_exit=1
+marked bad
+Bisecting: 11 revisions left to test after this (roughly 4 steps)
+[4356ce403469f0dce866761a28751557f81e014d] P2-123a: latest-main1852428b verification, 3-driver123/123 and57/57, full1364(1363pass0fail1skip), contracts253/0, credential-clean handoff
+
+=== STEP 5  4356ce403469  2026-11-20 03:00:50 -0600 America/Chicago  P2-123a: latest-main1852428b verification, 3-driver123/123 and57/57, full1364(1363pass0fail1skip), contracts253/0, credential-clean handoff ===
+step 5 sha=4356ce403469f0dce866761a28751557f81e014d J1.06=passed run_exit=0
+marked good
+Bisecting: 5 revisions left to test after this (roughly 3 steps)
+[0c01df3d594ef855c6ac921113e14cfd16b4b88d] P2-123b: resolve canonical recorded guardian/delegate identity, atomic verification+audit under party locks, person-bound handoff and replay
+
+=== STEP 6  0c01df3d594e  2026-11-20 03:01:11 -0600 America/Chicago  P2-123b: resolve canonical recorded guardian/delegate identity, atomic verification+audit under party locks, person-bound handoff and replay ===
+step 6 sha=0c01df3d594ef855c6ac921113e14cfd16b4b88d J1.06=failed run_exit=1
+marked bad
+Bisecting: 2 revisions left to test after this (roughly 2 steps)
+[3c0772df24d119ba4fd72330dd3007e5e47e23b7] P2-123b repro-first: canonical guardian/delegate pickup identity, legacy wrong-person handoff, replay and real pg takeover race
+
+=== STEP 7  3c0772df24d1  2026-11-20 03:01:30 -0600 America/Chicago  P2-123b repro-first: canonical guardian/delegate pickup identity, legacy wrong-person handoff, replay and real pg takeover race ===
+step 7 sha=3c0772df24d119ba4fd72330dd3007e5e47e23b7 J1.06=passed run_exit=0
+marked good
+Bisecting: 0 revisions left to test after this (roughly 1 step)
+[28ff3efe98b6cf4cf6d77753df7879968dc22018] P2-123b repro: correct nested per-student reserve route; retain pre-fix NF-14 failures
+
+=== STEP 8  28ff3efe98b6  2026-11-20 03:01:52 -0600 America/Chicago  P2-123b repro: correct nested per-student reserve route; retain pre-fix NF-14 failures ===
+step 8 sha=28ff3efe98b6cf4cf6d77753df7879968dc22018 J1.06=passed run_exit=0
+marked good
+0c01df3d594ef855c6ac921113e14cfd16b4b88d is the first bad commit
+commit 0c01df3d594ef855c6ac921113e14cfd16b4b88d
+Author: RG Coordinator <rg-coordinator@localhost>
+Date:   Sat Nov 7 15:49:13 2026 -0600
+
+    P2-123b: resolve canonical recorded guardian/delegate identity, atomic verification+audit under party locks, person-bound handoff and replay
+
+ services/cloud-api/src/routes/register.ts          |  7 +++++-
+ .../cloud-api/src/services/dismissalService.ts     | 25 ++++++++++++----------
+ .../cloud-api/src/services/pickupPersonBinding.ts  | 23 ++++++++++++++++++++
+ .../cloud-api/src/services/verificationService.ts  | 12 +++++++++--
+ 4 files changed, 53 insertions(+), 14 deletions(-)
+ create mode 100644 services/cloud-api/src/services/pickupPersonBinding.ts
+BISECT COMPLETE
+git bisect start
+# status: waiting for both good and bad commits
+# bad: [e07165b2db99489ae482ef2e46de228b3cf499d9] Board: P2-123g complete; P2-123h hygiene sweep assigned
+git bisect bad e07165b2db99489ae482ef2e46de228b3cf499d9
+# status: waiting for good commit(s), bad commit known
+# good: [1db6e61f5b77ec9e59fb00044ec397bf0c068eea] Merge Architect P2-097l invitation replay omits acceptToken (contract-only)
+git bisect good 1db6e61f5b77ec9e59fb00044ec397bf0c068eea
+# good: [d30e6713fa22cf945617a9f4a1f86aeeac7a38eb] Merge QA P2-108g (f5a52e12 PASS; NF-18 journey cases)
+git bisect good d30e6713fa22cf945617a9f4a1f86aeeac7a38eb
+# good: [ac1ed9534c1f5ec6defc6112395d0316d3b06d8b] P2-124 evidence: P2-120b validation follow-up (interim, CT)
+git bisect good ac1ed9534c1f5ec6defc6112395d0316d3b06d8b
+# bad: [12a9066d0a362a4b536a1cf4e364c6c7c4ca0bab] P2-126b: preserve as-is failures and complete corrected legacy suite results
+git bisect bad 12a9066d0a362a4b536a1cf4e364c6c7c4ca0bab
+# bad: [45a5137a64448badff00edf454540a077908a0fa] P2-123c: extend E-line controls, all claim use points and fresh/replay refusal coverage
+git bisect bad 45a5137a64448badff00edf454540a077908a0fa
+# good: [4356ce403469f0dce866761a28751557f81e014d] P2-123a: latest-main1852428b verification, 3-driver123/123 and57/57, full1364(1363pass0fail1skip), contracts253/0, credential-clean handoff
+git bisect good 4356ce403469f0dce866761a28751557f81e014d
+# bad: [0c01df3d594ef855c6ac921113e14cfd16b4b88d] P2-123b: resolve canonical recorded guardian/delegate identity, atomic verification+audit under party locks, person-bound handoff and replay
+git bisect bad 0c01df3d594ef855c6ac921113e14cfd16b4b88d
+# good: [3c0772df24d119ba4fd72330dd3007e5e47e23b7] P2-123b repro-first: canonical guardian/delegate pickup identity, legacy wrong-person handoff, replay and real pg takeover race
+git bisect good 3c0772df24d119ba4fd72330dd3007e5e47e23b7
+# good: [28ff3efe98b6cf4cf6d77753df7879968dc22018] P2-123b repro: correct nested per-student reserve route; retain pre-fix NF-14 failures
+git bisect good 28ff3efe98b6cf4cf6d77753df7879968dc22018
+# first bad commit: [0c01df3d594ef855c6ac921113e14cfd16b4b88d] P2-123b: resolve canonical recorded guardian/delegate identity, atomic verification+audit under party locks, person-bound handoff and replay
+final HEAD=28ff3efe98b6cf4cf6d77753df7879968dc22018
+first-bad candidate: 28ff3efe98b6cf4cf6d77753df7879968dc22018
+P2-123b repro: correct nested per-student reserve route; retain pre-fix NF-14 failures
+RG Coordinator <rg-coordinator@localhost>
+2026-11-07 15:47:41 -0600

@@ -1,0 +1,88 @@
+P2-126e classification
+Recorded 2026-11-20 03:05 -0600 America/Chicago (UTC-6)
+
+PF-2 as recorded in /workspace/rideguard-coord/CHANDRA_DECISIONS_2026-11-07.md item 5 (verbatim):
+  "PF-2 Enhanced prerequisites: valid recorded pickup-person identity + applicable authorized-driver record. Guardian pickup -> bound to guardian. Delegated pickup -> bound to actual delegate + valid delegation. Guardian need NOT be present for legit delegate pickup; never use guardian identity as delegate identity. If "walk-up guardian ID" means something else -> clarify contract first."
+
+Note: guardian-on-foot and person-specific authorized_driver are still pending Chandra; these failures do not hinge on those open items (the recorded party is already a named guardian or a committed delegate grant). Anything that had hinged on those would have been class (c).
+
+First commit that breaks all five steps (git bisect, current failing harness, dedicated worktree /workspace/rideguard-wt-qa-p2126e-bisect, no history rewrite):
+  0c01df3d594ef855c6ac921113e14cfd16b4b88d
+  P2-123b: resolve canonical recorded guardian/delegate identity, atomic verification+audit under party locks, person-bound handoff and replay
+  Author: RG Coordinator <rg-coordinator@localhost>
+  Date: 2026-11-07 15:49:13 -0600
+  Parent (last good): 28ff3efe98b6cf4cf6d77753df7879968dc22018
+  Owned paths introduced: services/cloud-api/src/services/pickupPersonBinding.ts
+    (assertDriverPersonBound / DRIVER_PERSON_MISMATCH), plus wiring in
+    verificationService.ts, register.ts, dismissalService.ts.
+  Merge: fdfb54fc Merge P2-123b: NF-14 validated pickup-person identity bound to visit, PF-2 guardian/delegate binding (items 5, 12)
+
+Bisect endpoints and midpoints (J1.06 oracle; America/Chicago UTC-6) are in bisect/bisect-log.txt.
+Confirmation that J1B.08, J5.04, J5R.04, J2B.06 share the same first-bad / last-good:
+  confirm-bad-0c01df3d  J5,J5R,J1B,J2B  20/4/2/14  all four target steps failed
+    start 2026-11-20 03:02:57 -0600  end 03:03:51 -0600
+  confirm-good-28ff3efe J5,J5R,J1B,J2B  38/0/2/0   all four target steps passed
+    start 2026-11-20 03:03:58 -0600  end 03:04:32 -0600
+
+-------------------------------------------------------------------------------
+J1.06, J1B.08, J5.04, J5R.04 — class (a)
+The fixture drives with a person who is not the recorded party.
+
+Binding record (J1.01 on e07165b2, same shape on J5/J1B guardian arrival):
+  POST /v1/visits/bbbb2222-2222-4222-8222-222222222211/guardian-arrival
+  request: { studentId: 4444...4404 (Jordan), guardianUserId: 33333333-3333-4333-8333-333333333306 }
+  response.visitParty: { guardianUserId: 33333333-3333-4333-8333-333333333306, delegationId: null, ... }
+  3333...3306 is ACT.avery / IDS.userOakGuardianAvery, the recorded guardian.
+  J1.02/J1.03 reserve+commit: partyType=guardian, delegationId=null.
+
+Failing verify requests (P2-126d official3 and this bisect, same bodies):
+  J1.06  POST .../driver-verifications  driverPersonId=p2091-synthetic-driver  -> 422 DRIVER_PERSON_MISMATCH
+         "driverPersonId must match the recorded pickup person on this visit"
+  J1B.08 same, driverPersonId=p2091-j1b-driver
+  J5.04 / J5R.04 same, driverPersonId=p2091-synthetic-driver (shared setup())
+
+PF-2: "Guardian pickup -> bound to guardian." The fixture was posting a synthetic
+placeholder, not Avery. This is not a product refusal of a case PF-2 allows, and
+it does not depend on pending guardian-on-foot / person-specific authorized_driver.
+
+QA-path fix (oracles unchanged, still expect 201):
+  tests/e2e-journeys/p2-091/journeys/j1-guardian-enhanced.ts  verify(V, S, ACT.avery)
+  tests/e2e-journeys/p2-091/journeys/j1b-teacher-ui.ts        verify(V, S, ACT.avery)
+  tests/e2e-journeys/p2-091/journeys/j5-restriction.ts        verify(V, S, ACT.avery) in shared setup (J5.04 and J5R.04)
+  Default verify() person left as p2091-synthetic-driver so delegate journeys that
+  pass an explicit person are untouched.
+
+-------------------------------------------------------------------------------
+J2B.06 — class (a), fixture lives in a non-QA path; no product change in this task.
+
+Diagnosis (confirm-bad-0c01df3d and P2-126d official3):
+  Screens: J2B-01..05 present; J2B-06-driver-verified never taken (timeout).
+  Console (logs/browser-J2B.txt): "Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)"
+    at the Record-driver-verification click (J2B.05 already completed 403 handoff; this 422 is the next UI POST).
+  Journey step: clicks "Record driver verification" on EnhancedVerifierPanel, waits 15s for button /^Driver verified$/.
+  Product UI (apps/teacher-web/src/components/EnhancedVerifierPanel.tsx runRecordDriverVerification):
+    posts driverPersonId: 'delegate-pat-synthetic' (hardcoded since 5b6c0a6b,
+    "feat(teacher-web): Enhanced verifier panel against P2-004 APIs (P2-006)",
+    author RG Teacher, 2026-09-17). validateResult.delegationId is already available
+    on the same component (used for reserve/commit and shown in the panel).
+  After 0c01df3d the API requires driverPersonId == recorded pickup person. For a
+  committed delegate party that is the delegation_id (PF-2: "Delegated pickup ->
+  bound to actual delegate + valid delegation"). J2 API journeys already pass
+  st.delegationId into verify() and were 201 on 126d official3. The teacher-web
+  placeholder is not that recorded grant, so 422, setDriverVerified stays false,
+  the button never becomes "Driver verified", Playwright times out.
+
+Owner: teacher-web UI payload (apps/teacher-web/src/components/EnhancedVerifierPanel.tsx)
+  originally authored in 5b6c0a6b (RG Teacher). The check that makes the placeholder
+  fail was introduced by 0c01df3d (cloud-api, RG Coordinator / P2-123b) in
+  services/cloud-api/src/services/pickupPersonBinding.ts.
+  Not class (b): the API is refusing a person who is not the recorded party, which
+  PF-2 allows it to do. Not class (c): the recorded person is the committed
+  delegate grant, not a pending guardian-on-foot / person-specific authorized_driver case.
+
+Proposed change (not applied; non-QA path):
+  In runRecordDriverVerification, send driverPersonId: validateResult.delegationId
+  (the recorded delegate grant already on the visit after commit) instead of the
+  hardcoded 'delegate-pat-synthetic'. Also update apps/teacher-web/test/enhanced-verification.test.ts
+  and integration-live.test.ts which expect the placeholder.
+  QA journey J2B.06 itself only clicks the button; no QA-path fixture to fix.
