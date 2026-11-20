@@ -1,0 +1,36 @@
+{
+ "driver": "pg",
+ "expect": "baseline",
+ "root": "/workspace/rideguard-wt-security-p2125s3-control/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "NF21_tally": {
+   "tally": {
+    "201/500 rows=2 idem=1": 12,
+    "201/201 rows=1 idem=1": 12
+   },
+   "dupRounds": 12,
+   "fiveRounds": 12,
+   "relabel": 0,
+   "badPerson": 0,
+   "replayMissing": 0,
+   "handoffDupTried": 12,
+   "handoffDupOk": 12
+  },
+  "NF21": {
+   "steps": [
+    {
+     "step": "IMPACT: duplicate rows never relabel the party (visit_party identical) and never carry a person other than the NF-14-bound one (relabel=0 badPerson=0); stored replay names a real row (missing=0); wrong person with the same key refused",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "same-key concurrent x2: no 5xx and exactly one verification row (5xxRounds=12 duplicateRowRounds=12/24) outcomes={\"201/500 rows=2 idem=1\":12,\"201/201 rows=1 idem=1\":12}; handoff via the non-stored duplicate id accepted 12/12",
+     "verdict": "REPRODUCED-GAP",
+     "detail": ""
+    }
+   ]
+  }
+ }
+}

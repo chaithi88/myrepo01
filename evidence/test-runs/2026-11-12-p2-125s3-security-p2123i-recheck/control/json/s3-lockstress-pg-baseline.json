@@ -1,0 +1,79 @@
+{
+ "driver": "pg",
+ "expect": "baseline",
+ "root": "/workspace/rideguard-wt-security-p2125s3-control/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "stress": {
+   "rounds": 180,
+   "hangs": 0,
+   "violations": 0,
+   "fiveXxRounds": 27,
+   "first": [
+    "#4(k0) commitReplay:500/INTERNAL ops=takeover>reserveN>confirm>rtc>verify>commitReplay>hold>reserveNUPPER",
+    "#6(k0) commitReplay:500/INTERNAL ops=takeover>reserveNUPPER>commitReplay>verify>confirm>reserveN>rtc>hold",
+    "#12(k0) rtc:500/INTERNAL ops=commitReplay>takeover>confirm>hold>reserveNUPPER>rtc>reserveN>verify",
+    "#24(k0) commitReplay:500/INTERNAL ops=hold>confirm>reserveNUPPER>rtc>takeover>commitReplay>reserveN>verify",
+    "#34(k0) rtc:500/INTERNAL ops=confirm>verify>rtc>commitReplay>reserveN>takeover>reserveNUPPER>hold",
+    "#46(k0) rtc:500/INTERNAL ops=confirm>rtc>verify>takeover>hold>commitReplay>reserveN>reserveNUPPER",
+    "#52(k0) commitReplay:500/INTERNAL ops=verify>reserveN>rtc>takeover>reserveNUPPER>hold>confirm>commitReplay",
+    "#54(k0) commitReplay:500/INTERNAL ops=hold>reserveNUPPER>commitReplay>confirm>verify>rtc>takeover>reserveN"
+   ]
+  },
+  "NF20": {
+   "steps": [
+    {
+     "step": "s3 stress 180 rounds incl reserve/takeover: 0 5xx / 0 40P01 (rounds=27)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "#4(k0) commitReplay:500/INTERNAL ops=takeover>reserveN>confirm>rtc>verify>commitReplay>hold>reserveNUPPER ; #6(k0) commitReplay:500/INTERNAL ops=takeover>reserveNUPPER>commitReplay>verify>confirm>reserveN>rtc>hold ; #12(k0) rtc:500/INTERNAL ops=commitReplay>takeover>confirm>hold>reserveNUPPER>rtc>reserveN>verify ; #24(k0) commitReplay:500/INTERNAL ops=hold>confirm>reserveNUPPER>rtc>takeover>commitReplay>reserveN>verify ; #34(k0) rtc:500/INTERNAL ops=confirm>verify>rtc>commitReplay>reserveN>takeover>reserveNUPPER>hold ; #46(k0) rtc:500/INTERNAL ops=confirm>rtc>verify>takeover>hold>commitReplay>reserveN>reserveNUPPER"
+    },
+    {
+     "step": "lock-key UPPER races 24: 0 5xx/40P01 (rounds=0)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": ""
+    }
+   ]
+  },
+  "STRESS": {
+   "steps": [
+    {
+     "step": "s3 stress invariants rounds=180 (>=160) hangs=0",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "keySeq": {
+   "rtc": "200/ok",
+   "upper": "200/ok",
+   "lower": "200/ok"
+  },
+  "KEY": {
+   "steps": [
+    {
+     "step": "lock-key UPPER races invariants (0 violations)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "tally": {
+   "k0": {
+    "rtc final=expected rN=409 rNU=409 tk=409": 29,
+    "hold final=held rN=409 rNU=409 tk=409": 59,
+    "confirm final=handed_over rN=409 rNU=409 tk=409": 1,
+    "rtc final=expected rN=200 rNU=200 tk=409": 1
+   },
+   "k1": {
+    "hold=200 qr=200 reserveD=200 reserveDUPPER=200 reserveN=200 takeover=409 verify=201": 90
+   },
+   "key": {
+    "reserveNUPPER rtc=200/ok other=409/ALREADY_CONSUMED final=expected reservations=1": 7,
+    "takeoverUPPER rtc=200/ok other=409/VISIT_PARTY_CONFLICT final=expected reservations=1": 12,
+    "reserveNUPPER rtc=200/ok other=200/ok final=expected reservations=2": 5
+   }
+  }
+ }
+}
