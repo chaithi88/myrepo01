@@ -1,0 +1,156 @@
+START 2026-11-20 03:25:23 CST
+b1fca214 Merge P2-127t Teacher: EnhancedVerifierPanel posts recorded delegation id; omits unknown authorizationRevision (J2B 10/10)
+
+> @rideguard/teacher-web@0.0.1 test:integration
+> node --import tsx --test test/integration-live.test.ts
+
+▶ teacher-web live Standard path (requires cloud-api)
+  ✔ API is reachable (P2-085v: unreachable fails, never skips) (0.463111ms)
+  ✔ GET /v1/me for teacher + pickup actors (14.158987ms)
+  ✔ raw Bearer app_user.id is rejected (UNSIGNED_TOKEN_REJECTED) (2.310661ms)
+  ✖ acknowledge → ready → handoff → physical for Standard session (108.56439ms)
+  ✖ P2-093b: Standard ready-card one confirm still runs authorize + physical in one action (unchanged) (97.788613ms)
+  ✖ hold then retain against real cloud-api (never collected) (8.313412ms)
+✖ teacher-web live Standard path (requires cloud-api) (274.488864ms)
+▶ teacher-web live Enhanced path (requires cloud-api + P2-004 seed)
+  ✖ denial MODE_NOT_ENHANCED on Standard session; validate×2 active; reserve→commit; physical if ready (9.756832ms)
+P2093E_LIVE {"dismissalState":"ready_for_pickup","hasReleaseCommitId":false,"partyRecorded":"none","viewKind":"steps","doneSteps":[],"recover":null,"stateOnlyWouldMarkDone":false}
+  ✖ P2-093e: after the delegate handoff, the guardian panel view from SERVER data is the neutral delegate note (9.357599ms)
+✖ teacher-web live Enhanced path (requires cloud-api + P2-004 seed) (19.512799ms)
+▶ teacher-web live guardian arrival (P2-077 / P2-077b)
+  ✔ lists guardians on seeded Enhanced visit (names only; Casey See office) (4.065963ms)
+  ✖ fresh visit: list → confirm Avery → arrivalConfirmed; flags stay false (6.345711ms)
+  ✔ classroom_staff cannot list guardians (403 ROLE_DENIED) (1.877934ms)
+✖ teacher-web live guardian arrival (P2-077 / P2-077b) (12.585559ms)
+P2-085t Pine sessions=0 visits=0 picked=''
+▶ teacher-web live pickup school scope (P2-085t, Pine actor vs Oak data)
+  ✔ Pine /v1/me is Pine; Pine sessions/visits never include Oak; helper yields no prefill (5.18547ms)
+P2-085t Pine listVisits(Oak session) -> {"ok":false,"status":404,"code":"SESSION_NOT_FOUND"}
+  ✔ Pine reading Oak Enhanced session visits is denied (no Oak rows) (2.180052ms)
+P2-085t Pine validate(Oak QR) -> {"ok":true,"value":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}}
+  ✔ Pine validating the Oak Jordan QR (X-School-Id Pine) -> valid:false WRONG_SCOPE; honest copy (3.693665ms)
+P2-085t Pine as Oak listVisits -> {"ok":false,"status":403,"code":"CROSS_SCHOOL_DENIED"}
+  ✔ Pine token claiming X-School-Id Oak -> 403 CROSS_SCHOOL_DENIED; honest copy (1.747203ms)
+✔ teacher-web live pickup school scope (P2-085t, Pine actor vs Oak data) (13.11054ms)
+ℹ tests 15
+ℹ suites 4
+ℹ pass 9
+ℹ fail 6
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 578.169216
+
+✖ failing tests:
+
+test at test/integration-live.test.ts:2:4327
+✖ acknowledge → ready → handoff → physical for Standard session (108.56439ms)
+  Error [ApiClientError]: No committed release authorization for this dismissal and visit
+      at apiRequest (/workspace/rideguard-wt-teacher-p2127u/apps/teacher-web/src/lib/api.ts:127:11)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2127u/apps/teacher-web/test/integration-live.test.ts:210:17)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    status: 403,
+    code: 'AUTHORIZATION_INVALID',
+    requestId: 'req_mworx13m_0u2ab1',
+    body: { code: 'AUTHORIZATION_INVALID', message: 'No committed release authorization for this dismissal and visit', requestId: 'req_mworx13m_0u2ab1' }
+  }
+
+test at test/integration-live.test.ts:2:6935
+✖ P2-093b: Standard ready-card one confirm still runs authorize + physical in one action (unchanged) (97.788613ms)
+  Error [ApiClientError]: No committed release authorization for this dismissal and visit
+      at apiRequest (/workspace/rideguard-wt-teacher-p2127u/apps/teacher-web/src/lib/api.ts:127:11)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async runStandardReadyCardHandoff (/workspace/rideguard-wt-teacher-p2127u/apps/teacher-web/src/lib/readyCardHandoff.ts:74:17)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2127u/apps/teacher-web/test/integration-live.test.ts:276:17)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    status: 403,
+    code: 'AUTHORIZATION_INVALID',
+    requestId: 'req_mworx16l_xo50sk',
+    body: { code: 'AUTHORIZATION_INVALID', message: 'No committed release authorization for this dismissal and visit', requestId: 'req_mworx16l_xo50sk' }
+  }
+
+test at test/integration-live.test.ts:2:9786
+✖ hold then retain against real cloud-api (never collected) (8.313412ms)
+  AssertionError [ERR_ASSERTION]: POST /v1/sessions/4ff674dd-7cb6-4040-94b8-7b3e82204707/start 409 {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mworx16u_sunft5"}
+  
+  false !== true
+  
+      at apiReq (/workspace/rideguard-wt-teacher-p2127u/apps/teacher-web/test/integration-live.test.ts:103:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2127u/apps/teacher-web/test/integration-live.test.ts:299:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/integration-live.test.ts:2:12990
+✖ denial MODE_NOT_ENHANCED on Standard session; validate×2 active; reserve→commit; physical if ready (9.756832ms)
+  AssertionError [ERR_ASSERTION]: POST /v1/sessions/685a3dc6-becd-4422-b7f1-8b0f1eb680db/start 409 {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mworx175_z2zaia"}
+  
+  false !== true
+  
+      at apiReq (/workspace/rideguard-wt-teacher-p2127u/apps/teacher-web/test/integration-live.test.ts:103:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2127u/apps/teacher-web/test/integration-live.test.ts:417:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/integration-live.test.ts:2:17344
+✖ P2-093e: after the delegate handoff, the guardian panel view from SERVER data is the neutral delegate note (9.357599ms)
+  AssertionError [ERR_ASSERTION]: state ready_for_pickup
+      at TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2127u/apps/teacher-web/test/integration-live.test.ts:570:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/integration-live.test.ts:2:20652
+✖ fresh visit: list → confirm Avery → arrivalConfirmed; flags stay false (6.345711ms)
+  AssertionError [ERR_ASSERTION]: POST /v1/sessions/c70b83c3-6110-4c92-a4ef-2c97d60041f7/start 409 {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mworx17p_krqh5v"}
+  
+  false !== true
+  
+      at apiReq (/workspace/rideguard-wt-teacher-p2127u/apps/teacher-web/test/integration-live.test.ts:103:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2127u/apps/teacher-web/test/integration-live.test.ts:622:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+npm error Lifecycle script `test:integration` failed with error:
+npm error code 1
+npm error path /workspace/rideguard-wt-teacher-p2127u/apps/teacher-web
+npm error workspace @rideguard/teacher-web@0.0.1
+npm error location /workspace/rideguard-wt-teacher-p2127u/apps/teacher-web
+npm error command failed
+npm error command sh -c node --import tsx --test test/integration-live.test.ts
+exit 1
+END 2026-11-20 03:25:23 CST
