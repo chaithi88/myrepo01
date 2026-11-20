@@ -16,6 +16,7 @@ import { sha256 } from '../util/hash.js';
 import { eligibleStudentIds, guardianEligibility, isActiveInterval, parseStringArray, toInstantMs } from './guardianService.js';
 import { assertSchoolDate } from '../util/schoolDate.js';
 import { isoTs, schoolDateOnly } from '../util/dbTime.js';
+import { insertSuccessAuditEvent } from '../util/auditEvent.js';
 
 const delegationUuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function assertDelegationId(id:string):void{if(!delegationUuid.test(id))throw new ApiError(404,'NOT_FOUND','Delegation not found');}
@@ -162,12 +163,38 @@ export async function lazyExpireDelegation(
   if (!sm.ok) {
     return load();
   }
-  await db.run(
-    `UPDATE delegation SET state = 'expired', version = ?
-     WHERE id = ? AND state = 'active' AND version = ?`,
-    [sm.version, grant.id, grant.version],
-  );
-  return load();
+  // P2-123j / P2-120f AU-1: CAS + audit in one transaction (joins the caller tx).
+  // INSERT only when the UPDATE changed exactly one row. A refused caller (e.g.
+  // revoke 409) rolls the flip and the audit row back together.
+  const detectedAt = now.toISOString();
+  return await db.transaction(async () => {
+    const upd = await db.run(
+      `UPDATE delegation SET state = 'expired', version = ?
+       WHERE id = ? AND state = 'active' AND version = ?`,
+      [sm.version, grant.id, grant.version],
+    );
+    if (upd.changes === 1) {
+      await insertSuccessAuditEvent(db, {
+        tenantId: String(grant.tenant_id),
+        schoolId: String(grant.school_id),
+        actorId: 'system-lazy-expire',
+        action: 'delegation.expired',
+        entityType: 'delegation',
+        entityId: String(grant.id),
+        reason: 'window_end_passed',
+        stateVersion: sm.version,
+        beforeState: { state: 'active', version: Number(grant.version) },
+        afterState: {
+          state: 'expired',
+          version: sm.version,
+          windowEnd: isoTs(grant.window_end),
+          detectedAt,
+        },
+        recordedAt: detectedAt,
+      });
+    }
+    return load();
+  });
 }
 
 async function requireLinkedWithCreatePerm(
@@ -359,9 +386,48 @@ export async function createDelegation(
 
     const row = await db.get<DelegationRow>(`SELECT * FROM delegation WHERE id = ?`, [id]);
     if (!row) throw new ApiError(500, 'INTERNAL', 'Delegation insert failed');
+    // P2-123j / P2-120f AU-2: delegation.created in the same transaction, after the
+    // claim insert. Never include delegate_name, delegate_contact, the claim token,
+    // its hash, or the claim id. Idempotent replay in register.ts never re-enters here.
+    await insertSuccessAuditEvent(db, {
+      tenantId: actor.tenantId,
+      schoolId: actor.schoolId,
+      actorId: actor.actorId,
+      action: 'delegation.created',
+      entityType: 'delegation',
+      entityId: String(row.id),
+      reason: null,
+      stateVersion: 1,
+      beforeState: null,
+      afterState: {
+        state: 'active',
+        version: 1,
+        authorizationRevision: 1,
+        studentId: String(row.student_id),
+        schoolDate: schoolDateOnly(row.school_date),
+        windowStart: isoTs(row.window_start),
+        windowEnd: isoTs(row.window_end),
+        actorRole: 'guardian',
+      },
+      recordedAt: now,
+    });
     // P2-103 (PF-1): same normalization as windowEnd (the request value echoed in its own form before).
     return toDto(row, { claimToken, claimExpiresAt: isoTs(body.windowEnd) });
   });
+}
+
+function alreadyCommittedRevokeResponse(row: DelegationRow) {
+  return {
+    delegationId: String(row.id),
+    revocationStatus: 'already_committed' as const,
+    alreadyCommittedRelease: true,
+    releaseCommitId: row.consumption_release_commit_id
+      ? String(row.consumption_release_commit_id)
+      : null,
+    staffAlertRecommended: true,
+    version: Number(row.version),
+    parentStatus: mapParentDelegationStatus(String(row.state)),
+  };
 }
 
 export async function revokeDelegation(
@@ -384,32 +450,43 @@ export async function revokeDelegation(
     if (!raw || String(raw.creator_user_id) !== actor.actorId) {
       throw new ApiError(404, 'NOT_FOUND', 'Delegation not found');
     }
-    await assertDelegationEligible(db,actor.schoolId,delegationId);
-    const row = await lazyExpireDelegation(db, raw);
-    if (Number(row.version) !== body.expectedVersion) {
-      throw new ApiError(409, 'VERSION_CONFLICT', 'expectedVersion mismatch');
+
+    // P2-123j NF-22: take the delegation row lock first, then re-read and decide.
+    // Revoke does not take the student advisory lock (commit takes advisory first,
+    // then later updates this row). Locking only the delegation row cannot deadlock
+    // with that order. decideRevoke runs before the expectedVersion check so a
+    // commit that already consumed the grant returns already_committed (OpenAPI
+    // RevokeDelegationResponse / spec 05:26) instead of 409 VERSION_CONFLICT or a
+    // false confirmed 200. The CAS requires exactly one updated active row.
+    await db.run(
+      `UPDATE delegation SET version = version WHERE id = ? AND school_id = ?`,
+      [delegationId, actor.schoolId],
+    );
+    const locked = await db.get<DelegationRow>(
+      `SELECT * FROM delegation WHERE id = ? AND school_id = ?`,
+      [delegationId, actor.schoolId],
+    );
+    if (!locked || String(locked.creator_user_id) !== actor.actorId) {
+      throw new ApiError(404, 'NOT_FOUND', 'Delegation not found');
     }
+
+    await assertDelegationEligible(db,actor.schoolId,delegationId);
+    const row = await lazyExpireDelegation(db, locked);
 
     const decision = decideRevoke({
       grantState: row.state as Parameters<typeof decideRevoke>[0]['grantState'],
     });
 
     if (decision.code === 'ALREADY_COMMITTED') {
-      return {
-        delegationId: String(row.id),
-        revocationStatus: 'already_committed' as const,
-        alreadyCommittedRelease: true,
-        releaseCommitId: row.consumption_release_commit_id
-          ? String(row.consumption_release_commit_id)
-          : null,
-        staffAlertRecommended: true,
-        version: Number(row.version),
-        parentStatus: mapParentDelegationStatus(String(row.state)),
-      };
+      return alreadyCommittedRevokeResponse(row);
     }
 
     if (!decision.ok) {
       throw new ApiError(409, decision.code, decision.message);
+    }
+
+    if (Number(row.version) !== body.expectedVersion) {
+      throw new ApiError(409, 'VERSION_CONFLICT', 'expectedVersion mismatch');
     }
 
     const sm = transitionAuthorization(row.state as Parameters<typeof transitionAuthorization>[0], 'revoke', {
@@ -426,11 +503,45 @@ export async function revokeDelegation(
       throw new ApiError(409, sm.code, sm.message);
     }
 
-    await db.run(
+    const upd = await db.run(
       `UPDATE delegation SET state = 'revoked', version = ?, authorization_revision = authorization_revision + 1
-       WHERE id = ? AND version = ?`,
+       WHERE id = ? AND version = ? AND state = 'active'`,
       [sm.version, delegationId, body.expectedVersion],
     );
+    if (upd.changes !== 1) {
+      const after = await db.get<DelegationRow>(
+        `SELECT * FROM delegation WHERE id = ? AND school_id = ?`,
+        [delegationId, actor.schoolId],
+      );
+      if (after && String(after.state) === 'consumed') {
+        return alreadyCommittedRevokeResponse(after);
+      }
+      throw new ApiError(409, 'VERSION_CONFLICT', 'expectedVersion mismatch');
+    }
+
+    // P2-123j / P2-120f AU-2: delegation.revoked only after the CAS changed exactly
+    // one row. already_committed and refusals write no audit row (Q-C OPEN).
+    await insertSuccessAuditEvent(db, {
+      tenantId: actor.tenantId,
+      schoolId: actor.schoolId,
+      actorId: actor.actorId,
+      action: 'delegation.revoked',
+      entityType: 'delegation',
+      entityId: String(row.id),
+      reason: body.reason.trim(),
+      stateVersion: sm.version,
+      beforeState: {
+        state: 'active',
+        version: Number(row.version),
+        authorizationRevision: Number(row.authorization_revision),
+      },
+      afterState: {
+        state: 'revoked',
+        version: sm.version,
+        authorizationRevision: Number(row.authorization_revision) + 1,
+        actorRole: 'guardian',
+      },
+    });
 
     return {
       delegationId: String(row.id),

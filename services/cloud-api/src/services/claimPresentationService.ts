@@ -77,6 +77,7 @@ type DelegationRow = {
   state: string;
   authorization_revision: number;
   creator_user_id: string;
+  version: number;
 };
 
 function presentationTtlMs(): number {
@@ -437,17 +438,37 @@ export async function mintOrRenewPresentation(
   void previousOpaque;
 
   const nowIso = ctx.now.toISOString();
-  await invalidatePriorPresentations(db, ctx.grant.id, nowIso);
-  const keyVersion = await nextKeyVersion(db, ctx.grant.id);
-  const opaqueToken = mintOpaqueToken();
-  const expiresAt = new Date(ctx.now.getTime() + presentationTtlMs()).toISOString();
-  await insertPresentation(db, ctx.grant.id, opaqueToken, expiresAt, keyVersion);
+  const grantId = String(ctx.grant.id);
 
-  const presentation: PresentationPayload = {
-    opaqueToken,
-    expiresAt,
-    mockMint: false,
-    keyVersion,
-  };
-  return buildSnapshot(db, ctx.claimToken, ctx.claim, ctx.grant, ctx.outcome, presentation);
+  // P2-123j NF-23: invalidate + next key_version + insert must run in one transaction
+  // under a delegation row lock so a replacement invalidates the prior presentation
+  // (no two live presentations, no duplicate key_version). No new unique index
+  // (no schema/migration in this task). Re-check eligibility after the lock so a
+  // racing revoke/commit cannot mint onto a non-eligible grant.
+  return await db.transaction(async () => {
+    await db.run(`UPDATE delegation SET version = version WHERE id = ?`, [grantId]);
+    const locked = await db.get<DelegationRow>(`SELECT * FROM delegation WHERE id = ?`, [grantId]);
+    if (!locked) {
+      return buildSnapshot(db, ctx.claimToken, ctx.claim, ctx.grant, ctx.outcome, null);
+    }
+    const grant = await lazyExpireDelegation(db, locked, ctx.now);
+    const outcome = await computeOutcome(db, ctx.claim, grant, ctx.now);
+    if (outcome !== 'eligible') {
+      return buildSnapshot(db, ctx.claimToken, ctx.claim, grant, outcome, null);
+    }
+
+    await invalidatePriorPresentations(db, grantId, nowIso);
+    const keyVersion = await nextKeyVersion(db, grantId);
+    const opaqueToken = mintOpaqueToken();
+    const expiresAt = new Date(ctx.now.getTime() + presentationTtlMs()).toISOString();
+    await insertPresentation(db, grantId, opaqueToken, expiresAt, keyVersion);
+
+    const presentation: PresentationPayload = {
+      opaqueToken,
+      expiresAt,
+      mockMint: false,
+      keyVersion,
+    };
+    return buildSnapshot(db, ctx.claimToken, ctx.claim, grant, outcome, presentation);
+  });
 }

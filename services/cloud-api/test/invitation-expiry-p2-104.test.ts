@@ -14,8 +14,9 @@
  *   boundary +1ms expires_at = T + 1 ms after the lazy expire → not expired → 200
  *   control       expires_at 1 h in the future → 200
  * A refusal writes nothing for the request: accepted_at / decided_* stay NULL, no relationship, no
- * idempotency record, no audit row. (The pre-existing SEC-013 lazy expire still moves an open row that is
- * already past expires_at to state 'expired', version + 1; that is asserted explicitly as unchanged behaviour.)
+ * idempotency record, no non-expiry audit row. (The SEC-013 lazy expire still moves an open row that is
+ * already past expires_at to state 'expired', version + 1, and P2-123j AU-1 writes one
+ * guardian_invitation.expired audit row when that CAS changes exactly one row.)
  * Drivers: sqljs + PGlite; RG_TEST_TCP_PG=1 adds throwaway TCP pg. Synthetic only.
  */
 import { describe, it, before, after, mock } from 'node:test';
@@ -45,6 +46,21 @@ for (const driver of TEST_DRIVERS) {
       db = await openTestDb(driver);
       const hooked = new Proxy(db, {
         get(target, prop, receiver) {
+          const isExpireSelect = (sql: string) =>
+            /FROM\s+guardian_invitation/i.test(sql) && /expires_at\s*<=/.test(sql);
+          if (prop === 'all') {
+            return async (sql: string, params?: unknown[]) => {
+              const r = await (target.all as (s: string, p?: unknown[]) => Promise<unknown>).call(target, sql, params);
+              // P2-123j: expireOpenInvitations is per-row CAS; the SELECT always runs
+              // even when no row is overdue, so backstop/boundary hooks still fire.
+              if (afterLazyExpire && isExpireSelect(sql)) {
+                const hook = afterLazyExpire;
+                afterLazyExpire = null;
+                await hook();
+              }
+              return r;
+            };
+          }
           if (prop === 'run') {
             return async (sql: string, params?: unknown[]) => {
               const r = await (target.run as (s: string, p?: unknown[]) => Promise<unknown>).call(target, sql, params);
@@ -100,11 +116,12 @@ for (const driver of TEST_DRIVERS) {
         decidedBy: r?.decided_by_user_id == null ? null : String(r.decided_by_user_id),
       };
     }
-    async function writes(guardian: string) {
+    async function writes(guardian: string, invitationId: string) {
       return {
         rel: await count(`SELECT COUNT(*) AS c FROM guardian_student_relationship WHERE guardian_user_id = ?`, [guardian]),
         idem: await count(`SELECT COUNT(*) AS c FROM idempotency_record`),
-        audit: await count(`SELECT COUNT(*) AS c FROM audit_event`),
+        auditOther: await count(`SELECT COUNT(*) AS c FROM audit_event WHERE action <> 'guardian_invitation.expired'`),
+        inviteExpired: await count(`SELECT COUNT(*) AS c FROM audit_event WHERE action = 'guardian_invitation.expired' AND entity_id = ?`, [invitationId]),
       };
     }
     function call(path: Path, inv: { id: string; token: string; guardian: string }) {
@@ -125,18 +142,23 @@ for (const driver of TEST_DRIVERS) {
 
       it(`${path}: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes`, async () => {
         const inv = await invite(new Date(Date.now() - HOUR).toISOString(), path === 'approve');
-        const w0 = await writes(inv.guardian);
+        const w0 = await writes(inv.guardian, inv.id);
         const r = await call(path, inv);
         assert.equal(r.statusCode, 409, r.body);
         assert.equal(r.json().code, 'INVITATION_EXPIRED', r.body);
         assert.deepEqual(await row(inv.id), { state: 'expired', version: 2, acceptedAt: path === 'approve' ? 'set' : null, decidedAt: null, decidedBy: null }, 'SEC-013 lazy expire only');
-        assert.deepEqual(await writes(inv.guardian), w0, 'refusal wrote a relationship / idempotency / audit row');
+        const w1 = await writes(inv.guardian, inv.id);
+        assert.equal(w1.rel, w0.rel, 'refusal wrote a relationship');
+        assert.equal(w1.idem, w0.idem, 'refusal wrote an idempotency row');
+        assert.equal(w1.auditOther, w0.auditOther, 'refusal wrote a non-expiry audit row');
+        // P2-123j / P2-120f AU-1: the lazy expire now writes one guardian_invitation.expired row.
+        assert.equal(w1.inviteExpired, w0.inviteExpired + 1, 'lazy expire should write exactly one expiry audit row');
       });
 
       it(`${path}: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written`, async () => {
         const inv = await invite(new Date(Date.now() + HOUR).toISOString(), path === 'approve');
         const row0 = await row(inv.id);
-        const w0 = await writes(inv.guardian);
+        const w0 = await writes(inv.guardian, inv.id);
         afterLazyExpire = async () => {
           await db.run(`UPDATE guardian_invitation SET expires_at = ? WHERE id = ?`, [new Date(Date.now() - HOUR).toISOString(), inv.id]);
         };
@@ -145,7 +167,7 @@ for (const driver of TEST_DRIVERS) {
         assert.equal(r.statusCode, 409, `EXPIRED TOKEN NOT REFUSED (${path}): ${r.statusCode} ${r.body}`);
         assert.equal(r.json().code, 'INVITATION_EXPIRED', r.body);
         assert.deepEqual(await row(inv.id), row0, 'refusal changed the invitation row');
-        assert.deepEqual(await writes(inv.guardian), w0, 'refusal wrote a relationship / idempotency / audit row');
+        assert.deepEqual(await writes(inv.guardian, inv.id), w0, 'refusal wrote a relationship / idempotency / audit row');
       });
 
       for (const [name, delta] of [['boundary-equal', 0], ['boundary-plus-1ms', 1]] as Array<[Case, number]>) {
@@ -153,7 +175,7 @@ for (const driver of TEST_DRIVERS) {
           const T = Date.now() + 10 * HOUR;
           const inv = await invite(new Date(T + HOUR).toISOString(), path === 'approve');
           const row0 = await row(inv.id);
-          const w0 = await writes(inv.guardian);
+          const w0 = await writes(inv.guardian, inv.id);
           afterLazyExpire = async () => {
             await db.run(`UPDATE guardian_invitation SET expires_at = ? WHERE id = ?`, [new Date(T + delta).toISOString(), inv.id]);
           };
@@ -169,7 +191,7 @@ for (const driver of TEST_DRIVERS) {
             assert.equal(r.statusCode, 409, `EXPIRED TOKEN NOT REFUSED at boundary (${path}): ${r.statusCode} ${r.body}`);
             assert.equal(r.json().code, 'INVITATION_EXPIRED', r.body);
             assert.deepEqual(await row(inv.id), row0);
-            assert.deepEqual(await writes(inv.guardian), w0);
+            assert.deepEqual(await writes(inv.guardian, inv.id), w0);
           } else {
             assert.equal(r.statusCode, 200, r.body);
             assert.equal((await row(inv.id)).state, successState[path]);

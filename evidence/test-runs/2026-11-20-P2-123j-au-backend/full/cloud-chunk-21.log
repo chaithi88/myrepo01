@@ -1,0 +1,80 @@
+# CHUNK 21 test/release-commit-race-p2-088.test.ts test/restricted-creator-p2-082.test.ts test/restricted-family-match-p2-081.test.ts 2026-11-20 03:04:01 CST
+[P2-088 NF-4 race sqljs guardian] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+▶ P2-088 round 3 NF-4/5/7 (sqljs)
+  ✔ NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row (201.356148ms)
+[P2-088 NF-4 race sqljs delegate] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+  ✔ NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once (195.796684ms)
+  ✔ NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay (12.358618ms)
+  ✔ NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay (10.99514ms)
+[P2-088 NF-8 same-key race sqljs neutral] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|200:true":25} separateConnections=false
+  ✔ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation (147.567883ms)
+[P2-088 NF-8 same-key race sqljs delegation] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|200:true":25} separateConnections=false
+  ✔ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation (174.643556ms)
+  ✔ NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version) (11.076878ms)
+✔ P2-088 round 3 NF-4/5/7 (sqljs) (916.821805ms)
+[P2-088 NF-4 race pglite guardian] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+▶ P2-088 round 3 NF-4/5/7 (pglite)
+  ✔ NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row (965.629494ms)
+[P2-088 NF-4 race pglite delegate] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=false
+  ✔ NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once (1100.117782ms)
+  ✔ NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay (59.137614ms)
+  ✔ NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay (62.73698ms)
+[P2-088 NF-8 same-key race pglite neutral] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|200:true":25} separateConnections=false
+  ✔ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation (922.814366ms)
+[P2-088 NF-8 same-key race pglite delegation] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|200:true":25} separateConnections=false
+  ✔ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation (1013.999708ms)
+  ✔ NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version) (60.013357ms)
+✔ P2-088 round 3 NF-4/5/7 (pglite) (6470.813537ms)
+▶ P2-082 restricted/expired/unlinked delegation creator fails family match (sqljs)
+  ✔ creator restricted after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged (23.019907ms)
+  ✔ creator restricted between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched (10.856753ms)
+  ✔ creator expired after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged (6.533673ms)
+  ✔ creator expired between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched (17.531685ms)
+  ✔ creator unlinked after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged (6.536275ms)
+  ✔ creator unlinked between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched (7.521182ms)
+  ✔ N-2 multi-row creator (active unrestricted + active restricted, unrestricted-first) → reserve 409 VISIT_MISMATCH (4.904885ms)
+  ✔ N-2 multi-row creator (active unrestricted + active restricted, restricted-first) → reserve 409 VISIT_MISMATCH (5.10106ms)
+  ✔ N-2 multi-row creator (expired restricted row + active unrestricted row) → eligible, reserve 200 (6.950327ms)
+  ✔ unrestricted creator control: QR validate → reserve 200 → commit 200 (9.391887ms)
+✔ P2-082 restricted/expired/unlinked delegation creator fails family match (sqljs) (269.254913ms)
+▶ P2-082 restricted/expired/unlinked delegation creator fails family match (pglite)
+  ✔ creator restricted after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged (44.34764ms)
+  ✔ creator restricted between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched (42.424739ms)
+  ✔ creator expired after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged (32.495038ms)
+  ✔ creator expired between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched (52.697308ms)
+  ✔ creator unlinked after QR validate → reserve-release 409 VISIT_MISMATCH, nothing written, delegation unchanged (28.61144ms)
+  ✔ creator unlinked between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), lock untouched (44.310395ms)
+  ✔ N-2 multi-row creator (active unrestricted + active restricted, unrestricted-first) → reserve 409 VISIT_MISMATCH (23.382647ms)
+  ✔ N-2 multi-row creator (active unrestricted + active restricted, restricted-first) → reserve 409 VISIT_MISMATCH (23.819358ms)
+  ✔ N-2 multi-row creator (expired restricted row + active unrestricted row) → eligible, reserve 200 (28.568471ms)
+  ✔ unrestricted creator control: QR validate → reserve 200 → commit 200 (34.948942ms)
+✔ P2-082 restricted/expired/unlinked delegation creator fails family match (pglite) (2656.139753ms)
+▶ P2-081 restricted/expired/unlinked guardian fails family match (sqljs)
+  ✔ restricted after arrival → reserve-release 409 VISIT_MISMATCH, nothing written (24.040613ms)
+  ✔ restricted between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), reservation lock untouched (23.643882ms)
+  ✔ expired after arrival → reserve-release 409 VISIT_MISMATCH, nothing written (17.340182ms)
+  ✔ expired between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), reservation lock untouched (11.426382ms)
+  ✔ unlinked after arrival → reserve-release 409 VISIT_MISMATCH, nothing written (5.996486ms)
+  ✔ unlinked between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), reservation lock untouched (8.421861ms)
+  ✔ delegate path unchanged: QR-validated delegate row → reserve 200 (c2); inactive delegation → VISIT_MISMATCH (11.098106ms)
+  ✔ unrestricted control: arrival → reserve 200 → commit 200 (8.784841ms)
+✔ P2-081 restricted/expired/unlinked guardian fails family match (sqljs) (271.446242ms)
+▶ P2-081 restricted/expired/unlinked guardian fails family match (pglite)
+  ✔ restricted after arrival → reserve-release 409 VISIT_MISMATCH, nothing written (47.470223ms)
+  ✔ restricted between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), reservation lock untouched (45.022793ms)
+  ✔ expired after arrival → reserve-release 409 VISIT_MISMATCH, nothing written (30.045208ms)
+  ✔ expired between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), reservation lock untouched (51.734249ms)
+  ✔ unlinked after arrival → reserve-release 409 VISIT_MISMATCH, nothing written (24.288314ms)
+  ✔ unlinked between reserve and commit → commit-consumption 409 VISIT_MISMATCH (in-tx), reservation lock untouched (41.110017ms)
+  ✔ delegate path unchanged: QR-validated delegate row → reserve 200 (c2); inactive delegation → VISIT_MISMATCH (45.680555ms)
+  ✔ unrestricted control: arrival → reserve 200 → commit 200 (39.401612ms)
+✔ P2-081 restricted/expired/unlinked guardian fails family match (pglite) (2556.43087ms)
+ℹ tests 50
+ℹ suites 6
+ℹ pass 50
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7718.654663
+# EXIT 0 2026-11-20 03:04:08 CST

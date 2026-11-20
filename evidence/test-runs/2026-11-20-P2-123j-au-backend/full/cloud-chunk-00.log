@@ -1,0 +1,69 @@
+# CHUNK 0 test/api.test.ts test/audit-coverage-p2-123j.test.ts test/authorization-protocol-p2-004.test.ts 2026-11-20 03:02:55 CST
+▶ cloud-api M1 persistence slice
+  ✔ GET /health (9.124553ms)
+  ✔ GET /v1/me returns membership for school scope (2.749838ms)
+  ✔ cross-school denial: Oak actor cannot use Pine school header (1.394091ms)
+  ✔ happy path: session → visit → batch stage → handoff → authorize exit (33.06087ms)
+  ✔ duplicate Idempotency-Key replays same response (2.225225ms)
+  ✔ stale expectedVersion is denied with VERSION_CONFLICT (3.12806ms)
+  ✔ cannot attach Pine student to Oak visit (cross-school) (3.602434ms)
+  ✔ Enhanced Security denies release without driver verification (12.037564ms)
+  ✔ bay fields are rejected (PRD-004) (0.884262ms)
+  ✔ observation duplicate device sequence returns duplicate:true (4.719993ms)
+  ✔ list sessions is school-scoped (1.530893ms)
+✔ cloud-api M1 persistence slice (192.835225ms)
+▶ P2-123j AU-1/AU-2 audit coverage (sqljs)
+  ✔ create writes one delegation.created with the contracted keys; replay writes none (16.915256ms)
+  ✔ refused create writes no audit row (2.179524ms)
+  ✔ confirmed revoke writes one delegation.revoked with the request reason; already_committed and refusals write none (6.293478ms)
+  ✔ lazyExpire: first read writes one delegation.expired; second write none; refused revoke rolls flip+audit back (6.20394ms)
+  ✔ 10 concurrent first-touch readers write exactly one delegation.expired (7.97445ms)
+  ✔ delegation-route reserve and commit write one release audit each; replay and refusal write none (17.208596ms)
+  ✔ invitation sweep writes one guardian_invitation.expired per overdue row and none on a second sweep; concurrent CAS writes one (4.59212ms)
+  ✔ concurrent expire vs accept/approve: exactly one expiry audit, never a successful accept/approve after expiry (15.603997ms)
+revoke-vs-commit tally (sqljs): {"revoke=200/confirmed commit=409 state=revoked revokedAudits=1 commitAudits=0":6}
+  ✔ concurrent revoke vs commit: exactly one winning event (revoked or commit), never both audits (36.605949ms)
+✔ P2-123j AU-1/AU-2 audit coverage (sqljs) (238.581819ms)
+▶ P2-123j AU-1/AU-2 audit coverage (pglite)
+  ✔ create writes one delegation.created with the contracted keys; replay writes none (19.477536ms)
+  ✔ refused create writes no audit row (4.069876ms)
+  ✔ confirmed revoke writes one delegation.revoked with the request reason; already_committed and refusals write none (22.250357ms)
+  ✔ lazyExpire: first read writes one delegation.expired; second write none; refused revoke rolls flip+audit back (17.915763ms)
+  ✔ 10 concurrent first-touch readers write exactly one delegation.expired (40.768765ms)
+  ✔ delegation-route reserve and commit write one release audit each; replay and refusal write none (56.666802ms)
+  ✔ invitation sweep writes one guardian_invitation.expired per overdue row and none on a second sweep; concurrent CAS writes one (14.838014ms)
+  ✔ concurrent expire vs accept/approve: exactly one expiry audit, never a successful accept/approve after expiry (61.139447ms)
+revoke-vs-commit tally (pglite): {"revoke=200/confirmed commit=409 state=revoked revokedAudits=1 commitAudits=0":6}
+  ✔ concurrent revoke vs commit: exactly one winning event (revoked or commit), never both audits (200.520344ms)
+✔ P2-123j AU-1/AU-2 audit coverage (pglite) (2126.445292ms)
+▶ P2-004 success reserve→commit
+  ✔ pickup_staff reserves and commits; grant consumed once (21.877313ms)
+✔ P2-004 success reserve→commit (148.830922ms)
+▶ P2-004 validate does not consume
+  ✔ validate leaves grant active when not yet committed (fresh delegation) (7.331859ms)
+✔ P2-004 validate does not consume (7.58586ms)
+▶ P2-004 expire reservation
+  ✔ expired reservation cannot commit (6.140403ms)
+✔ P2-004 expire reservation (6.37619ms)
+▶ P2-004 revoke vs commit races
+  ✔ revoke-before-commit denies release (10.06174ms)
+  ✔ commit-before-revoke returns already_committed + staff alert (8.691307ms)
+✔ P2-004 revoke vs commit races (19.103011ms)
+▶ P2-004 idempotent replay
+  ✔ same idempotency key returns one releaseCommitId (6.831119ms)
+✔ P2-004 idempotent replay (7.131744ms)
+▶ P2-004 stale revision/epoch and role/school denial
+  ✔ stale authorization revision denied at reserve (2.849827ms)
+  ✔ stale edge epoch denied (2.464422ms)
+  ✔ classroom_staff denied reserve; guardian denied commit; wrong school denied (3.824946ms)
+  ✔ Standard session cannot reserve (Enhanced-only) (1.56711ms)
+✔ P2-004 stale revision/epoch and role/school denial (11.0517ms)
+ℹ tests 39
+ℹ suites 9
+ℹ pass 39
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2642.581209
+# EXIT 0 2026-11-20 03:02:57 CST

@@ -1,0 +1,96 @@
+# CHUNK 18 test/pg-path-fixes-p2-042g.test.ts test/pglite-store-w1-022.test.ts test/pickup-person-binding-p2-123b.test.ts 2026-11-20 03:03:52 CST
+▶ P2-042g sql-prep SELECT alias rewrite (driver-independent unit)
+  ✔ rewrites: SELECT m.roles_json AS roles_json FROM membership m (0.809563ms)
+  ✔ rewrites: SELECT id, permissions AS permissions_json FROM r (0.167877ms)
+  ✔ rewrites: SELECT tenant_id, roles_json, version FROM membership (0.084255ms)
+  ✔ rewrites: SELECT r.permissions_json, r.note FROM r (0.070406ms)
+  ✔ rewrites: SELECT m.roles_json AS r FROM membership m (0.088756ms)
+  ✔ non-SELECT still maps to the PG column names (0.117476ms)
+✔ P2-042g sql-prep SELECT alias rewrite (driver-independent unit) (2.262337ms)
+▶ P2-042g PG-path regressions [sqljs]
+  ✔ GET /health reports this driver (8.162079ms)
+  ✖ hold with named staff, then school_admin close with that held student, succeeds (no 500) (9.562115ms)
+  ✔ CSV import validate + commit creates an active student (no 500) (9.627295ms)
+✖ P2-042g PG-path regressions [sqljs] (140.494666ms)
+▶ P2-042g PG-path regressions [pglite]
+  ✔ GET /health reports this driver (4.434054ms)
+  ✖ hold with named staff, then school_admin close with that held student, succeeds (no 500) (19.352763ms)
+  ✔ CSV import validate + commit creates an active student (no 500) (30.998661ms)
+✖ P2-042g PG-path regressions [pglite] (1983.933908ms)
+▶ W1-022 PGlite store
+  ✔ health reports pglite driver (9.596696ms)
+  ✔ seed: GET /v1/me returns Oak membership roles (5.398461ms)
+  ✔ school scope: cross-school denied (2.198023ms)
+  ✔ version conflict on stale expectedVersion (24.978211ms)
+  ✔ INV-01: UNIQUE (session_id, student_id) on student_dismissal (8.803317ms)
+  ✔ single-process parallel awaits on one PGlite connection (15.64037ms)
+✔ W1-022 PGlite store (2040.392986ms)
+▶ P2-123b pickup-person binding (sqljs)
+  ✔ no recorded party: arbitrary client identity refused before insert/audit/idempotency (16.809931ms)
+  ✔ guardian: server-recorded guardian accepted; another valid user, unknown uuid and placeholder refused (12.113978ms)
+  ✔ delegate: actual recorded grant identity accepted, creator guardian is never delegate identity (18.312414ms)
+  ✔ guardian: legacy unrelated person_ref cannot satisfy named or unnamed handoff (19.190466ms)
+  ✔ delegate: legacy unrelated person_ref cannot satisfy named or unnamed handoff (14.342692ms)
+  ✔ identity for a different child on the same visit cannot satisfy this child (15.523857ms)
+  ✔ old successful verification replay cannot relabel a replacement party (8.561375ms)
+  ✔ valid verification replay is one audited record; refused key can be corrected (10.441411ms)
+  ✔ real pg verification-versus-takeover race: old verification never authorizes new guardian (50.865862ms)
+✔ P2-123b pickup-person binding (sqljs) (292.791962ms)
+▶ P2-123b pickup-person binding (pglite)
+  ✔ no recorded party: arbitrary client identity refused before insert/audit/idempotency (22.943113ms)
+  ✔ guardian: server-recorded guardian accepted; another valid user, unknown uuid and placeholder refused (48.234164ms)
+  ✔ delegate: actual recorded grant identity accepted, creator guardian is never delegate identity (64.277383ms)
+  ✔ guardian: legacy unrelated person_ref cannot satisfy named or unnamed handoff (82.587568ms)
+  ✔ delegate: legacy unrelated person_ref cannot satisfy named or unnamed handoff (85.883028ms)
+  ✔ identity for a different child on the same visit cannot satisfy this child (82.911867ms)
+  ✔ old successful verification replay cannot relabel a replacement party (44.072929ms)
+  ✔ valid verification replay is one audited record; refused key can be corrected (37.576207ms)
+  ✔ real pg verification-versus-takeover race: old verification never authorizes new guardian (356.216584ms)
+✔ P2-123b pickup-person binding (pglite) (2833.612373ms)
+ℹ tests 36
+ℹ suites 6
+ℹ pass 34
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3392.173701
+
+✖ failing tests:
+
+test at test/pg-path-fixes-p2-042g.test.ts:1:2995
+✖ hold with named staff, then school_admin close with that held student, succeeds (no 500) (9.562115ms)
+  AssertionError [ERR_ASSERTION]: {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mwor5csu_n4pxgo"}
+  
+  409 !== 200
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/pg-path-fixes-p2-042g.test.ts:110:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 409,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/pg-path-fixes-p2-042g.test.ts:1:2995
+✖ hold with named staff, then school_admin close with that held student, succeeds (no 500) (19.352763ms)
+  AssertionError [ERR_ASSERTION]: {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mwor5eb5_kcudwh"}
+  
+  409 !== 200
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/pg-path-fixes-p2-042g.test.ts:110:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 409,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+# EXIT 1 2026-11-20 03:03:55 CST

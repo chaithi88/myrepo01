@@ -151,7 +151,17 @@ for (const driver of TEST_DRIVERS) {
       assert.equal(code(r), '409/INVITATION_EXPIRED', r.body);
       assert.equal(s.decided, false);
       assert.equal(await idemRows(key), 0, 'loser stores no idempotency record');
-      assert.equal(await audits(), a0, 'loser writes no audit row');
+      const a1 = await audits();
+      // P2-123j / P2-120f AU-1: pendingList's lazy expire writes one guardian_invitation.expired
+      // row. The refused approve still writes no idempotency record and no non-expiry audit.
+      const expiredAudits = Number((await raw.get<{ c: number }>(
+        `SELECT COUNT(*) AS c FROM audit_event WHERE action = 'guardian_invitation.expired' AND entity_id = ?`,
+        [inv.id],
+      ))!.c);
+      const other = a1 - expiredAudits;
+      const other0 = a0; // no expiry row existed before the hook
+      assert.equal(expiredAudits, 1, 'lazy expire should write one expiry audit');
+      assert.equal(other, other0, 'refused approve wrote a non-expiry audit row');
     });
 
     it('X1 deny: invite lazy-expired between deny\'s check and its write -> 409 INVITATION_EXPIRED, stays expired', async () => {

@@ -1,0 +1,802 @@
+# RUN 2026-11-20 03:01:42 CST BEFORE 3-driver AU tests RG_TEST_TCP_PG=1 product=HEAD c1ccd7a6
+# ENV_KEYS prefix=rg_p2123j task=P2-123j tcp=1
+▶ P2-123j AU-1/AU-2 audit coverage (sqljs)
+  ✖ create writes one delegation.created with the contracted keys; replay writes none (17.407391ms)
+  ✔ refused create writes no audit row (3.040944ms)
+  ✖ confirmed revoke writes one delegation.revoked with the request reason; already_committed and refusals write none (4.942673ms)
+  ✖ lazyExpire: first read writes one delegation.expired; second write none; refused revoke rolls flip+audit back (2.701258ms)
+  ✖ 10 concurrent first-touch readers write exactly one delegation.expired (8.996711ms)
+  ✖ delegation-route reserve and commit write one release audit each; replay and refusal write none (14.939687ms)
+  ✖ invitation sweep writes one guardian_invitation.expired per overdue row and none on a second sweep; concurrent CAS writes one (2.794713ms)
+  ✖ concurrent expire vs accept/approve: exactly one expiry audit, never a successful accept/approve after expiry (3.148809ms)
+  ✖ concurrent revoke vs commit: exactly one winning event (revoked or commit), never both audits (7.846452ms)
+✖ P2-123j AU-1/AU-2 audit coverage (sqljs) (211.453618ms)
+▶ P2-123j AU-1/AU-2 audit coverage (pglite)
+  ✖ create writes one delegation.created with the contracted keys; replay writes none (15.44519ms)
+  ✔ refused create writes no audit row (14.107514ms)
+  ✖ confirmed revoke writes one delegation.revoked with the request reason; already_committed and refusals write none (31.051766ms)
+  ✖ lazyExpire: first read writes one delegation.expired; second write none; refused revoke rolls flip+audit back (6.899654ms)
+  ✖ 10 concurrent first-touch readers write exactly one delegation.expired (40.190833ms)
+  ✖ delegation-route reserve and commit write one release audit each; replay and refusal write none (42.5462ms)
+  ✖ invitation sweep writes one guardian_invitation.expired per overdue row and none on a second sweep; concurrent CAS writes one (13.118703ms)
+  ✖ concurrent expire vs accept/approve: exactly one expiry audit, never a successful accept/approve after expiry (8.812654ms)
+  ✖ concurrent revoke vs commit: exactly one winning event (revoked or commit), never both audits (81.4948ms)
+✖ P2-123j AU-1/AU-2 audit coverage (pglite) (2523.022236ms)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-123j","file":"/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/audit-coverage-p2-123j.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55410,"urlHost":"127.0.0.1","urlPort":55410,"url":"postgresql://rg_p2123j:***@127.0.0.1:55410/rg_p2123j_e199f12c6fff4f31","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55410,"current_database":"rg_p2123j_e199f12c6fff4f31","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-20T09:01:46.045Z"}
+▶ P2-123j AU-1/AU-2 audit coverage (pg)
+  ✖ create writes one delegation.created with the contracted keys; replay writes none (9.118459ms)
+  ✔ refused create writes no audit row (2.843469ms)
+  ✖ confirmed revoke writes one delegation.revoked with the request reason; already_committed and refusals write none (8.585861ms)
+  ✖ lazyExpire: first read writes one delegation.expired; second write none; refused revoke rolls flip+audit back (9.6786ms)
+  ✖ 10 concurrent first-touch readers write exactly one delegation.expired (30.282616ms)
+  ✖ delegation-route reserve and commit write one release audit each; replay and refusal write none (28.906613ms)
+  ✖ invitation sweep writes one guardian_invitation.expired per overdue row and none on a second sweep; concurrent CAS writes one (9.291194ms)
+  ✖ concurrent expire vs accept/approve: exactly one expiry audit, never a successful accept/approve after expiry (7.754557ms)
+  ✖ concurrent revoke vs commit: exactly one winning event (revoked or commit), never both audits (28.359242ms)
+✖ P2-123j AU-1/AU-2 audit coverage (pg) (390.894599ms)
+▶ P2-107 invitation approve/deny/expire are atomic conditional transitions (sqljs)
+  ✖ X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship (23.822683ms)
+  ✔ X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired (6.494058ms)
+  ✔ X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship (7.061406ms)
+  ✔ X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship (5.959133ms)
+  ✔ X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship (5.942989ms)
+  ✔ X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body (16.191608ms)
+  ✔ L1 lazy expire never flips an approved or denied invitation, even after expires_at passes (11.278178ms)
+  ✔ C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve (299.004125ms)
+  ✔ C2 approve vs deny race (two admins, same expectedVersion): 6 rounds (28.632622ms)
+  ✔ C3 triple approve race (distinct keys, two admins): 4 rounds x3 (22.560427ms)
+P2-107[sqljs] STATS {"X1":"409/INVITATION_EXPIRED state=expired rels=0","X1deny":"409/INVITATION_EXPIRED state=expired rels=0","X2":"deny=200/ok approve=409/INVITATION_NOT_OPEN state=denied rels=0","X2deny":"approve=200/ok deny=409/INVITATION_NOT_OPEN state=active rels=1","X4":"inner=200/ok outer=409/INVITATION_NOT_OPEN state=active rels=1","X3":"409/INVITATION_EXPIRED state=expired accepted=false","C1":{"rounds":6,"histogram":{"409/INVITATION_EXPIRED":9,"200/ok":7,"409/INVITATION_NOT_ACCEPTED":8},"fiveXX":0,"approvedRounds":0,"bad":[]},"C2":{"rounds":6,"histogram":{"200/ok":6,"409/INVITATION_NOT_OPEN":6},"fiveXX":0,"bad":[]},"C3":{"rounds":4,"histogram":{"200/ok":4,"409/INVITATION_NOT_OPEN":8},"fiveXX":0,"bad":[]},"C4":{"rounds":6,"histogram":{"200/ok":10,"409/INVITATION_NOT_OPEN":2,"409/INVITATION_EXPIRED":6},"fiveXX":0,"bad":[]}}
+  ✔ C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds (208.459612ms)
+✖ P2-107 invitation approve/deny/expire are atomic conditional transitions (sqljs) (768.324985ms)
+▶ P2-107 invitation approve/deny/expire are atomic conditional transitions (pglite)
+  ✖ X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship (31.612684ms)
+  ✔ X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired (18.910375ms)
+  ✔ X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship (19.319868ms)
+  ✔ X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship (19.524541ms)
+  ✔ X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship (20.416363ms)
+  ✔ X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body (22.301411ms)
+  ✔ L1 lazy expire never flips an approved or denied invitation, even after expires_at passes (30.998772ms)
+  ✔ C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve (390.837909ms)
+  ✔ C2 approve vs deny race (two admins, same expectedVersion): 6 rounds (108.34329ms)
+  ✔ C3 triple approve race (distinct keys, two admins): 4 rounds x3 (70.862467ms)
+P2-107[pglite] STATS {"X1":"409/INVITATION_EXPIRED state=expired rels=0","X1deny":"409/INVITATION_EXPIRED state=expired rels=0","X2":"deny=200/ok approve=409/INVITATION_NOT_OPEN state=denied rels=0","X2deny":"approve=200/ok deny=409/INVITATION_NOT_OPEN state=active rels=1","X4":"inner=200/ok outer=409/INVITATION_NOT_OPEN state=active rels=1","X3":"409/INVITATION_EXPIRED state=expired accepted=false","C1":{"rounds":6,"histogram":{"409/INVITATION_EXPIRED":13,"200/ok":6,"409/INVITATION_NOT_ACCEPTED":5},"fiveXX":0,"approvedRounds":0,"bad":[]},"C2":{"rounds":6,"histogram":{"200/ok":6,"409/INVITATION_NOT_OPEN":6},"fiveXX":0,"bad":[]},"C3":{"rounds":4,"histogram":{"200/ok":4,"409/INVITATION_NOT_OPEN":8},"fiveXX":0,"bad":[]},"C4":{"rounds":6,"histogram":{"200/ok":10,"409/INVITATION_EXPIRED":8},"fiveXX":0,"bad":[]}}
+  ✔ C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds (279.527316ms)
+✖ P2-107 invitation approve/deny/expire are atomic conditional transitions (pglite) (3479.703211ms)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-123j","file":"/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55410,"urlHost":"127.0.0.1","urlPort":55410,"url":"postgresql://rg_p2123j:***@127.0.0.1:55410/rg_p2123j_abec2364a3424f65","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55410,"current_database":"rg_p2123j_abec2364a3424f65","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-20T09:01:47.512Z"}
+▶ P2-107 invitation approve/deny/expire are atomic conditional transitions (pg)
+  ✖ X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship (14.312934ms)
+  ✔ X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired (9.123059ms)
+  ✔ X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship (13.737543ms)
+  ✔ X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship (11.967888ms)
+  ✔ X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship (12.328329ms)
+  ✔ X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body (9.505194ms)
+  ✔ L1 lazy expire never flips an approved or denied invitation, even after expires_at passes (18.131751ms)
+  ✔ C1 lazy-expire race across the expiry instant: 24 rounds of approve + accept + lazy-expiring read + approve (1413.054688ms)
+  ✔ C2 approve vs deny race (two admins, same expectedVersion): 24 rounds (192.306372ms)
+  ✔ C3 triple approve race (distinct keys, two admins): 12 rounds x3 (109.911762ms)
+P2-107[pg] STATS {"X1":"409/INVITATION_EXPIRED state=expired rels=0","X1deny":"409/INVITATION_EXPIRED state=expired rels=0","X2":"deny=200/ok approve=409/INVITATION_NOT_OPEN state=denied rels=0","X2deny":"approve=200/ok deny=409/INVITATION_NOT_OPEN state=active rels=1","X4":"inner=200/ok outer=409/INVITATION_NOT_OPEN state=active rels=1","X3":"409/INVITATION_EXPIRED state=expired accepted=false","C1":{"rounds":24,"histogram":{"409/INVITATION_EXPIRED":36,"200/ok":24,"409/INVITATION_NOT_ACCEPTED":36},"fiveXX":0,"approvedRounds":0,"bad":[]},"C2":{"rounds":24,"histogram":{"200/ok":24,"409/INVITATION_NOT_OPEN":24},"fiveXX":0,"bad":[]},"C3":{"rounds":12,"histogram":{"409/INVITATION_NOT_OPEN":24,"200/ok":12},"fiveXX":0,"bad":[]},"C4":{"rounds":24,"histogram":{"200/ok":35,"409/INVITATION_NOT_OPEN":11,"409/INVITATION_EXPIRED":26},"fiveXX":0,"bad":[]}}
+  ✔ C4 approve vs deny vs expire race (expiry instant inside the window): 24 rounds (939.872979ms)
+✖ P2-107 invitation approve/deny/expire are atomic conditional transitions (pg) (2941.825751ms)
+▶ P2-104 invitation expiry (sqljs)
+  ✔ accept: control (expires in 1 h) succeeds (16.139294ms)
+  ✖ accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (6.68808ms)
+  ✔ accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (3.922638ms)
+  ✔ accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (4.420337ms)
+  ✔ accept: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (3.777192ms)
+  ✔ approve: control (expires in 1 h) succeeds (4.087223ms)
+  ✖ approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (2.764425ms)
+  ✔ approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (3.854602ms)
+  ✔ approve: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (7.489532ms)
+  ✔ approve: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (3.869338ms)
+  ✔ deny: control (expires in 1 h) succeeds (2.770244ms)
+  ✖ deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (2.258294ms)
+  ✔ deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (2.712924ms)
+  ✔ deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (2.58831ms)
+  ✔ deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (2.96723ms)
+✖ P2-104 invitation expiry (sqljs) (207.013825ms)
+▶ P2-104 invitation expiry (pglite)
+  ✔ accept: control (expires in 1 h) succeeds (16.910543ms)
+  ✖ accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (17.01341ms)
+  ✔ accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (15.274833ms)
+  ✔ accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (13.713515ms)
+  ✔ accept: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (10.928727ms)
+  ✔ approve: control (expires in 1 h) succeeds (10.453959ms)
+  ✖ approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (10.735618ms)
+  ✔ approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (19.431021ms)
+  ✔ approve: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (12.627763ms)
+  ✔ approve: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (19.598802ms)
+  ✔ deny: control (expires in 1 h) succeeds (8.74738ms)
+  ✖ deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (8.585635ms)
+  ✔ deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (9.956011ms)
+  ✔ deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (9.643862ms)
+  ✔ deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (12.888606ms)
+✖ P2-104 invitation expiry (pglite) (2443.969173ms)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-123j","file":"/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/invitation-expiry-p2-104.test.ts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55410,"urlHost":"127.0.0.1","urlPort":55410,"url":"postgresql://rg_p2123j:***@127.0.0.1:55410/rg_p2123j_00da38d1aa104a98","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55410,"current_database":"rg_p2123j_00da38d1aa104a98","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-20T09:01:46.042Z"}
+▶ P2-104 invitation expiry (pg)
+  ✔ accept: control (expires in 1 h) succeeds (15.168186ms)
+  ✖ accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (8.522161ms)
+  ✔ accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (12.834207ms)
+  ✔ accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (7.131396ms)
+  ✔ accept: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (14.291029ms)
+  ✔ approve: control (expires in 1 h) succeeds (11.951808ms)
+  ✖ approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (7.975954ms)
+  ✔ approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (7.486353ms)
+  ✔ approve: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (11.629774ms)
+  ✔ approve: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (11.102317ms)
+  ✔ deny: control (expires in 1 h) succeeds (9.391228ms)
+  ✖ deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (6.678978ms)
+  ✔ deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (6.602652ms)
+  ✔ deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (4.90133ms)
+  ✔ deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (6.726459ms)
+✖ P2-104 invitation expiry (pg) (464.995169ms)
+ℹ tests 105
+ℹ suites 9
+ℹ pass 69
+ℹ fail 36
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7489.15353
+
+✖ failing tests:
+
+test at services/cloud-api/test/audit-coverage-p2-123j.test.ts:12:154
+✖ create writes one delegation.created with the contracted keys; replay writes none (17.407391ms)
+  AssertionError [ERR_ASSERTION]: []
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/audit-coverage-p2-123j.test.ts:185:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/audit-coverage-p2-123j.test.ts:12:2148
+✖ confirmed revoke writes one delegation.revoked with the request reason; already_committed and refusals write none (4.942673ms)
+  AssertionError [ERR_ASSERTION]: []
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/audit-coverage-p2-123j.test.ts:255:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/audit-coverage-p2-123j.test.ts:12:3422
+✖ lazyExpire: first read writes one delegation.expired; second write none; refused revoke rolls flip+audit back (2.701258ms)
+  AssertionError [ERR_ASSERTION]: []
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/audit-coverage-p2-123j.test.ts:283:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/audit-coverage-p2-123j.test.ts:12:5126
+✖ 10 concurrent first-touch readers write exactly one delegation.expired (8.996711ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/audit-coverage-p2-123j.test.ts:318:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/audit-coverage-p2-123j.test.ts:12:5569
+✖ delegation-route reserve and commit write one release audit each; replay and refusal write none (14.939687ms)
+  AssertionError [ERR_ASSERTION]: []
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/audit-coverage-p2-123j.test.ts:351:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/audit-coverage-p2-123j.test.ts:12:8312
+✖ invitation sweep writes one guardian_invitation.expired per overdue row and none on a second sweep; concurrent CAS writes one (2.794713ms)
+  AssertionError [ERR_ASSERTION]: []
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/audit-coverage-p2-123j.test.ts:429:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/audit-coverage-p2-123j.test.ts:14:1818
+✖ concurrent expire vs accept/approve: exactly one expiry audit, never a successful accept/approve after expiry (3.148809ms)
+  AssertionError [ERR_ASSERTION]: accept#0 expiry audit count
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/audit-coverage-p2-123j.test.ts:508:18)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/audit-coverage-p2-123j.test.ts:16:1385
+✖ concurrent revoke vs commit: exactly one winning event (revoked or commit), never both audits (7.846452ms)
+  AssertionError [ERR_ASSERTION]: revoked grant missing audit: revoke=200/confirmed commit=409 state=revoked revokedAudits=0 commitAudits=0
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/audit-coverage-p2-123j.test.ts:558:18)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/audit-coverage-p2-123j.test.ts:12:154
+✖ create writes one delegation.created with the contracted keys; replay writes none (15.44519ms)
+  AssertionError [ERR_ASSERTION]: []
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/audit-coverage-p2-123j.test.ts:185:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/audit-coverage-p2-123j.test.ts:12:2148
+✖ confirmed revoke writes one delegation.revoked with the request reason; already_committed and refusals write none (31.051766ms)
+  AssertionError [ERR_ASSERTION]: []
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/audit-coverage-p2-123j.test.ts:255:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/audit-coverage-p2-123j.test.ts:12:3422
+✖ lazyExpire: first read writes one delegation.expired; second write none; refused revoke rolls flip+audit back (6.899654ms)
+  AssertionError [ERR_ASSERTION]: []
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/audit-coverage-p2-123j.test.ts:283:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/audit-coverage-p2-123j.test.ts:12:5126
+✖ 10 concurrent first-touch readers write exactly one delegation.expired (40.190833ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/audit-coverage-p2-123j.test.ts:318:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/audit-coverage-p2-123j.test.ts:12:5569
+✖ delegation-route reserve and commit write one release audit each; replay and refusal write none (42.5462ms)
+  AssertionError [ERR_ASSERTION]: []
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/audit-coverage-p2-123j.test.ts:351:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/audit-coverage-p2-123j.test.ts:12:8312
+✖ invitation sweep writes one guardian_invitation.expired per overdue row and none on a second sweep; concurrent CAS writes one (13.118703ms)
+  AssertionError [ERR_ASSERTION]: []
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/audit-coverage-p2-123j.test.ts:429:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/audit-coverage-p2-123j.test.ts:14:1818
+✖ concurrent expire vs accept/approve: exactly one expiry audit, never a successful accept/approve after expiry (8.812654ms)
+  AssertionError [ERR_ASSERTION]: accept#0 expiry audit count
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/audit-coverage-p2-123j.test.ts:508:18)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/audit-coverage-p2-123j.test.ts:16:1385
+✖ concurrent revoke vs commit: exactly one winning event (revoked or commit), never both audits (81.4948ms)
+  AssertionError [ERR_ASSERTION]: revoked grant missing audit: revoke=200/confirmed commit=409 state=revoked revokedAudits=0 commitAudits=0
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/audit-coverage-p2-123j.test.ts:558:18)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/audit-coverage-p2-123j.test.ts:12:154
+✖ create writes one delegation.created with the contracted keys; replay writes none (9.118459ms)
+  AssertionError [ERR_ASSERTION]: []
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/audit-coverage-p2-123j.test.ts:185:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/audit-coverage-p2-123j.test.ts:12:2148
+✖ confirmed revoke writes one delegation.revoked with the request reason; already_committed and refusals write none (8.585861ms)
+  AssertionError [ERR_ASSERTION]: []
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/audit-coverage-p2-123j.test.ts:255:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/audit-coverage-p2-123j.test.ts:12:3422
+✖ lazyExpire: first read writes one delegation.expired; second write none; refused revoke rolls flip+audit back (9.6786ms)
+  AssertionError [ERR_ASSERTION]: []
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/audit-coverage-p2-123j.test.ts:283:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/audit-coverage-p2-123j.test.ts:12:5126
+✖ 10 concurrent first-touch readers write exactly one delegation.expired (30.282616ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/audit-coverage-p2-123j.test.ts:318:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/audit-coverage-p2-123j.test.ts:12:5569
+✖ delegation-route reserve and commit write one release audit each; replay and refusal write none (28.906613ms)
+  AssertionError [ERR_ASSERTION]: []
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/audit-coverage-p2-123j.test.ts:351:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/audit-coverage-p2-123j.test.ts:12:8312
+✖ invitation sweep writes one guardian_invitation.expired per overdue row and none on a second sweep; concurrent CAS writes one (9.291194ms)
+  AssertionError [ERR_ASSERTION]: []
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/audit-coverage-p2-123j.test.ts:429:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/audit-coverage-p2-123j.test.ts:14:1818
+✖ concurrent expire vs accept/approve: exactly one expiry audit, never a successful accept/approve after expiry (7.754557ms)
+  AssertionError [ERR_ASSERTION]: accept#0 expiry audit count
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/audit-coverage-p2-123j.test.ts:508:18)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/audit-coverage-p2-123j.test.ts:16:1385
+✖ concurrent revoke vs commit: exactly one winning event (revoked or commit), never both audits (28.359242ms)
+  AssertionError [ERR_ASSERTION]: revoked grant missing audit: revoke=200/confirmed commit=409 state=revoked revokedAudits=0 commitAudits=0
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/audit-coverage-p2-123j.test.ts:558:18)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:1:4898
+✖ X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship (23.822683ms)
+  AssertionError [ERR_ASSERTION]: lazy expire should write one expiry audit
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:163:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:1:4898
+✖ X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship (31.612684ms)
+  AssertionError [ERR_ASSERTION]: lazy expire should write one expiry audit
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:163:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:1:4898
+✖ X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship (14.312934ms)
+  AssertionError [ERR_ASSERTION]: lazy expire should write one expiry audit
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/invitation-decide-atomic-p2-107.test.ts:163:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:2031
+✖ accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (6.68808ms)
+  AssertionError [ERR_ASSERTION]: lazy expire should write exactly one expiry audit row
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/invitation-expiry-p2-104.test.ts:155:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:2031
+✖ approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (2.764425ms)
+  AssertionError [ERR_ASSERTION]: lazy expire should write exactly one expiry audit row
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/invitation-expiry-p2-104.test.ts:155:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:2031
+✖ deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (2.258294ms)
+  AssertionError [ERR_ASSERTION]: lazy expire should write exactly one expiry audit row
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/invitation-expiry-p2-104.test.ts:155:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:2031
+✖ accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (17.01341ms)
+  AssertionError [ERR_ASSERTION]: lazy expire should write exactly one expiry audit row
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/invitation-expiry-p2-104.test.ts:155:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:2031
+✖ approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (10.735618ms)
+  AssertionError [ERR_ASSERTION]: lazy expire should write exactly one expiry audit row
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/invitation-expiry-p2-104.test.ts:155:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:2031
+✖ deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (8.585635ms)
+  AssertionError [ERR_ASSERTION]: lazy expire should write exactly one expiry audit row
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/invitation-expiry-p2-104.test.ts:155:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:2031
+✖ accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (8.522161ms)
+  AssertionError [ERR_ASSERTION]: lazy expire should write exactly one expiry audit row
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/invitation-expiry-p2-104.test.ts:155:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:2031
+✖ approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (7.975954ms)
+  AssertionError [ERR_ASSERTION]: lazy expire should write exactly one expiry audit row
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/invitation-expiry-p2-104.test.ts:155:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at services/cloud-api/test/invitation-expiry-p2-104.test.ts:3:2031
+✖ deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (6.678978ms)
+  AssertionError [ERR_ASSERTION]: lazy expire should write exactly one expiry audit row
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/invitation-expiry-p2-104.test.ts:155:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+# EXIT 1 2026-11-20 03:01:50 CST

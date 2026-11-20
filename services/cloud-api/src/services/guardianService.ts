@@ -7,6 +7,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { ActorContext } from '../auth/actor.js';
 import type { DbClient } from '../db/types.js';
 import { ApiError } from '../util/errors.js';
+import { insertSuccessAuditEvent } from '../util/auditEvent.js';
 import { assertRequestTextMaxLength } from '../util/textLimits.js';
 import { sha256 } from '../util/hash.js';
 import { isValidSchoolDate } from '../util/schoolDate.js';
@@ -347,15 +348,55 @@ export async function listInvitationsForSchool(
 /** Lazy-expire open invitations past expires_at (SEC-013 TTL). */
 export async function expireOpenInvitations(db: DbClient, schoolId: string): Promise<void> {
   const now = new Date().toISOString();
-  await db.run(
-    `UPDATE guardian_invitation
-     SET state = 'expired', version = version + 1
-     WHERE school_id = ?
-       AND state IN ('proposed','pending_guardian_approval','pending_school_approval')
-       AND expires_at IS NOT NULL
-       AND expires_at <= ?`,
-    [schoolId, now],
-  );
+  // P2-123j / P2-120f AU-1: per-row SELECT + CAS (no bulk UPDATE). Audit only when
+  // changes === 1. Never include note, permissions, accept_token_hash, or guardian_user_id.
+  // Sweep placement is unchanged (approve in-tx; deny / accept pre-check).
+  await db.transaction(async () => {
+    const rows = await db.all<{
+      id: string;
+      tenant_id: string;
+      school_id: string;
+      version: number;
+      state: string;
+      expires_at: string;
+    }>(
+      `SELECT id, tenant_id, school_id, version, state, expires_at
+       FROM guardian_invitation
+       WHERE school_id = ?
+         AND state IN ('proposed','pending_guardian_approval','pending_school_approval')
+         AND expires_at IS NOT NULL
+         AND expires_at <= ?`,
+      [schoolId, now],
+    );
+    for (const row of rows) {
+      const upd = await db.run(
+        `UPDATE guardian_invitation
+         SET state = 'expired', version = version + 1
+         WHERE id = ? AND version = ?
+           AND state IN ('proposed','pending_guardian_approval','pending_school_approval')`,
+        [row.id, row.version],
+      );
+      if (upd.changes !== 1) continue;
+      await insertSuccessAuditEvent(db, {
+        tenantId: String(row.tenant_id),
+        schoolId: String(row.school_id),
+        actorId: 'system-lazy-expire',
+        action: 'guardian_invitation.expired',
+        entityType: 'guardian_invitation',
+        entityId: String(row.id),
+        reason: 'expires_at_passed',
+        stateVersion: Number(row.version) + 1,
+        beforeState: { state: String(row.state), version: Number(row.version) },
+        afterState: {
+          state: 'expired',
+          version: Number(row.version) + 1,
+          expiresAt: isoTs(row.expires_at),
+          detectedAt: now,
+        },
+        recordedAt: now,
+      });
+    }
+  });
 }
 
 /** Guardian: own invitations (any open/terminal for transparency). */

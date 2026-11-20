@@ -1,0 +1,53 @@
+# CHUNK 16 test/owner-reserve-rules-p2-059b.test.ts test/p2-039-pg-schema-backfill.test.ts test/p2-042-pg-cancel-and-migration.test.ts 2026-11-20 03:03:46 CST
+▶ P2-059b/c owner-reserve-rules (sqljs)
+  ▶ owner route refusals and eligibility
+    ✔ ALREADY_RESOLVED / SESSION_CLOSED / OWNER_UNCHANGED / OWNER_NOT_ELIGIBLE; refusals write nothing (27.663159ms)
+    ✔ owner-at-create uses OWNER_NOT_STAFF for pickup_staff (2.73436ms)
+  ✔ owner route refusals and eligibility (31.16115ms)
+  ▶ eligible-owners empty on resolved/closed
+    ✔ returns [] on resolved and closed; lists eligible on reopened (7.063885ms)
+  ✔ eligible-owners empty on resolved/closed (7.218176ms)
+  ▶ ownership invalidates approvals (including first assign)
+    ✔ first assignment and reassignment set valid=false; resolve → SECONDARY_APPROVAL_STALE (11.748043ms)
+  ✔ ownership invalidates approvals (including first assign) (11.950869ms)
+  ▶ Enhanced reserve/commit visit binding
+    ✔ VISIT_REQUIRED when visitId missing/null (3.668647ms)
+    ✔ VISIT_MISMATCH without visit_student or without visit_party (fail-closed family) (4.603438ms)
+    ✔ family match: active delegate party OK; inactive/expired/unrelated refused (11.601977ms)
+    ✔ DELEGATION_DATE_MISMATCH when delegation school_date ≠ session date (2.945892ms)
+    ✔ QR validate writes visit_party (c2); reserve then succeeds (6.8191ms)
+    ✔ RESERVATION_VISIT_MISSING on commit when reservation has no visit (6.596153ms)
+  ✔ Enhanced reserve/commit visit binding (36.795628ms)
+  ▶ confirm-physical-handoff VISIT_DISASSOCIATED
+    ✔ rejects disassociated visit and writes nothing (2.796013ms)
+  ✔ confirm-physical-handoff VISIT_DISASSOCIATED (2.949321ms)
+  ▶ 500-character reason / safeDisposition caps (Unicode code points)
+    ✔ codePointLength treats emoji as one (0.145696ms)
+    ✔ owner assign: 500 accepted, 501 → 422 VALIDATION, nothing written (12.757427ms)
+    ✔ hold reason and retain reason/safeDisposition caps (5.00979ms)
+  ✔ 500-character reason / safeDisposition caps (Unicode code points) (18.138255ms)
+✔ P2-059b/c owner-reserve-rules (sqljs) (263.163471ms)
+▶ P2-039 postgres cancel column and staff backfill
+  ✔ schema.sql and migration 0012 add response_status without dropping rows (7.73035ms)
+  ✔ backfill inserts the missing pickup_staff user only, and is idempotent (11.330042ms)
+✔ P2-039 postgres cancel column and staff backfill (1879.328895ms)
+▶ P2-042 isActiveInterval compares instants
+  ✔ treats pg Date objects and ISO strings the same way (0.963468ms)
+✔ P2-042 isActiveInterval compares instants (1881.72302ms)
+▶ P2-042 guardian cancel on Postgres (PGlite)
+  ✔ relationship effective_from comes back as a Date, like node-postgres (1.059699ms)
+  ✔ guardian cancels own pending request (was 403 RELATIONSHIP_REQUIRED); others still cannot (51.631561ms)
+✔ P2-042 guardian cancel on Postgres (PGlite) (52.940511ms)
+▶ P2-042 migration 0013 is additive on Postgres
+  ✔ has no drops, rewrites, or NOT NULL columns added to existing tables (0.386882ms)
+  ✔ applies twice onto a pre-0013 database without touching existing rows (30.050494ms)
+✔ P2-042 migration 0013 is additive on Postgres (30.622684ms)
+ℹ tests 21
+ℹ suites 11
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2356.53038
+# EXIT 0 2026-11-20 03:03:49 CST
