@@ -1,0 +1,175 @@
+{
+ "driver": "pg",
+ "expect": "fixed",
+ "root": "/workspace/rideguard-wt-security-p2125s5/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "F": {
+   "steps": [
+    {
+     "step": "forced audit failure (insert+commit) leaves state, audit and every table unchanged; unforced writes exactly 1 row (0 violations)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ],
+   "results": [
+    "delegation.created/insert: 500/INTERNAL state unchanged audit 0->0 tablesChanged=none",
+    "  control delegation.created: 201/ok rows(entity)=1",
+    "delegation.created/commit: 500/INTERNAL state unchanged audit 1->1 tablesChanged=none",
+    "  control delegation.created: 201/ok rows(entity)=1",
+    "delegation.revoked/insert: 500/INTERNAL state unchanged audit 0->0 tablesChanged=none",
+    "  control delegation.revoked: 200/ok rows(entity)=1",
+    "delegation.revoked/commit: 500/INTERNAL state unchanged audit 1->1 tablesChanged=none",
+    "  control delegation.revoked: 200/ok rows(entity)=1",
+    "delegation.expired/insert: 500/INTERNAL state unchanged audit 0->0 tablesChanged=none",
+    "  control delegation.expired: 200/ok rows(entity)=1",
+    "delegation.expired/commit: 500/INTERNAL state unchanged audit 1->1 tablesChanged=none",
+    "  control delegation.expired: 200/ok rows(entity)=1",
+    "release.reserve/insert: 500/INTERNAL state unchanged audit 0->0 tablesChanged=none",
+    "  control release.reserve: 200/ok rows(entity)=1",
+    "release.reserve/commit: 500/INTERNAL state unchanged audit 1->1 tablesChanged=none",
+    "  control release.reserve: 200/ok rows(entity)=1",
+    "release.commit/insert: 500/INTERNAL state unchanged audit 0->0 tablesChanged=none",
+    "  control release.commit: 200/ok rows(entity)=1",
+    "release.commit/commit: 500/INTERNAL state unchanged audit 1->1 tablesChanged=none",
+    "  control release.commit: 200/ok rows(entity)=1",
+    "guardian_invitation.expired/insert: 500/INTERNAL state unchanged audit 0->0 tablesChanged=none",
+    "  control guardian_invitation.expired: 200/ok rows(entity)=1",
+    "guardian_invitation.expired/commit: 500/INTERNAL state unchanged audit 4->4 tablesChanged=none",
+    "  control guardian_invitation.expired: 200/ok rows(entity)=1"
+   ]
+  },
+  "X": {
+   "steps": [
+    {
+     "step": "exactly-one-row gates under concurrency and replay (0 violations)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ],
+   "X1": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "X2": [
+    "200/200/200/200:11111",
+    "200/200/200/200:11111",
+    "200/200/200/200:11111",
+    "200/200/200/200:11111",
+    "200/200/200/200:11111",
+    "200/200/200/200:11111",
+    "200/200/200/200:11111",
+    "200/200/200/200:11111"
+   ],
+   "X3": [
+    "409/NOT_ACTIVE,409/NOT_ACTIVE,200/ok,409/NOT_ACTIVE rows=1",
+    "200/ok,409/NOT_ACTIVE,409/NOT_ACTIVE,409/NOT_ACTIVE rows=1",
+    "200/ok,409/NOT_ACTIVE,409/NOT_ACTIVE,409/NOT_ACTIVE rows=1",
+    "200/ok,409/NOT_ACTIVE,409/NOT_ACTIVE,409/NOT_ACTIVE rows=1",
+    "409/NOT_ACTIVE,200/ok,409/NOT_ACTIVE,409/NOT_ACTIVE rows=1",
+    "200/ok,409/NOT_ACTIVE,409/NOT_ACTIVE,409/NOT_ACTIVE rows=1",
+    "200/ok,409/NOT_ACTIVE,409/NOT_ACTIVE,409/NOT_ACTIVE rows=1",
+    "200/ok,409/NOT_ACTIVE,409/NOT_ACTIVE,409/NOT_ACTIVE rows=1"
+   ],
+   "X4": "409/NOT_ACTIVE end=active/v1 expiredRows=0 revokedRows=0",
+   "X4b": "after GET 200/ok state=expired expiredRows=1",
+   "X5": "create 201/ok replay 409/IDEMPOTENCY_KEY_REUSE rows=1",
+   "X6": "reserve 200/ok/200/ok rows=1; commit 200/ok/200/ok rows=1"
+  },
+  "R": {
+   "steps": [
+    {
+     "step": "refusals and already_committed write no audit row (0)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ],
+   "results": [
+    "revoke wrong version: 409/VERSION_CONFLICT audit +0",
+    "revoke other guardian: 404/NOT_FOUND audit +0",
+    "revoke empty reason: 422/VALIDATION audit +0",
+    "revoke 501-char reason: 422/VALIDATION audit +0",
+    "create no consent: 422/CONSENT_REQUIRED audit +0",
+    "reserve stale revision: 409/STALE_AUTHORIZATION audit +0",
+    "commit unknown reservation: 404/RESERVATION_UNKNOWN audit +0",
+    "commit on revoked grant: 409/GRANT_REVOKED audit +0",
+    "revoke already revoked: 409/NOT_ACTIVE audit +0",
+    "revoke after commit: 200/ok already_committed audit +0"
+   ]
+  },
+  "C11": {
+   "steps": [
+    {
+     "step": "reserve UPPER studentId refused 409/STUDENT_MISMATCH (no audit possible)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "C11-create": {
+   "steps": [
+    {
+     "step": "delegation.created audit studentId canonical (create UPPER studentId -> 201/ok audit studentId=abcdefab-cdef-4abc-8def-abcdefabcd02)",
+     "verdict": "PASS",
+     "detail": "create UPPER studentId -> 201/ok audit studentId=abcdefab-cdef-4abc-8def-abcdefabcd02"
+    }
+   ]
+  },
+  "RR": {
+   "steps": [
+    {
+     "step": "revoke reason stored trimmed verbatim, actor = revoking guardian (revoke 200/ok stored reason \"Custody order: S4MARKb98df961 not allowed, call 555-0100\" (trimmed=true) actor=revoking guardian)",
+     "verdict": "PASS",
+     "detail": "revoke 200/ok stored reason \"Custody order: S4MARKb98df961 not allowed, call 555-0100\" (trimmed=true) actor=revoking guardian",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "C9": {
+   "steps": [
+    {
+     "step": "revoke free-text reason not exposed to non-school_admin readers (Q-AUD-READ / P2-120f C9, policy OPEN) (GET /v1/audit-events as rcc_operator -> 200/ok; revoke reason text visible=true)",
+     "verdict": "FINDING",
+     "detail": "GET /v1/audit-events as rcc_operator -> 200/ok; revoke reason text visible=true"
+    }
+   ]
+  },
+  "C": {
+   "steps": [],
+   "C1": "reserve UPPER studentId refused 409/STUDENT_MISMATCH (no audit possible)",
+   "C1b": "control: reserve lowercase studentId -> 200/ok",
+   "C2": "create UPPER studentId -> 201/ok audit studentId=abcdefab-cdef-4abc-8def-abcdefabcd02",
+   "RR1": "revoke 200/ok stored reason \"Custody order: S4MARKb98df961 not allowed, call 555-0100\" (trimmed=true) actor=revoking guardian",
+   "RR2": "500-char reason -> 200/ok stored len=500",
+   "RR3": "GET /v1/audit-events as rcc_operator -> 200/ok; revoke reason text visible=true"
+  },
+  "P": {
+   "steps": [
+    {
+     "step": "90 audit rows: exact catalog key sets, no forbidden key (catalog 26 + widened 13), no name/contact/token/hash/note value, system actor + fixed reasons (0)",
+     "verdict": "PASS",
+     "detail": " seen={\"delegation.created\":4,\"delegation.revoked\":13,\"delegation.expired\":11,\"release.reserve\":10,\"release.commit\":4,\"guardian_invitation.expired\":48}",
+     "expectGapAtControl": false
+    }
+   ],
+   "seen": {
+    "delegation.created": 4,
+    "delegation.revoked": 13,
+    "delegation.expired": 11,
+    "release.reserve": 10,
+    "release.commit": 4,
+    "guardian_invitation.expired": 48
+   }
+  }
+ }
+}
