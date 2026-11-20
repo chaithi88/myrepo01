@@ -1,0 +1,33 @@
+R2[pglite/fixed] opened pglite root=/workspace/rideguard-wt-security-p2125s5-mutant/services/cloud-api
+R2[pglite/fixed] STATIC writers(2): services/cloud-api/src/services/claimPresentationService.ts: UPDATE "delegation" SET authorization_revision = authorization_revision + 1  | services/cloud-api/src/services/delegationService.ts: UPDATE delegation SET state = 'revoked', version = ?, authorization_revision = authorization_revision + 1 
+R2[pglite/fixed] !!! S every revision write sets state='revoked' in the same SET (bad=1): services/cloud-api/src/services/claimPresentationService.ts: UPDATE "delegation" SET authorization_revision = authorization_revision + 1 
+R2[pglite/fixed] S every revision write sets state='revoked' in the same SET (bad=1) => FAIL services/cloud-api/src/services/claimPresentationService.ts: UPDATE "delegation" SET authorization_revision = authorization_revision + 1 
+R2[pglite/fixed] !!! S exactly one revision writer (revoke) (found 2): services/cloud-api/src/services/claimPresentationService.ts: UPDATE "delegation" SET authorization_revision = authorization_revision + 1  | services/cloud-api/src/services/delegationService.ts: UPDATE delegation SET state = 'revoked', version = ?, authorization_revision = authorization_revision + 1 
+R2[pglite/fixed] S exactly one revision writer (revoke) (found 2) => FAIL services/cloud-api/src/services/claimPresentationService.ts: UPDATE "delegation" SET authorization_revision = authorization_revision + 1  | services/cloud-api/src/services/delegationService.ts: UPDATE delegation SET state = 'revoked', version = ?, authorization_revision = authorization_revision + 1 
+R2[pglite/fixed] S no trigger / upsert writes authorization_revision (0) => PASS 
+▶ P2-125s5 INV-AR-TERMINAL [pglite] root=/workspace/rideguard-wt-security-p2125s5-mutant/services/cloud-api
+  ✔ STATIC broad scan: every SET-clause write of authorization_revision also sets state=revoked; exactly one writer; no trigger/upsert writer (6.631961ms)
+R2[pglite/fixed] !!! B live grant: 14 route calls, revision unchanged (drift=10) state=active: detail=200/ok:active/1 list=200/ok:active/1 claimResolve=200/eligible:active/1 approveAccess=200/eligible:active/1 mint0=200/eligible:active/2 mint1=200/eligible:active/3 mint2=200/eligible:active/4 renew0=200/eligible:active/5 renew1=200/eligible:active/6 renew2=200/eligible:active/7 validate=200/valid:false:QR_EXPIRED:active/7 reserveD=409/STALE_AUTHORIZATION:active/7 verifyOmitted=201/ok:active/7 verifySent1=409/STALE_AUTHORIZATION:active/7
+R2[pglite/fixed] B live grant: 14 route calls, revision unchanged (drift=10) state=active => FAIL detail=200/ok:active/1 list=200/ok:active/1 claimResolve=200/eligible:active/1 approveAccess=200/eligible:active/1 mint0=200/eligible:active/2 mint1=200/eligible:active/3 mint2=200/eligible:active/4 renew0=200/eligible:active/5 renew1=200/eligible:active/6 renew2=200/eligible:active/7 validate=200/valid:false:QR_EXPIRED:active/7 reserveD=409/STALE_AUTHORIZATION:active/7 verifyOmitted=201/ok:active/7 verifySent1=409/STALE_AUTHORIZATION:active/7
+R2[pglite/fixed] !!! B commit (422/VALIDATION) consumes without bump: active/7: 
+R2[pglite/fixed] B commit (422/VALIDATION) consumes without bump: active/7 => FAIL 
+R2[pglite/fixed] B revoke (200/ok) -> revoked/2 (got revoked/2) => PASS 
+R2[pglite/fixed] B lazy expiry (200/ok) -> expired, revision 1 (got expired/1) => PASS 
+R2[pglite/fixed] BAD(4)=["S every revision write sets state='revoked' in the same SET (bad=1): services/cloud-api/src/services/claimPresentationService.ts: UPDATE \"delegation\" SET authorization_revision = authorization_revision + 1 ","S exactly one revision writer (revoke) (found 2): services/cloud-api/src/services/claimPresentationService.ts: UPDATE \"delegation\" SET authorization_revision = authorization_revision + 1  | services/cloud-api/src/services/delegationService.ts: UPDATE delegation SET state = 'revoked', version = ?, authorization_revision = authorization_revision + 1 ","B live grant: 14 route calls, revision unchanged (drift=10) state=active: detail=200/ok:active/1 list=200/ok:active/1 claimResolve=200/eligible:active/1 approveAccess=200/eligible:active/1 mint0=200/eligible:active/2 mint1=200/eligible:active/3 mint2=200/eligible:active/4 renew0=200/eligible:active/5 renew1=200/eligible:active/6 renew2=200/eligible:active/7 validate=200/valid:false:QR_EXPIRED:active/7 reserveD=409/STALE_AUTHORIZATION:active/7 verifyOmitted=201/ok:active/7 verifySent1=409/STALE_AUTHORIZATION:active/7","B commit (422/VALIDATION) consumes without bump: active/7: "]
+  ✔ BEHAVIOUR: every delegation-touching route on a LIVE grant leaves authorization_revision unchanged; revoke +1 with revoked; consume/expiry never bump (243.693717ms)
+✔ P2-125s5 INV-AR-TERMINAL [pglite] root=/workspace/rideguard-wt-security-p2125s5-mutant/services/cloud-api (1988.983782ms)
+✖ tests/security/p2-125s5/p2-125s5-inv-ar-terminal.test.mts (2215.524879ms)
+ℹ tests 3
+ℹ suites 1
+ℹ pass 2
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2221.32951
+
+✖ failing tests:
+
+test at tests/security/p2-125s5/p2-125s5-inv-ar-terminal.test.mts:1:1
+✖ tests/security/p2-125s5/p2-125s5-inv-ar-terminal.test.mts (2215.524879ms)
+  'test failed'
