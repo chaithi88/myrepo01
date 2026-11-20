@@ -1,0 +1,35 @@
+P2-123j Step B — AU-1/AU-2 live run
+Recorded: 2026-11-20 03:10:15 CST (America/Chicago UTC-6)
+Worktree: /workspace/rideguard-wt-backend-P2-123j
+Branch: task/P2-123j-au (on Step A tip; no rebase; base main e5b5bc3fd31b48c88b12cb91793cdb517b2cbadf)
+Step A parent: c1ccd7a648c8c755292c793a9843d9acbbb97758
+Failing tests: c6a740c014b45fa6140484dfd3c213e997a6f3bc  03:01:50 CST
+Product: 38f8cc1a89a5b726a3b0986b937dbad2edd92616  03:02:10 CST
+Throwaway pg: 127.0.0.1:55410 (PostgreSQL 18.4)
+
+P2-120f 14 items:
+  DONE: 7 (NF-22, from Step A), 8 delegation.revoked, 9 delegation.created, 10 delegation.expired, 11 delegation-route release.reserve/commit, 12 guardian_invitation.expired
+  HELD: 1–6 AR-1/2/3 (until Security rules), including optional item 6
+  N/A (required non-change): 13 GET /audit-events visibility unchanged, 14 no retention/purge/refusal audits/outbox/new columns/expired_at
+
+AU coverage tests (3 drivers, RG_TEST_TCP_PG=1):
+  before  03:01:42–03:01:50 CST  105 tests, 69 pass, 36 fail
+  after   03:02:02–03:02:10 CST  105 tests, 105 pass, 0 fail
+  sql.js+PGlite-only before  03:01:29–03:01:34 CST  70 / 46 / 24
+
+Race tallies after:
+  expire vs accept/approve: all rounds (pg 12+12, sql.js/PGlite 4+4) → 409 INVITATION_EXPIRED, exactly 1 expiry audit, no 5xx
+  revoke vs commit: sql.js 6, PGlite 6, pg 20 all revoke-won this run (200/confirmed, 1 revoked audit, commit 409, 0 commit audit). Sequential already_committed + 0 revoke audit also passes.
+  duplicates: 10 concurrent lazy-expire readers → 1 delegation.expired; concurrent invitation sweep → 1 expiry audit
+
+Full sql.js+PGlite suites (88 files, chunks of 3) + domain + device-adapters  03:02:54–03:04:54 CST:
+  1548 tests, 1539 pass, 8 fail, 1 skip
+  8 fails pre-existing (event-payloads-p2-042b 6, pg-path-fixes-p2-042g 2, SESSION_DATE_ACTIVE); same at 3f6981a7. Not AU.
+
+Regressions 03:05:59–03:09:58 CST, all EXIT 0 on sql.js, PGlite, pg:
+  NF-14 5/5; NF-18 24/24 0 5xx; NF-21 1/1; P2-123e 5/5; NF-20 delegate 2/2; NF-20 races 16/16, pg dlk2 0/24, dlk3 0/12, stress 0/160
+
+tsc owned packages EXIT 0  03:02:41–03:02:43 CST
+contracts passed=255 failed=0  03:02:43 CST  (no contract edits)
+
+Handoff: evidence/handoffs/TASK-P2-123j-au-backend.md

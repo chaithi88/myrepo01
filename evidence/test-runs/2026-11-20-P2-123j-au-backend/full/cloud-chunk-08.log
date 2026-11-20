@@ -1,0 +1,148 @@
+# CHUNK 8 test/enhanced-seed-p2-015.test.ts test/event-payloads-p2-042b.test.ts test/exception-rowcount-p2-061.test.ts 2026-11-20 03:03:23 CST
+▶ P2-015 Enhanced seed post-consume / pre-physical readiness
+  ✔ seed has Jordan ready_for_pickup on Enhanced visit with authz + verification (19.579439ms)
+  ✔ reserve→commit then handoff → confirm-physical reaches handed_over (33.561858ms)
+✔ P2-015 Enhanced seed post-consume / pre-physical readiness (161.041302ms)
+▶ P2-042b emitted event payloads match P2-041 contracts (sqljs)
+  ✔ contract schemas exist for all three P2-041 event types and fixtures validate (2.613957ms)
+  ✖ session.closed via POST /v1/sessions/{id}/close (school_admin) (20.411896ms)
+  ✖ session.reopened via POST /v1/sessions/{id}/reopen (school_admin) (3.050924ms)
+  ✔ exception.secondary_approved via POST /v1/exceptions/{id}/secondary-approvals (distinct reviewer) (14.546729ms)
+  ✔ session-less exception: sessionId is null (never '') in GET detail/list, approval event, and outbox row (28.028103ms)
+  ✖ validator is strict: a drifted payload (extra, missing, wrong const) is rejected (0.541525ms)
+✖ P2-042b emitted event payloads match P2-041 contracts (sqljs) (161.337601ms)
+▶ P2-042b emitted event payloads match P2-041 contracts (pglite)
+  ✔ contract schemas exist for all three P2-041 event types and fixtures validate (2.274828ms)
+  ✖ session.closed via POST /v1/sessions/{id}/close (school_admin) (20.229189ms)
+  ✖ session.reopened via POST /v1/sessions/{id}/reopen (school_admin) (3.949247ms)
+  ✔ exception.secondary_approved via POST /v1/exceptions/{id}/secondary-approvals (distinct reviewer) (42.091035ms)
+  ✔ session-less exception: sessionId is null (never '') in GET detail/list, approval event, and outbox row (40.719979ms)
+  ✖ validator is strict: a drifted payload (extra, missing, wrong const) is rejected (0.86939ms)
+✖ P2-042b emitted event payloads match P2-041 contracts (pglite) (2239.292779ms)
+▶ P2-061 exception row-count + retain types (sqljs)
+  ✔ NEW-4 proposal: 0-row case CAS → 409 STALE_VERSION, full rollback (10.535377ms)
+  ✔ NEW-4 secondary approval: 0-row case CAS → 409 STALE_VERSION, full rollback (10.61203ms)
+  ✔ NEW-4 owner: 0-row owner CAS (competitor assigned the same owner) → 409 STALE_VERSION, full rollback (5.252177ms)
+  ✔ NEW-4 controls: the same writes without a competitor succeed (10.146492ms)
+  ✔ NEW-6 sequential proposal|proposal at one version: loser 409 STALE_VERSION, never 500 (8.195101ms)
+  ✔ NEW-5 retain responsibleStaffId number → 422 RESPONSIBLE_STAFF_INVALID, nothing written (4.4846ms)
+  ✔ NEW-5 retain responsibleStaffId object → 422 RESPONSIBLE_STAFF_INVALID, nothing written (3.433719ms)
+  ✔ NEW-5 retain responsibleStaffId array → 422 RESPONSIBLE_STAFF_INVALID, nothing written (3.436557ms)
+  ✔ NEW-5 retain responsibleStaffId boolean → 422 RESPONSIBLE_STAFF_INVALID, nothing written (3.680793ms)
+  ✔ NEW-5 retain non-string reason → 422 VALIDATION (not 500) (3.193986ms)
+  ✔ NEW-5 retain non-string safeDisposition → 422 VALIDATION (not 500) (3.599512ms)
+  ✔ NEW-5 hold non-string reason → 422 VALIDATION (not 500) (3.998089ms)
+✔ P2-061 exception row-count + retain types (sqljs) (211.531878ms)
+▶ P2-061 exception row-count + retain types (pglite)
+  ✔ NEW-4 proposal: 0-row case CAS → 409 STALE_VERSION, full rollback (36.253053ms)
+  ✔ NEW-4 secondary approval: 0-row case CAS → 409 STALE_VERSION, full rollback (37.360651ms)
+  ✔ NEW-4 owner: 0-row owner CAS (competitor assigned the same owner) → 409 STALE_VERSION, full rollback (21.974048ms)
+  ✔ NEW-4 controls: the same writes without a competitor succeed (52.437119ms)
+  ✔ NEW-6 sequential proposal|proposal at one version: loser 409 STALE_VERSION, never 500 (22.804514ms)
+  ✔ NEW-5 retain responsibleStaffId number → 422 RESPONSIBLE_STAFF_INVALID, nothing written (17.34672ms)
+  ✔ NEW-5 retain responsibleStaffId object → 422 RESPONSIBLE_STAFF_INVALID, nothing written (20.667105ms)
+  ✔ NEW-5 retain responsibleStaffId array → 422 RESPONSIBLE_STAFF_INVALID, nothing written (14.983331ms)
+  ✔ NEW-5 retain responsibleStaffId boolean → 422 RESPONSIBLE_STAFF_INVALID, nothing written (19.401638ms)
+  ✔ NEW-5 retain non-string reason → 422 VALIDATION (not 500) (13.518892ms)
+  ✔ NEW-5 retain non-string safeDisposition → 422 VALIDATION (not 500) (12.920596ms)
+  ✔ NEW-5 hold non-string reason → 422 VALIDATION (not 500) (13.012222ms)
+✔ P2-061 exception row-count + retain types (pglite) (2399.530603ms)
+ℹ tests 38
+ℹ suites 5
+ℹ pass 32
+ℹ fail 6
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2882.229898
+
+✖ failing tests:
+
+test at test/event-payloads-p2-042b.test.ts:4:1703
+✖ session.closed via POST /v1/sessions/{id}/close (school_admin) (20.411896ms)
+  AssertionError [ERR_ASSERTION]: {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mwor4qul_ircptp"}
+  
+  409 !== 200
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/event-payloads-p2-042b.test.ts:242:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 409,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/event-payloads-p2-042b.test.ts:4:2738
+✖ session.reopened via POST /v1/sessions/{id}/reopen (school_admin) (3.050924ms)
+  AssertionError [ERR_ASSERTION]: {"code":"VALIDATION","message":"expectedVersion must be an integer >= 1","requestId":"req_mwor4quq_tcmom2"}
+  
+  422 !== 200
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/event-payloads-p2-042b.test.ts:267:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 422,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/event-payloads-p2-042b.test.ts:9:2157
+✖ validator is strict: a drifted payload (extra, missing, wrong const) is rejected (0.541525ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'payload')
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/event-payloads-p2-042b.test.ts:396:28)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/event-payloads-p2-042b.test.ts:4:1703
+✖ session.closed via POST /v1/sessions/{id}/close (school_admin) (20.229189ms)
+  AssertionError [ERR_ASSERTION]: {"code":"SESSION_DATE_ACTIVE","message":"An active session already exists for this school date","requestId":"req_mwor4sjg_8t5vi6"}
+  
+  409 !== 200
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/event-payloads-p2-042b.test.ts:242:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 409,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/event-payloads-p2-042b.test.ts:4:2738
+✖ session.reopened via POST /v1/sessions/{id}/reopen (school_admin) (3.949247ms)
+  AssertionError [ERR_ASSERTION]: {"code":"VALIDATION","message":"expectedVersion must be an integer >= 1","requestId":"req_mwor4sjp_qa4nni"}
+  
+  422 !== 200
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/event-payloads-p2-042b.test.ts:267:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 422,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/event-payloads-p2-042b.test.ts:9:2157
+✖ validator is strict: a drifted payload (extra, missing, wrong const) is rejected (0.86939ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'payload')
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123j/services/cloud-api/test/event-payloads-p2-042b.test.ts:396:28)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7)
+# EXIT 1 2026-11-20 03:03:26 CST

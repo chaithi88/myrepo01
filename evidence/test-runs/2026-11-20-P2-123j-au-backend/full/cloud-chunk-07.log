@@ -1,0 +1,48 @@
+# CHUNK 7 test/disposition-order-r2-p2-094.test.ts test/disposition-unknown-state-r4-p2-094.test.ts test/eligible-owners-p2-048f.test.ts 2026-11-20 03:03:20 CST
+▶ P2-094 R2 remainingStudents order by UTF-16 code units (sqljs)
+  ✔ 409 list is in code-unit order of lower-cased names, then studentId; differs from localeCompare order (4.971302ms)
+✔ P2-094 R2 remainingStudents order by UTF-16 code units (sqljs) (178.317291ms)
+▶ P2-094 R2 remainingStudents order by UTF-16 code units (pglite)
+  ✔ 409 list is in code-unit order of lower-cased names, then studentId; differs from localeCompare order (9.646593ms)
+✔ P2-094 R2 remainingStudents order by UTF-16 code units (pglite) (2188.408287ms)
+▶ P2-094 R4 unknown dismissal state on close (sqljs)
+  ✔ unknown state next to a non-terminal one: 500 (not 409 DISPOSITION_INCOMPLETE), error surfaced, nothing written, row not relabelled (25.6359ms)
+  ✔ unknown state with every other row terminal: 500, session NOT closed (not filtered out) (6.915838ms)
+  ✔ control: the same session closes once the row has a known terminal state (6.214949ms)
+✔ P2-094 R4 unknown dismissal state on close (sqljs) (173.323072ms)
+▶ P2-094 R4 unknown dismissal state on close (pglite)
+  ✔ unknown state next to a non-terminal one: 500 (not 409 DISPOSITION_INCOMPLETE), error surfaced, nothing written, row not relabelled (40.330973ms)
+  ✔ unknown state with every other row terminal: 500, session NOT closed (not filtered out) (20.986551ms)
+  ✔ control: the same session closes once the row has a known terminal state (23.540969ms)
+✔ P2-094 R4 unknown dismissal state on close (pglite) (2344.628791ms)
+▶ P2-048f eligible owners (sqljs)
+  ✔ contract on this base: GET path, operationId, schemas present (1.057206ms)
+  ✔ school_admin and exception_operator get the list; 200 validates EligibleExceptionOwnersResponse; read-only (33.575418ms)
+  ✔ rcc_operator, pickup_staff, classroom_staff, enhanced_verifier, guardian → 403 ROLE_DENIED (ErrorBody); unauthenticated → 401 (12.213523ms)
+  ✔ unknown, malformed, and other-school exception → 404 NOT_FOUND (6.977974ms)
+  ✔ list is exactly the eligible owners (school_admin/exception_operator) at this school: excludes inactive membership, other-school, guardian-only, no-role, deactivated app_user (6.573903ms)
+  ✔ no contact fields: each item has exactly userId, displayName, roles; no email or phone anywhere in the body (9.025199ms)
+  ✔ parity: every listed user is accepted by POST .../owner; every unlisted Oak member and sampled outsiders get 422 OWNER_NOT_ELIGIBLE (41.634768ms)
+  ✔ deactivated app_user (active staff membership) → POST .../owner 422 OWNER_NOT_ELIGIBLE; deactivating a listed user removes them from both routes (9.053423ms)
+  ✔ current owner is listed iff eligible; listing grants nothing (membership roles unchanged) (11.015929ms)
+✔ P2-048f eligible owners (sqljs) (258.045908ms)
+▶ P2-048f eligible owners (pglite)
+  ✔ contract on this base: GET path, operationId, schemas present (0.633577ms)
+  ✔ school_admin and exception_operator get the list; 200 validates EligibleExceptionOwnersResponse; read-only (41.795831ms)
+  ✔ rcc_operator, pickup_staff, classroom_staff, enhanced_verifier, guardian → 403 ROLE_DENIED (ErrorBody); unauthenticated → 401 (22.91027ms)
+  ✔ unknown, malformed, and other-school exception → 404 NOT_FOUND (21.636527ms)
+  ✔ list is exactly the eligible owners (school_admin/exception_operator) at this school: excludes inactive membership, other-school, guardian-only, no-role, deactivated app_user (24.508475ms)
+  ✔ no contact fields: each item has exactly userId, displayName, roles; no email or phone anywhere in the body (17.637317ms)
+  ✔ parity: every listed user is accepted by POST .../owner; every unlisted Oak member and sampled outsiders get 422 OWNER_NOT_ELIGIBLE (245.289323ms)
+  ✔ deactivated app_user (active staff membership) → POST .../owner 422 OWNER_NOT_ELIGIBLE; deactivating a listed user removes them from both routes (36.499002ms)
+  ✔ current owner is listed iff eligible; listing grants nothing (membership roles unchanged) (32.627918ms)
+✔ P2-048f eligible owners (pglite) (2552.804298ms)
+ℹ tests 26
+ℹ suites 6
+ℹ pass 26
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3261.374485
+# EXIT 0 2026-11-20 03:03:23 CST

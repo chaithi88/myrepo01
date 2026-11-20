@@ -1,0 +1,42 @@
+# CHUNK 13 test/invitation-token-idempotency-p2-105.test.ts test/list-eligibility-p2-084.test.ts test/live-freshness-w1-017.test.ts 2026-11-20 03:03:37 CST
+▶ P2-105 invitation acceptToken not stored or replayed via idempotency (sqljs)
+  ✔ (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring (19.175009ms)
+  ✔ (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used (7.833255ms)
+  ✔ (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged (5.848928ms)
+✔ P2-105 invitation acceptToken not stored or replayed via idempotency (sqljs) (144.425821ms)
+▶ P2-105 invitation acceptToken not stored or replayed via idempotency (pglite)
+  ✔ (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring (28.615892ms)
+  ✔ (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used (19.221446ms)
+  ✔ (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged (14.643654ms)
+✔ P2-105 invitation acceptToken not stored or replayed via idempotency (pglite) (2020.640665ms)
+▶ P2-084 list reads scoped by eligibility (sqljs)
+  ✔ unrestricted control: both children listed; ?studentId 200 (17.165482ms)
+  ✔ multi-student: restricted Jordan hidden, Riley still listed; ?studentId=Jordan → 403 opaque; nothing written (6.307901ms)
+  ✔ restricted via a second active row (active unrestricted + active restricted) → hidden (2.720021ms)
+  ✔ expired-only → no plans; ?studentId → 403; expired + active → listed (6.410397ms)
+  ✔ delegations list: restricted child omitted, other child kept; nothing voided/changed; GET-by-id and revoke now fail closed per P2-123c (12.829904ms)
+  ✔ delegations list: expired-only → empty; expired + active → visible (3.112194ms)
+✔ P2-084 list reads scoped by eligibility (sqljs) (162.428936ms)
+▶ P2-084 list reads scoped by eligibility (pglite)
+  ✔ unrestricted control: both children listed; ?studentId 200 (16.750883ms)
+  ✔ multi-student: restricted Jordan hidden, Riley still listed; ?studentId=Jordan → 403 opaque; nothing written (25.072924ms)
+  ✔ restricted via a second active row (active unrestricted + active restricted) → hidden (7.410329ms)
+  ✔ expired-only → no plans; ?studentId → 403; expired + active → listed (16.26572ms)
+  ✔ delegations list: restricted child omitted, other child kept; nothing voided/changed; GET-by-id and revoke now fail closed per P2-123c (35.971628ms)
+  ✔ delegations list: expired-only → empty; expired + active → visible (10.70183ms)
+✔ P2-084 list reads scoped by eligibility (pglite) (1934.152915ms)
+▶ TASK-W1-017 live freshness (snapshot fields + SSE)
+  ✔ GET snapshot includes freshness contract fields (20.029514ms)
+  ✔ SSE: open → hello + initial snapshot → ping heartbeat, then close (357.101744ms)
+  ✔ SSE: emits another snapshot when etag changes after mutation (706.545918ms)
+  ✔ SSE denies cross-school session (14.801061ms)
+✔ TASK-W1-017 live freshness (snapshot fields + SSE) (1233.124442ms)
+ℹ tests 22
+ℹ suites 5
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2430.294156
+# EXIT 0 2026-11-20 03:03:40 CST

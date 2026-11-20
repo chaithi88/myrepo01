@@ -1,0 +1,53 @@
+# CHUNK 14 test/lock-batch-disassociated-p2-099.test.ts test/me-timezone-p2-094b.test.ts test/media-url-sec010-p2-027.test.ts 2026-11-20 03:03:40 CST
+▶ P2-099 lockBatch disassociated-visit block (sqljs)
+  ✔ control: a forming batch without a disassociated visit locks (200, version +1) (22.320443ms)
+  ✔ forming batch holding a disassociated visit → 409 VISIT_DISASSOCIATED, nothing written; same-key retry still refused (9.45238ms)
+  ✔ same code and order as stageBatch: disassociation is reported before a stale version or wrong state (10.843116ms)
+  ✔ scope first: another school's actor gets 404 BATCH_NOT_FOUND, not the disassociation detail (4.582197ms)
+  ✔ re-checked inside the write transaction: a disassociation recorded after the pre-check still refuses, nothing written (4.813579ms)
+✔ P2-099 lockBatch disassociated-visit block (sqljs) (176.722639ms)
+▶ P2-099 lockBatch disassociated-visit block (pglite)
+  ✔ control: a forming batch without a disassociated visit locks (200, version +1) (30.932273ms)
+  ✔ forming batch holding a disassociated visit → 409 VISIT_DISASSOCIATED, nothing written; same-key retry still refused (30.881208ms)
+  ✔ same code and order as stageBatch: disassociation is reported before a stale version or wrong state (32.410133ms)
+  ✔ scope first: another school's actor gets 404 BATCH_NOT_FOUND, not the disassociation detail (23.40382ms)
+  ✔ re-checked inside the write transaction: a disassociation recorded after the pre-check still refuses, nothing written (21.512722ms)
+✔ P2-099 lockBatch disassociated-visit block (pglite) (1970.646803ms)
+▶ P2-094b normalizeSchoolTimezone (pure)
+  ✔ null/undefined/"" -> null; IANA passes through verbatim (no validation, no rewrite) (0.440768ms)
+  ✔ contract fixtures load and validate with this test's schema conversion (0.481073ms)
+✔ P2-094b normalizeSchoolTimezone (pure) (1.629014ms)
+▶ P2-094b GET /v1/me memberships[].timezone (sqljs)
+  ✔ Chicago school: Oak admin gets America/Chicago, other fields unchanged (12.089073ms)
+  ✔ non-Chicago school: Pine RCC gets America/Los_Angeles (1.445958ms)
+  ✔ same user in two schools: X-School-Id picks each school's own zone (2.075513ms)
+  ✔ empty school.timezone -> null (never "") (1.10478ms)
+  ﹣ NULL school.timezone -> null (0.236222ms) # sql.js schema keeps NOT NULL (no ALTER ... DROP NOT NULL); covered by normalizeSchoolTimezone(null) + empty-string case
+  ✔ no cross-tenant leak: other-tenant school zone never returned (2.976064ms)
+  ✔ real responses validate against MeResponse membership items + fixtures shape (2.250205ms)
+✔ P2-094b GET /v1/me memberships[].timezone (sqljs) (116.276808ms)
+▶ P2-094b GET /v1/me memberships[].timezone (pglite)
+  ✔ Chicago school: Oak admin gets America/Chicago, other fields unchanged (5.859186ms)
+  ✔ non-Chicago school: Pine RCC gets America/Los_Angeles (3.004861ms)
+  ✔ same user in two schools: X-School-Id picks each school's own zone (5.699755ms)
+  ✔ empty school.timezone -> null (never "") (2.382711ms)
+  ✔ NULL school.timezone -> null (6.249108ms)
+  ✔ no cross-tenant leak: other-tenant school zone never returned (9.51494ms)
+  ✔ real responses validate against MeResponse membership items + fixtures shape (4.747542ms)
+✔ P2-094b GET /v1/me memberships[].timezone (pglite) (1826.487323ms)
+▶ TASK-P2-027 / SEC-010 media URL absence
+  ✔ route table has no photo/media/object fetch paths (5.020577ms)
+  ✔ student schema has no photo column and no media_object table (1.676976ms)
+  ✔ guardian today, plans, and staff snapshot contain no media URLs (25.106678ms)
+  ✔ fetchable evidencePointer is rejected and not stored (10.464387ms)
+  ✔ opaque sim:// evidencePointer is still accepted and not echoed (5.31816ms)
+✔ TASK-P2-027 / SEC-010 media URL absence (173.165335ms)
+ℹ tests 31
+ℹ suites 6
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 2398.785467
+# EXIT 0 2026-11-20 03:03:42 CST

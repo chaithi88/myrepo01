@@ -1,0 +1,43 @@
+# CHUNK 15 test/migration-0018-idempotent-p2-099.test.ts test/migrations-discovery-p2-094.test.ts test/observations-w1-006.test.ts 2026-11-20 03:03:42 CST
+▶ P2-099 0018 source shape
+  ✔ ADD CONSTRAINT only inside a pg_constraint-guarded DO block; index IF NOT EXISTS; no destructive DDL (0.823815ms)
+  ✔ no migration 0002+ has a bare ADD CONSTRAINT / CREATE TABLE / CREATE INDEX without a guard (0.946513ms)
+✔ P2-099 0018 source shape (2.511968ms)
+▶ P2-099 sqljs parity: schema.sqlite.sql carries the 0018 shape
+  ✔ XOR party CHECK enforced and partial unique index present (54.457224ms)
+✔ P2-099 sqljs parity: schema.sqlite.sql carries the 0018 shape (54.734467ms)
+▶ P2-099 migration 0018 re-run safety (pglite)
+  ✔ fresh schema.sql DB: every migration 0002+ applies without error, twice (no "already exists") (30.824048ms)
+  ✔ pre-0018 shaped table with a legacy delegation reservation: 0018 applies twice, rows preserved, constraint validated (69.553838ms)
+✔ P2-099 migration 0018 re-run safety (pglite) (1933.912258ms)
+▶ P2-094 migration discovery (driver-independent)
+  ✔ PGlite MIGRATION_FILES lists exactly database/migrations 0002+ in order (incl. 0018) (1.008709ms)
+  ✔ infra/tcp-postgres listAdditiveMigrations() (product + QA harness runner) == database/migrations 0002+ (1.732001ms)
+  ✔ every ALTER TABLE … ADD COLUMN in 0002+ is in SQLITE_ADDITIVE_COLUMNS (old sql.js files) (1.561093ms)
+✔ P2-094 migration discovery (driver-independent) (5.105966ms)
+▶ P2-094 migrations execute (sqljs)
+  ✔ fresh open: 0018 columns exist (PG: delegation_id nullable, XOR CHECK validated, partial unique index) (54.529588ms)
+✔ P2-094 migrations execute (sqljs) (54.841463ms)
+▶ P2-094 migrations execute (pglite)
+  ✔ fresh open: 0018 columns exist (PG: delegation_id nullable, XOR CHECK validated, partial unique index) (1857.234439ms)
+  ✔ on-disk PGlite store downgraded to pre-0018 → reopen applies 0018; seeded rows kept (1806.62948ms)
+✔ P2-094 migrations execute (pglite) (3664.681971ms)
+▶ W1-006 observation ingest + Enhanced verification (SIMULATED)
+  ✔ Edge-shaped LPR observation matches seeded plate → persisted + visit detected (19.808852ms)
+  ✔ RFID credential match creates/links visit (not driver authorization) (5.410681ms)
+  ✔ duplicate deviceId+deviceSequence returns duplicate:true same receipt (6.044232ms)
+  ✔ cross-school denial on observation ingest (6.178742ms)
+  ✔ replays Edge duplicate-reads fixture through batch ingest (SIMULATED) (6.631643ms)
+  ✔ identification-conflict fixture: mismatch flagged, never auto-authorizes release (5.294948ms)
+  ✔ Enhanced verification write passes the verification gate (handoff then needs a commit, P2-086); Standard rejects verification write (25.082665ms)
+  ✔ sessionId required when neither body nor X-Session-Id present (1.073321ms)
+✔ W1-006 observation ingest + Enhanced verification (SIMULATED) (187.626771ms)
+ℹ tests 19
+ℹ suites 7
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3893.923424
+# EXIT 0 2026-11-20 03:03:46 CST
