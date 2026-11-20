@@ -1,0 +1,124 @@
+2026-11-20 03:15:41 CST
+== old product src (c2cc4f8e Panel/enhanced-verification/api), new test, helper present
+▶ P2-127t buildDriverVerificationRequest (delegate party = recorded grant)
+  ✔ driverPersonId is ValidateQrResult.delegationId, never the placeholder (0.539734ms)
+  ✔ omits authorizationRevision when validate carried none (never invents 1) (0.14933ms)
+  ✔ fails closed (no request) when the recorded id is missing or the pass is invalid (0.277771ms)
+✔ P2-127t buildDriverVerificationRequest (delegate party = recorded grant) (1.685768ms)
+▶ P2-127t runDriverVerificationStep (no hang, honest errors)
+  ✔ posts the recorded delegation id and marks verified only after success (0.730879ms)
+  ✔ missing id: nothing posted, honest message, never busy (0.155189ms)
+  ✖ 422 DRIVER_PERSON_MISMATCH: visible error, busy cleared, not verified (no hang) (2.325589ms)
+  ✖ 403 AUTHORIZATION_INVALID: visible error, busy cleared, not verified (no hang) (1.396969ms)
+  ✔ 403 ROLE_DENIED: visible error, busy cleared, not verified (no hang) (0.464263ms)
+  ✔ network / unknown error: visible error, busy cleared, not verified (0.299214ms)
+✖ P2-127t runDriverVerificationStep (no hang, honest errors) (5.867256ms)
+▶ P2-127t wire: recordDriverVerification body via fetch
+  ✖ 422 DRIVER_PERSON_MISMATCH from the API surfaces as an error; body carried the delegation id (14.302888ms)
+✖ P2-127t wire: recordDriverVerification body via fetch (14.421952ms)
+▶ P2-127t product source has no placeholder
+  ✖ EnhancedVerifierPanel uses runDriverVerificationStep and never the placeholder (4.797406ms)
+✖ P2-127t product source has no placeholder (4.892974ms)
+ℹ tests 11
+ℹ suites 4
+ℹ pass 7
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 141.344151
+
+✖ failing tests:
+
+test at test/driver-verification-p2127t.test.ts:2:5609
+✖ 422 DRIVER_PERSON_MISMATCH: visible error, busy cleared, not verified (no hang) (2.325589ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /Driver not verified — not the recorded pickup person/. Input:
+  
+  'DRIVER_PERSON_MISMATCH: driverPersonId must match the recorded pickup person on this visit'
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2127t/apps/teacher-web/test/driver-verification-p2127t.test.ts:133:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'DRIVER_PERSON_MISMATCH: driverPersonId must match the recorded pickup person on this visit',
+    expected: /Driver not verified — not the recorded pickup person/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/driver-verification-p2127t.test.ts:2:5609
+✖ 403 AUTHORIZATION_INVALID: visible error, busy cleared, not verified (no hang) (1.396969ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /^Not authorized — No committed release authorization/. Input:
+  
+  'AUTHORIZATION_INVALID: No committed release authorization for this dismissal and visit'
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2127t/apps/teacher-web/test/driver-verification-p2127t.test.ts:133:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'AUTHORIZATION_INVALID: No committed release authorization for this dismissal and visit',
+    expected: /^Not authorized — No committed release authorization/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/driver-verification-p2127t.test.ts:2:6871
+✖ 422 DRIVER_PERSON_MISMATCH from the API surfaces as an error; body carried the delegation id (14.302888ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /not the recorded pickup person/. Input:
+  
+  'DRIVER_PERSON_MISMATCH: driverPersonId must match the recorded pickup person on this visit'
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2127t/apps/teacher-web/test/driver-verification-p2127t.test.ts:171:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'DRIVER_PERSON_MISMATCH: driverPersonId must match the recorded pickup person on this visit',
+    expected: /not the recorded pickup person/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/driver-verification-p2127t.test.ts:2:8016
+✖ EnhancedVerifierPanel uses runDriverVerificationStep and never the placeholder (4.797406ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(!panel.includes(PLACEHOLDER))
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2127t/apps/teacher-web/test/driver-verification-p2127t.test.ts:179:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at node:internal/test_runner/test:1903:71
+      at node:internal/per_context/primordials:504:82
+      at new Promise (<anonymous>)
+      at new SafePromise (node:internal/per_context/primordials:478:3)
+      at node:internal/per_context/primordials:504:9
+      at Array.map (<anonymous>) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+exit 1
+== old product src, helper module absent (exact c2cc4f8e src)
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 89.210718
+
+✖ failing tests:
+
+test at test/driver-verification-p2127t.test.ts:1:1
+✖ test/driver-verification-p2127t.test.ts (83.506367ms)
+  'test failed'
+exit 1
+2026-11-20 03:15:41 CST

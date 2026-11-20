@@ -1,0 +1,106 @@
+[2026-11-20 03:20:15 CST] P2-091 run: sha 79b01e0a0c104dedfc88e44ccefebb95ee7c00e2 -> /tmp/p2127t/j2b-fix (harness from /workspace/rideguard-wt-teacher-p2127t/tests/e2e-journeys/p2-091)
+[2026-11-20 03:20:16 CST] worktree /tmp/p2091-run-79b01e0-332835 at 79b01e0a0c104dedfc88e44ccefebb95ee7c00e2; harness copied
+[2026-11-20 03:20:24 CST] embedded postgres ok: postgres (PostgreSQL) 18.4
+[2026-11-20 03:20:25 CST] build @rideguard/domain ok
+[2026-11-20 03:20:26 CST] build @rideguard/api-client ok
+[2026-11-20 03:20:27 CST] build @rideguard/device-adapters ok
+[2026-11-20 03:20:28 CST] build @rideguard/ui ok
+[2026-11-20 03:20:29 CST] build @rideguard/edge ok
+[2026-11-20 03:20:29 CST] build @rideguard/cloud-api ok
+[2026-11-20 03:20:30 CST] throwaway PG up on 127.0.0.1:55480
+[2026-11-20 03:20:30 CST] self-tests: node --import tsx tests/e2e-journeys/p2-091/selftest.ts --out $EVID/selftest
+[2026-11-20 03:20:32 CST] self-tests exit 0
+[2026-11-20 03:20:32 CST] journeys: node --import tsx tests/e2e-journeys/p2-091/main.ts --sha 79b01e0a0c104dedfc88e44ccefebb95ee7c00e2 --out $EVID --journeys J1,J1B,J2,J2B,J5,J5R
+P2-091 e2e journeys | sha=79b01e0a0c104dedfc88e44ccefebb95ee7c00e2 | repo HEAD=79b01e0a0c104dedfc88e44ccefebb95ee7c00e2 | api=http://127.0.0.1:4185 | out=/tmp/p2127t/j2b-fix | start 11/20/2026, 03:20:32 CST
+PG ok: PostgreSQL 18.4 on x86_64-pc-linux-gnu on 127.0.0.1:55480
+
+== J1: Guardian Enhanced reserve/commit (no delegation) -> handoff -> consistent surfaces (db rg_qa_p2091_j1_mworqs7o)
+  [passed] J1.00 Precondition: Enhanced session, Jordan ready_for_pickup on the seeded visit; fixture: ACTIVE authorized_driver row for Jordan; the SEEDED driver verification is kept (recorded at seed time, before any party; P2-101 makes it stale)
+  [passed] J1.01 ARRIVAL: pickup_staff confirms guardian arrival -> 200 visitParty, grants no authority
+  [passed] J1.02 AUTHORIZATION: reserve on the visit route -> 200 partyType guardian, delegationId null, not committed
+  [passed] J1.03 COMMIT: commit-consumption -> 200 releaseCommitId, delegationState null, no delegation consumed
+  [passed] J1.04 Commit replay (same key) -> 200 replay true, same releaseCommitId; new key -> 409 ALREADY_CONSUMED
+  [passed] J1.05 NEGATIVE (no current driver verification): committed guardian; the only verification on the visit is the seeded one recorded BEFORE the party; handoff w/o verificationId -> 403 DRIVER_VERIFICATION_REQUIRED, nothing written
+  [passed] J1.05S NEGATIVE (stale verification named): handoff with verificationId = the SEEDED verification (on this visit, recorded before the committed party) -> 403 DRIVER_VERIFICATION_REQUIRED, nothing written
+  [passed] J1.06 Staff driver verification on the visit AFTER the commit (enhanced_verifier, product endpoint) -> 201
+  [passed] J1.07 NEGATIVE (no active authorized_driver row): fixture sets Jordan's rows inactive; verified+committed handoff -> 403 AUTHORIZATION_INVALID, nothing written; row restored
+  [passed] J1.08 HANDOFF (electronic authorize): -> 200 release_authorized with releaseCommitId = commit (separate from physical)
+  [passed] J1.09 PHYSICAL HANDOFF: confirm-physical-handoff -> 200 handed_over
+  [passed] J1.10 Parent surface read (GET /v1/parent/today as Avery): Jordan handed_over / completed
+  [passed] J1.11 Teacher surface reads (classroom_staff: dismissals list + snapshot): handed_over, same releaseCommitId
+  [passed] J1.12 RCC surface read (rcc_operator snapshot + visits): handed_over, same version/releaseCommitId
+  [passed] J1.13 Cross-surface consistency: Teacher list = Teacher snapshot = RCC snapshot (state, version, releaseCommitId) and Parent state
+  [passed] J1.14 Audit: guardian_arrival_confirm, release.reserve, release.commit recorded for this flow
+  [skipped] J1.15 Handoff refusals (J1.05/J1.07) write an audit row — Q-C (refusal audit rows) is open for Chandra
+
+== J1B: Teacher UI (Playwright/Chrome): guardian list + arrival -> reserve -> commit -> split ready-card (physical gated; 2 refused-authorize negatives) -> authorize -> physical (db rg_qa_p2091_j1b_mworqsys)
+starting teacher-web on http://localhost:3185 (NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:4185)
+  [passed] J1B.00 Fixtures: Jordan ready_for_pickup; ACTIVE authorized_driver row; seeded driver verification KEPT (recorded before any party -> not current under P2-101; a current one is recorded via the API after commit in J1B.08)
+  [passed] J1B.01 UI: sign in as seeded Oak pickup_staff actor -> /pickup, select the Enhanced session; guardian arrival + guardian pickup panels shown, no denial banners
+  [passed] J1B.02 UI guardian LIST: linked active guardian Avery listed by NAME (no guardian id in visible text), confirmable; pickup panel arrival not yet recorded, Reserve disabled
+  [passed] J1B.03 UI CONFIRM ARRIVAL -> confirmed banner; API: visit party guardian recorded; pickup panel arrival "guardian recorded", ONLY Reserve enabled; dismissal unchanged (arrival grants nothing)
+  [passed] J1B.04 UI RESERVE -> reserve done; Commit enabled, Authorize/Physical disabled; partyType guardian only (no guardian id); API: reservation uncommitted, guardian party; dismissal unchanged
+  [passed] J1B.05 UI COMMIT -> commit done; API: reservation committed (releaseCommitId); dismissal STILL ready_for_pickup (commit != authorize)
+  [passed] J1B.06 UI READY-CARD opened from Jordan's ready card: split dialog; "Authorize release" enabled, "Confirm physical handoff" DISABLED before authorize
+  [passed] J1B.07 UI NEGATIVE: Authorize with NO CURRENT driver verification (only the seeded pre-party one) -> refused in the ready-card; Physical STAYS disabled; API: dismissal unchanged (server 403 DRIVER_VERIFICATION_REQUIRED, nothing written)
+  [passed] J1B.08 UI NEGATIVE: driver verification recorded (API) but authorized_driver row INACTIVE -> Authorize refused; Physical STAYS disabled; dismissal unchanged (403 AUTHORIZATION_INVALID); row restored
+  [passed] J1B.09 UI AUTHORIZE (separate action) -> API release_authorized with releaseCommitId = committed id (available via board API); NOT handed_over; Physical now ENABLED
+  [passed] J1B.10 UI CONFIRM PHYSICAL HANDOFF (separate action) -> API handed_over
+  [passed] J1B.11 Cross-surface after UI flow: Parent Today handed_over/completed; Teacher list = snapshot = RCC (state, version, releaseCommitId)
+
+== J2: Parent delegation -> delegate QR -> Teacher verification -> reserve/commit/handoff (Jordan, seeded visit) (db rg_qa_p2091_j2_mworqyqi)
+  [passed] J2.01 Parent creates delegation (guardian Avery) -> 201 active with claim link
+  [passed] J2.02 Delegation DTO date formats match OpenAPI (schoolDate=date; windowStart/windowEnd/createdAt=date-time)
+  [passed] J2.03 Delegate claim resolves (public) -> eligible; presentation issued after approve-access
+  [passed] J2.04 Teacher-side QR validate (enhanced_verifier) -> 200 valid, NOT consumed
+  [passed] J2.05 AUTHORIZATION: reserve on visit route -> 200 partyType delegate with this delegationId
+  [passed] J2.06 COMMIT: -> 200 delegationState consumed; delegation now consumed
+  [passed] J2.06R NEGATIVE (verification for the wrong authorization context): after commit, a verification on this visit with authorizationRevision != the committed delegate reservation revision; handoff naming it -> 403 DRIVER_VERIFICATION_REQUIRED, nothing written
+  [passed] J2.07 Teacher verification AFTER the commit (enhanced_verifier, product endpoint, authorizationRevision from validate) -> 201
+  [passed] J2.08 HANDOFF (electronic) with delegationId -> 200 release_authorized
+  [passed] J2.09 PHYSICAL HANDOFF -> 200 handed_over
+  [passed] J2.10 Parent reads: delegation consumed (list) + Today handed_over
+  [passed] J2.11 Delegate surface: claim outcome consumed; consumed QR no longer validates
+  [passed] J2.12 Teacher + RCC reads agree with Parent (state, version, releaseCommitId)
+
+== J2B: Teacher UI (Playwright/Chrome): delegate token typed by operator -> validate -> reserve/commit consumption -> split ready-card authorize -> physical (db rg_qa_p2091_j2b_mworqzh8)
+  [passed] J2B.00 API: Avery creates a delegation for Jordan; delegate claim approve-access + mint presentation (the delegate pass token); Jordan ready_for_pickup
+  [passed] J2B.01 UI verifier (enhanced_verifier): /pickup Enhanced session; field EMPTY (no seed prefill); operator types the delegate token; field holds exactly that token
+  [passed] J2B.02 UI Validate -> valid: true, consumed: false, delegationId shown; API: delegation still active, not consumed (validate is read-only)
+  [passed] J2B.03 UI pickup staff (new browser context): type token, Validate, Reserve release, Commit consumption -> API delegation consumed with releaseCommitId; dismissal NOT handed_over
+  [passed] J2B.04 UI split ready-card (Continue to physical): Authorize enabled, Physical DISABLED before authorize
+  [passed] J2B.05 UI NEGATIVE: Authorize with only the seeded (pre-party) verification -> refused (browser saw 403 DRIVER_VERIFICATION_REQUIRED); Physical STAYS disabled; dismissal unchanged
+  [passed] J2B.06 UI verifier (enhanced_verifier page from J2B.01/02): "Record driver verification" AFTER the commit -> "Driver verified"; a new verification row exists on the visit
+  [passed] J2B.07 UI Authorize (retry in the same ready-card) -> API release_authorized with releaseCommitId = delegate consumption commit; Physical enabled
+  [passed] J2B.08 UI Confirm physical handoff -> API handed_over; delegation stays consumed
+  [passed] J2B.09 Cross-surface: Parent Today handed_over/completed; Teacher list = snapshot = RCC (state, version, releaseCommitId)
+
+== J5: Restriction after commit blocks handoff (403 AUTHORIZATION_INVALID); history and audit preserved (db rg_qa_p2091_j5_mworr2ls)
+  [passed] J5.01 ARRIVAL (guardian Avery) -> 200
+  [passed] J5.02 AUTHORIZATION: reserve (guardian) -> 200
+  [passed] J5.03 COMMIT -> 200 releaseCommitId
+  [passed] J5.04 Driver verification AFTER the commit (product endpoint) -> 201
+  [passed] J5.05 Restriction added after commit (DB fixture: Avery->Jordan gets the seeded restriction shape)
+  [passed] J5.06 HANDOFF after restriction -> 403 AUTHORIZATION_INVALID; dismissal unchanged
+  [passed] J5.07 History preserved: committed reservation not voided; reserve/commit audit rows still present (none removed)
+  [passed] J5.08 Parent Today omits the now-restricted child for Avery (no restriction detail)
+  [passed] J5.09 Teacher and RCC reads agree: Jordan still ready_for_pickup (not released)
+  [skipped] J5.10 Handoff refusal writes a refusal audit row — Q-C (refusal audit rows) is open for Chandra
+  [skipped] J5.11 Restricted creator reads/revokes own delegation by id — OPEN-A (awaiting Chandra Q2/Q3)
+
+== J5R: Race: handoff vs restriction write (consistent, fail-closed) (db rg_qa_p2091_j5r_mworr39s)
+  [passed] J5R.01 ARRIVAL (guardian Avery) -> 200
+  [passed] J5R.02 AUTHORIZATION: reserve (guardian) -> 200
+  [passed] J5R.03 COMMIT -> 200 releaseCommitId
+  [passed] J5R.04 Driver verification AFTER the commit (product endpoint) -> 201
+  [passed] J5R.05 Concurrent: handoff HTTP and restriction write fired together -> outcome is 200 release_authorized or 403 AUTHORIZATION_INVALID, never 5xx
+  [passed] J5R.06 Post-race state matches the response on Teacher and RCC reads
+  [passed] J5R.07 Fail-closed after race: with the restriction in place a further handoff is refused and no new authorization can be reserved
+
+Totals: {"passed":67,"failed":0,"skipped":3,"not-run":0,"total":70}
+Results: /tmp/p2127t/j2b-fix/results.json
+[2026-11-20 03:20:47 CST] journeys exit 0
+[2026-11-20 03:20:48 CST] throwaway PG stopped + removed (/tmp/rg-p2127t-j2b-fix)
+[2026-11-20 03:20:49 CST] scratch worktree removed
+[2026-11-20 03:20:49 CST] demo PIDs unchanged
+[2026-11-20 03:20:49 CST] exit 0
