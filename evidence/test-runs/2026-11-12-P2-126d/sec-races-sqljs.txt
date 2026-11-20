@@ -1,0 +1,35 @@
+# sec-races-sqljs
+# start 2026-11-12T18:56:46.579456-06:00
+# command node --import tsx --test --test-concurrency=1 tests/security/p2-125s-races.test.mts
+# pg False
+
+RACE[sqljs] opened sqljs N2=6 N3=4 STRESS=8
+RACE[sqljs] Q5 6x2 done bad=0
+▶ P2-125s races (sqljs)
+  ✔ Q5 race 6x2: concurrent approve-without-accept vs accept (45.62696ms)
+RACE[sqljs] Q5 4x3 done bad=0
+  ✔ Q5 race 4x3: concurrent approve vs approve vs accept (21.569045ms)
+RACE[sqljs] O2 commit race 6x2 bad=0
+  ✔ O2 race 6x2: takeover vs delegate commit (live short-TTL reservation → takeover not eligible OR one winner) (76.487331ms)
+RACE[sqljs] O2 handoff race 4x3 bad=0
+  ✔ O2 race 4x3: takeover vs commit vs handoff around expired TTL (100.970925ms)
+RACE[sqljs] SESS 6x2 bad=0
+  ✔ Sessions race 6x2: concurrent starts same school-date → exactly 1 active (21.853422ms)
+RACE[sqljs] SESS 4x3 bad=0
+  ✔ Sessions race 4x3: three concurrent starts → exactly 1 active (21.780267ms)
+RACE[sqljs] RTC 6x2 bad=0
+  ✔ Return vs commit/handoff race 6x2 on same student (86.751306ms)
+RACE[sqljs] STRESS rounds=8 bad=0 hangs=0
+RACE[sqljs] BAD(0)=[]
+  ✔ Lock stress 8 rounds: crossed commit/handoff/hold/return/session-start (75.259033ms)
+✔ P2-125s races (sqljs) (565.097633ms)
+ℹ tests 8
+ℹ suites 1
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 820.119036
+
+# end 2026-11-12T18:56:47.430275-06:00 exit 0

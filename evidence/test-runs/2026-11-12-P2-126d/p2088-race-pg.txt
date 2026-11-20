@@ -1,0 +1,36 @@
+# p2088-race-pg
+# start 2026-11-12T18:53:39.588995-06:00
+# command node --import tsx --test services/cloud-api/test/release-commit-race-p2-088.test.ts
+# pg True
+
+[migrate] Backend-owned schema → TCP Postgres (additive; no drop/reset)
+  target: postgresql://rg_qa_p2126d:***@127.0.0.1:55780/rg_qa_p2049_a6613a8895004150
+[migrate:rg_qa_p2049_a6613a8895004150] tables=48
+[migrate:rg_qa_p2049_a6613a8895004150] applied: database/schema.sql, 0002_w1_006_observation_metadata.sql, 0003_p2_002_guardian_invitations.sql, 0004_p2_004_release_reservation.sql, 0005_p2_010_delegation_claim.sql, 0006_p2_014_invitation_accept_token.sql, 0007_p2_017_import_jobs.sql, 0008_p2_020a_pickup_plan_change.sql, 0009_p2_029a_pickup_plan_cancel_reason.sql, 0010_p2_030a_staff_classroom_assignment.sql, 0011_p2_031b_exceptions_api.sql, 0012_p2_039_idempotency_response_status.sql, 0013_p2_042_session_close.sql, 0014_p2_042d_b1_resolution_proposal.sql, 0015_p2_050b_dismissal_hold_detail.sql, 0016_p2_059c_visit_party.sql, 0017_p2_077_visit_party_source.sql, 0018_p2_088_release_reservation_party.sql, 0019_p2_123d_session_release_recovery.sql
+[migrate:rg_qa_p2049_a6613a8895004150] tenant_rows_before_seed: 0
+[migrate] done
+
+[P2-049 TCP-PG GUARD OK] {"task":"P2-049","file":"/workspace/rideguard-wt-qa-p2126d/services/cloud-api/test/release-commit-race-p2-088.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55780,"urlHost":"127.0.0.1","urlPort":55780,"url":"postgresql://rg_qa_p2126d:***@127.0.0.1:55780/rg_qa_p2049_a6613a8895004150","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55780,"current_database":"rg_qa_p2049_a6613a8895004150","seededTenants":1,"schemaApplied":["actual infra/tcp-postgres/migrate.mjs CLI","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-13T00:53:40.041Z"}
+[P2-088 NF-4 race pg guardian] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=true
+▶ P2-088 round 3 NF-4/5/7 (pg)
+  ✔ NF-4: 25 rounds concurrent double commit of one GUARDIAN reservation → exactly one 200 / one commit id / one audit row (490.226314ms)
+[P2-088 NF-4 race pg delegate] rounds=25 exactlyOne200=25 outcomes={"200|409:ALREADY_CONSUMED":25} separateConnections=true
+  ✔ NF-4: 25 rounds concurrent double commit of one DELEGATE reservation (party-neutral route) → exactly one 200, delegation consumed once (455.425263ms)
+  ✔ NF-5: same Idempotency-Key from another actor, for another student, or another visit does not replay (31.052458ms)
+  ✔ NF-5 (delegation route): same Idempotency-Key for another visit or by another actor does not replay (28.113616ms)
+[P2-088 NF-8 same-key race pg neutral] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|409:ALREADY_CONSUMED":25} separateConnections=true
+  ✔ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the party-neutral route → no 5xx, exactly one reservation (459.501391ms)
+[P2-088 NF-8 same-key race pg delegation] rounds=25 outcomes={"200:false|200:true":25,"commit:200:false|409:ALREADY_CONSUMED":25} separateConnections=true
+  ✔ NF-8: 25 rounds same-actor same-key concurrent reserve (+commit) on the delegation route → no 5xx, exactly one reservation (447.76781ms)
+  ✔ NF-7: audit state_version reflects the row version after the write (reserve 1, commit 2; delegate commit records delegation version) (25.067942ms)
+✔ P2-088 round 3 NF-4/5/7 (pg) (2273.997164ms)
+ℹ tests 7
+ℹ suites 1
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2480.495537
+
+# end 2026-11-12T18:53:42.101572-06:00 exit 0
