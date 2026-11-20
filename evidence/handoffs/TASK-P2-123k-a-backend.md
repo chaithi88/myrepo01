@@ -10,7 +10,7 @@ Failing tests: a80666f1a0f9a7548a9ae28eb163676238563ede (2026-11-20 03:31:15 CST
 Product: b7b12b3ee2c02dc52d73c802a99d112de60e74e2 (2026-11-20 03:42:59 CST)
 Test fixture corrections: c11dc2acda5674249a4b8c55ce52076e16367ae2 (2026-11-20 03:42:59 CST)
 Evidence: 972fdcda668d5206825d51b447646d133cf67b6c
-Tip after SHA appendix: TIP_SHA_TBD
+SHA appendix (evidence SHA recorded): 24b4ec223f218d2a088cd80a3f0b175fcce8c1b1
 
 P2-123h-partial was not rebased into this branch (stays on 23f16cb2; tip 9bceb267). Local only, synthetic data only. Throwaway TCP pg 127.0.0.1:55420 (PostgreSQL 18.4), cluster /tmp/p2123k-pg, user rg_p2123k. Demo ports and rideguard_cloud were not used. Port 55480 (in use by someone else) was left alone.
 
