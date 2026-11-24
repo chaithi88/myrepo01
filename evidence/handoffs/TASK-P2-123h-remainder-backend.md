@@ -11,7 +11,7 @@ The old P2-123h worktree `/workspace/rideguard-wt-backend-P2-123h` and branch ti
 No product, seed, migrations, contracts, tests/state-machine, QA acceptance, edge, or Security test edits. No assertion weakened or removed. Local only; synthetic data only. No push or merge. Demo ports 4000/4100/3002/3003/5173/5432 and 55480 were closed; `rideguard_cloud` not used. No throwaway TCP pg was started for this remainder (files already run sql.js + PGlite, or `TEST_DRIVERS` / env defaults without `RG_TEST_TCP_PG`). A pre-existing `/tmp/pg-p2125s5-kb` postgres (20:34 CST, not started by this worktree) was left running.
 
 Test-only commit: `bac6ef8a23f0b322f4cbdb7987204153096a9239` (2026-11-23 20:45:15 CST).
-Evidence commit SHA is recorded in the SHA appendix on this branch.
+Evidence commit: `7beb52ac1da0eb842165a435ea9d892e56a20697` (2026-11-23; SHA appendix follows).
 
 ================================================================================
 Pattern
