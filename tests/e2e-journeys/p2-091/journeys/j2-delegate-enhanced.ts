@@ -12,11 +12,17 @@
 import { ACT, IDS, activeAuthorizedDrivers, delegateQr, ensureAuthorizedDriver, findAll, get, handoff, parentChild, physical, post, rccDismissal, rccDismissalRow, stageToReady, teacherDismissal, verify } from '../lib/common.ts';
 import { http } from '../lib/http.ts';
 import { check, expectStatus, ISO_DATE, ISO_DT, type StepDef } from '../lib/runner.ts';
-import type { JourneyModule } from './types.ts';
+import type { JourneyCtx, JourneyModule } from './types.ts';
 
 const S = IDS.sessionOakEnhanced;
 
-export function delegateFlow(prefix: string, student: () => { visitId: string; dismissalId: string; studentId: string }, opts: { personRef: string; state?: Record<string, any> }): StepDef[] {
+
+/** Stable JSON for refuse-only before/after row compares (Dates included). */
+function rowSnap(v: unknown): string {
+  return JSON.stringify(v, (_k, x) => (x instanceof Date ? x.toISOString() : x));
+}
+
+export function delegateFlow(prefix: string, student: () => { visitId: string; dismissalId: string; studentId: string }, opts: { personRef: string; state?: Record<string, any>; db: JourneyCtx['db'] }): StepDef[] {
   const st: Record<string, any> = opts.state ?? {};
   const X = () => student();
   return [
@@ -43,12 +49,20 @@ export function delegateFlow(prefix: string, student: () => { visitId: string; d
     { id: `${prefix}.06`, title: 'COMMIT: -> 200 delegationState consumed; delegation now consumed', oracle: 'specs/05 consumption at commit; Proposal §6',
       fn: async (c) => { const r = c.note('commit', await post(`/v1/release-reservations/${st.reservationId}/commit-consumption`, ACT.pickup, {}, { label: 'commit (delegate)' }));
         expectStatus(r, 200); check(r.body.delegationState === 'consumed', `delegationState ${r.body.delegationState}`); st.releaseCommitId = r.body.releaseCommitId; } },
-    { id: `${prefix}.06R`, title: 'NEGATIVE (verification for the wrong authorization context): after commit, a verification on this visit with authorizationRevision != the committed delegate reservation revision; handoff naming it -> 403 DRIVER_VERIFICATION_REQUIRED, nothing written', oracle: 'TASK-P2-101 NF-10 ("for a delegate party verification.authorization_revision = the committed reservation\'s revision ... Otherwise 403 DRIVER_VERIFICATION_REQUIRED"); TASK-P2-091s NF-10 (a); specs/03:41; specs/13 INV-04',
-      fn: async (c) => { const v = c.note('verify wrong revision', await verify(X().visitId, S, st.delegationId, (st.authRev ?? 1) + 97)); expectStatus(v, 201, undefined, 'driver-verifications (wrong revision)');
-        const before = await rccDismissalRow(S, X().dismissalId);
-        const r = c.note('handoff wrong-revision verification', await handoff(S, X().dismissalId, { visitId: X().visitId, verificationId: v.body.verificationId ?? v.body.id, delegationId: st.delegationId }));
-        expectStatus(r, 403, 'DRIVER_VERIFICATION_REQUIRED', 'handoff naming a verification for another authorization revision');
-        const d = await rccDismissalRow(S, X().dismissalId); check(d.state === before.state && d.version === before.version && !d.releaseCommitId, `dismissal changed: ${d.state} v${d.version}`); } },
+    { id: `${prefix}.06R`, title: 'NEGATIVE (wrong authorizationRevision on recordDriverVerification): after commit, POST /v1/visits/{visitId}/driver-verifications with authorizationRevision != the grant\'s current authorization_revision -> 409 STALE_AUTHORIZATION; 0 new driver_verification rows; student_dismissal row unchanged', oracle: 'ADR-013 (docs/architecture/DECISIONS.md:181) + P2-120f (ecca0663, OpenAPI recordDriverVerification): a sent authorizationRevision that is not the matched delegate grant\'s current authorization_revision -> 409 STALE_AUTHORIZATION ("Authorization revision mismatch"); nothing written; checked last after AUTHORIZATION_INVALID. Supersedes the prior TASK-P2-101 NF-10 / P2-091s expectation that the write returned 201 and a later handoff naming that row returned 403 DRIVER_VERIFICATION_REQUIRED.',
+      fn: async (c) => {
+        const visitId = X().visitId, dismissalId = X().dismissalId;
+        const beforeVer = await opts.db.all(`SELECT * FROM driver_verification WHERE visit_id = ? ORDER BY id`, [visitId]);
+        const beforeDis = await opts.db.get(`SELECT * FROM student_dismissal WHERE id = ?`, [dismissalId]);
+        check(beforeDis, `student_dismissal ${dismissalId} missing before refuse`);
+        const v = c.note('verify wrong revision', await verify(visitId, S, st.delegationId, (st.authRev ?? 1) + 97));
+        expectStatus(v, 409, 'STALE_AUTHORIZATION', 'driver-verifications (wrong revision)');
+        const afterVer = await opts.db.all(`SELECT * FROM driver_verification WHERE visit_id = ? ORDER BY id`, [visitId]);
+        check(afterVer.length === beforeVer.length, `driver_verification count ${beforeVer.length} -> ${afterVer.length}`);
+        check(rowSnap(afterVer) === rowSnap(beforeVer), 'driver_verification rows changed after STALE_AUTHORIZATION refuse');
+        const afterDis = await opts.db.get(`SELECT * FROM student_dismissal WHERE id = ?`, [dismissalId]);
+        check(rowSnap(afterDis) === rowSnap(beforeDis), 'student_dismissal row changed after STALE_AUTHORIZATION refuse');
+      } },
     { id: `${prefix}.07`, title: 'Teacher verification AFTER the commit (enhanced_verifier, product endpoint, authorizationRevision from validate) -> 201', oracle: 'specs/05; OpenAPI recordDriverVerification; TASK-P2-101 NF-10 order (commit party, then verify, then handoff)',
       fn: async (c) => { const r = c.note('verify', await verify(X().visitId, S, st.delegationId, st.authRev ?? 1)); expectStatus(r, 201); st.verificationId = r.body.verificationId ?? r.body.id; } },
     { id: `${prefix}.08`, title: 'HANDOFF (electronic) with delegationId -> 200 release_authorized', oracle: 'OpenAPI authorizeHandoff P2-086a R-1 (committed delegate consumption for student+visit is sufficient)',
@@ -77,7 +91,7 @@ export function delegateFlow(prefix: string, student: () => { visitId: string; d
 
 export const J2: JourneyModule = {
   id: 'J2', title: 'Parent delegation -> delegate QR -> Teacher verification -> reserve/commit/handoff (Jordan, seeded visit)',
-  steps: () => delegateFlow('J2', () => ({ visitId: IDS.visitOakEnhanced, dismissalId: IDS.dismissalJordanEnhanced, studentId: IDS.studentJordan }), { personRef: 'p2091-synthetic-delegate' }),
+  steps: (ctx) => delegateFlow('J2', () => ({ visitId: IDS.visitOakEnhanced, dismissalId: IDS.dismissalJordanEnhanced, studentId: IDS.studentJordan }), { personRef: 'p2091-synthetic-delegate', db: ctx.db }),
 };
 
 export const J2S: JourneyModule = {
@@ -92,7 +106,7 @@ export const J2S: JourneyModule = {
           expectStatus(r, 403, 'ROLE_DENIED'); } },
     ];
     const st: Record<string, any> = {};
-    const flow = delegateFlow('J2S', () => x as any, { personRef: 'p2091-synthetic-delegate-riley', state: st });
+    const flow = delegateFlow('J2S', () => x as any, { personRef: 'p2091-synthetic-delegate-riley', state: st, db: ctx.db });
     const at = flow.findIndex((f) => f.id === 'J2S.07') + 1;
     const neg: StepDef[] = [
       { id: 'J2S.07b', title: 'NEGATIVE (no active authorized_driver row for Riley): verified + committed delegate handoff -> 403 AUTHORIZATION_INVALID, nothing written', oracle: 'OpenAPI authorizeHandoff P2-097b "Authorized-driver row (Enhanced, as built)": "requires an active authorized_driver row for the dismissal\'s student at this school ... Missing -> 403 AUTHORIZATION_INVALID"',
