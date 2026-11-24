@@ -1,0 +1,130 @@
+{
+ "driver": "sqljs",
+ "expect": "baseline",
+ "root": "/workspace/rideguard-wt-security-p2125s5/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "F": {
+   "steps": [
+    {
+     "step": "commit-time",
+     "verdict": "N/A",
+     "detail": "sql.js has no deferred constraint triggers"
+    },
+    {
+     "step": "forced audit failure on 8 AU-3 events x insert: 5xx, no state/idempotency/other-table change (8 violations)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "session.started/insert: 200/ok changed=dismissal_session(2->2),idempotency_record(1->2) | dismissal.release_authorized/insert: 200/ok changed=idempotency_record(4->5),student_dismissal(2->2) | dismissal.physical_handoff_confirmed/insert: 200/ok changed=idempotency_record(8->9),student_dismissal(3->3) | guardian_invitation.created/insert: 201/ok changed=guardian_invitation(1->2),idempotency_record(9->10) | guardian_invitation.accepted/insert: 200/ok changed=guardian_invitation(3->3),idempotency_record(11->12) | guardian_invitation.approved/insert: 200/ok changed=guardian_invitation(4->4),guardian_student_relationship(6->7),idempotency_record(14->15)",
+     "expectGapAtControl": false
+    }
+   ],
+   "results": [
+    "session.started/insert: 200/ok changed=dismissal_session(2->2),idempotency_record(1->2)",
+    "dismissal.release_authorized/insert: 200/ok changed=idempotency_record(4->5),student_dismissal(2->2)",
+    "dismissal.physical_handoff_confirmed/insert: 200/ok changed=idempotency_record(8->9),student_dismissal(3->3)",
+    "guardian_invitation.created/insert: 201/ok changed=guardian_invitation(1->2),idempotency_record(9->10)",
+    "guardian_invitation.accepted/insert: 200/ok changed=guardian_invitation(3->3),idempotency_record(11->12)",
+    "guardian_invitation.approved/insert: 200/ok changed=guardian_invitation(4->4),guardian_student_relationship(6->7),idempotency_record(14->15)",
+    "guardian_invitation.denied/insert: 200/ok changed=guardian_invitation(5->5),idempotency_record(16->17)",
+    "guardian_invitation.updated/insert: 200/ok changed=guardian_invitation(6->6),idempotency_record(20->21),import_job(2->2),import_row(2->2)"
+   ]
+  },
+  "K": {
+   "steps": [
+    {
+     "step": "8 AU-3 events: exactly 1 row, exact p2-120g key sets, catalog reason, real actor, session_id (8)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "session.started rows=0 | dismissal.release_authorized rows=0 | dismissal.physical_handoff_confirmed rows=0 | guardian_invitation.created rows=0 | guardian_invitation.accepted rows=0 | guardian_invitation.approved rows=0 | guardian_invitation.denied rows=0 | guardian_invitation.updated rows=0 seen={\"session.started\":0,\"dismissal.release_authorized\":0,\"dismissal.physical_handoff_confirmed\":0,\"guardian_invitation.created\":0,\"guardian_invitation.accepted\":0,\"guardian_invitation.approved\":0,\"guardian_invitation.denied\":0,\"guardian_invitation.updated\":0}",
+     "expectGapAtControl": false
+    }
+   ],
+   "seen": {
+    "session.started": 0,
+    "dismissal.release_authorized": 0,
+    "dismissal.physical_handoff_confirmed": 0,
+    "guardian_invitation.created": 0,
+    "guardian_invitation.accepted": 0,
+    "guardian_invitation.approved": 0,
+    "guardian_invitation.denied": 0,
+    "guardian_invitation.updated": 0
+   }
+  },
+  "R": {
+   "steps": [
+    {
+     "step": "refusals write nothing (full-DB snapshot) and same-key replays add no row (0)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "P": {
+   "steps": [
+    {
+     "step": "no forbidden key (runtime 26 + widened), no token/hash/note/email/phone/name/deny-reason value (0)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "C": {
+   "steps": [
+    {
+     "step": "UPPER ids on 6 AU-3 routes: audit ids canonical; exactly one audit row iff the state changed; 4xx writes nothing (0)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ],
+   "results": [
+    "session.started: 404/SESSION_NOT_FOUND auditRows+0 stateTablesChanged=none idem=false upperIdsInRow=0",
+    "dismissal.release_authorized: 404/DISMISSAL_NOT_FOUND auditRows+0 stateTablesChanged=none idem=false upperIdsInRow=0",
+    "dismissal.physical_handoff_confirmed: 404/DISMISSAL_NOT_FOUND auditRows+0 stateTablesChanged=none idem=false upperIdsInRow=0",
+    "guardian_invitation.created: 404/GUARDIAN_NOT_FOUND auditRows+0 stateTablesChanged=none idem=false upperIdsInRow=0",
+    "guardian_invitation.approved: 404/INVITATION_NOT_FOUND auditRows+0 stateTablesChanged=none idem=false upperIdsInRow=0",
+    "guardian_invitation.denied: 404/INVITATION_NOT_FOUND auditRows+0 stateTablesChanged=none idem=false upperIdsInRow=0"
+   ]
+  },
+  "NF-26": {
+   "steps": [
+    {
+     "step": "UPPER id never yields a 5xx after a committed write (0)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": ""
+    }
+   ]
+  },
+  "X": {
+   "steps": [
+    {
+     "step": "4 rounds x 6 race families: exactly one AU-3 row for the winner, losers write none, 0 5xx (24)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "start#0 rows=0 wins=1 | confirm#0 rows=0 wins=1 | confirm-hold#0 state=handed_over rows=0 200/ok,409/VERSION_CONFLICT | acc-deny#0 pending_school_approval a=0 d=0 200/ok,409/VERSION_CONFLICT | appr-deny#0 active p=0 d=0 rels=1 200/ok,409/INVITATION_NOT_OPEN | appr2#0 p=0 rels=1 | start#1 rows=0 wins=1 | confirm#1 rows=0 wins=1",
+     "expectGapAtControl": false
+    }
+   ],
+   "hist": {
+    "start": {
+     "200/ok,409/VERSION_CONFLICT rows=0": 4
+    },
+    "confirm2": {
+     "200/ok,409/VERSION_CONFLICT rows=0": 4
+    },
+    "confirm-hold": {
+     "200/ok,409/VERSION_CONFLICT state=handed_over rows=0": 4
+    },
+    "acc-deny": {
+     "200/ok,409/VERSION_CONFLICT pending_school_approval a=0 d=0": 4
+    },
+    "appr-deny": {
+     "200/ok,409/INVITATION_NOT_OPEN active p=0 d=0 rels=1": 4
+    },
+    "appr2": {
+     "200/ok,409/INVITATION_NOT_OPEN p=0 rels=1": 4
+    }
+   }
+  }
+ }
+}
