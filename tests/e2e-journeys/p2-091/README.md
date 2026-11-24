@@ -50,8 +50,14 @@ hands off records the verification through the product endpoint (API `POST /v1/v
 Teacher verifier panel's "Record driver verification" in J2B / p2-035) **after** the commit: commit -> verify -> handoff.
 No DB fixture touches `driver_verification` any more (J1/J1B only READ the seeded row id). Refusals asserted:
 J1.05 / J1.05S / J1B.07 / J2B.05 (only the pre-party seeded verification -> 403 DRIVER_VERIFICATION_REQUIRED),
-J2.06R / J2S.06R (verification for another authorization revision -> 403 DRIVER_VERIFICATION_REQUIRED), J8 (NF-9, NF-11).
-J8.09 (wrong-party verification) is skipped: only reachable through the Q3 replace path (OPEN for Chandra).
+J8 (NF-9, NF-11). J8.09 (wrong-party verification) is skipped: only reachable through the Q3 replace path (OPEN for Chandra).
+J2.06R / J2S.06R (P2-126h): `POST /v1/visits/{visitId}/driver-verifications` with a wrong `authorizationRevision`
+(not the matched delegate grant's current `authorization_revision`) -> 409 `STALE_AUTHORIZATION`, 0 new
+`driver_verification` rows, and the `student_dismissal` row unchanged (refuse-only; no DB fixture mutation).
+Oracle: ADR-013 (`docs/architecture/DECISIONS.md:181`) and P2-120f (`ecca0663`, OpenAPI `recordDriverVerification`).
+This supersedes the earlier TASK-P2-101 NF-10 / P2-091s expectation that the wrong-revision write returned 201
+and a later handoff naming that row returned 403 `DRIVER_VERIFICATION_REQUIRED`. Downstream J2 / J2S handoff
+oracles after a correct-revision verification are unchanged.
 
 ## Oracles
 Specs 01–09, 13 and 14; `packages/contracts/openapi/openapi.yaml`; proposals and decisions; P2-097 contract docs;
