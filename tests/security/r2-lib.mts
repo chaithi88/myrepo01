@@ -53,6 +53,7 @@ export async function closeCtx(jsonName?: string) {
   }
   if (FIXED && BAD.length) process.exitCode = 1;
   else if (FIXED && FINDINGS.length) { process.exitCode = 3; note(`FINDINGS(${FINDINGS.length}) exit 3 = known open finding(s), not a regression: ${JSON.stringify(FINDINGS).slice(0, 3000)}`); }
+  if (process.env.PROBE_AUDIT_DUMP_DIR) { try { const { auditDump } = await import('./p2-125s5/audit-dump.mts'); await auditDump(ctx.db, DRIVER); } catch (e) { note(`audit dump failed: ${e}`); } } // P2-125s5 k-b, env-gated
   await ctx.app?.close(); await ctx.db?.close(); await probeDrop();
 }
 
