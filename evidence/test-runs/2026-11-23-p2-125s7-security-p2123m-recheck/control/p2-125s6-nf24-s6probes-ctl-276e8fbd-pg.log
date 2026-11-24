@@ -1,0 +1,37 @@
+# RUN 2026-11-23 22:45:10 CST probe=tests/security/p2-125s6/p2-125s6-nf24.test.mts driver=pg expect=baseline target=276e8fbd root=/workspace/rideguard-wt-security-p2125s7-control/services/cloud-api
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s","file":"/workspace/rideguard-wt-security-p2125s7/tests/security/p2-125s6/p2-125s6-nf24.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55898,"urlHost":"127.0.0.1","urlPort":55898,"url":"postgresql://rgsec:***@127.0.0.1:55898/rg_sec_p2125s_a657365ddbee47a9","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55898,"current_database":"rg_sec_p2125s_a657365ddbee47a9","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-24T04:45:11.277Z"}
+NF24[pg/baseline] opened pg root=/workspace/rideguard-wt-security-p2125s7-control/services/cloud-api
+NF24[pg/baseline] A tally {"201/ok+201/ok rows=1 idem=1 aud=1 sameId=true":23,"201/ok+409/INVITATION_OPEN rows=1 idem=1 aud=1 sameId=false":1}
+NF24[pg/baseline] A invitations same-key x2 (24): 5xxRounds=0 rows!=1=0 idem!=1=0 notBoth201SameId=1 createdAudit!=1=0 => REPRODUCED-GAP 
+▶ P2-125s6 NF-24 residual [pg/baseline] N=24
+  ✔ A invitations create same-key x2 concurrent (227.619802ms)
+NF24[pg/baseline] B tally {"201/ok+201/ok visits=1 dis=1 idem=1 sameId=true":21,"201/ok+409/DISMISSAL_EXISTS visits=1 dis=1 idem=1 sameId=false":3}
+NF24[pg/baseline] B visits same-key x2 (24): 5xxRounds=0 dupRounds=0 idem!=1=0 notBoth201SameId=3 => REPRODUCED-GAP 
+  ✔ B visits create same-key x2 concurrent (253.345835ms)
+NF24[pg/baseline] C seed invitation 201/ok => HELD-AT-CONTROL 
+NF24[pg/baseline] C invitations same key + different note -> 409 IDEMPOTENCY_KEY_REUSE, no write => HELD-AT-CONTROL 409/IDEMPOTENCY_KEY_REUSE want 409/IDEMPOTENCY_KEY_REUSE
+NF24[pg/baseline] C invitations same key + different guardian -> 409 IDEMPOTENCY_KEY_REUSE, no write => HELD-AT-CONTROL 409/IDEMPOTENCY_KEY_REUSE want 409/IDEMPOTENCY_KEY_REUSE
+NF24[pg/baseline] C seed visit 201/ok => HELD-AT-CONTROL 
+NF24[pg/baseline] C visits same key + different laneId -> 409 IDEMPOTENCY_KEY_REUSE, no write => HELD-AT-CONTROL 409/IDEMPOTENCY_KEY_REUSE want 409/IDEMPOTENCY_KEY_REUSE
+NF24[pg/baseline] C concurrent tally {"inv 201/ok+409/IDEMPOTENCY_KEY_REUSE rows=1":12,"vis 201/ok+409/IDEMPOTENCY_KEY_REUSE rows=1":9,"vis 201/ok+409/DISMISSAL_EXISTS rows=1":3}
+NF24[pg/baseline] C concurrent same-key different-body x12 per route: exactly one 201 + one 409 key-reuse, 1 row, 0 5xx (bad=3) => REPRODUCED-GAP 
+  ✔ C same key, different body: 409 IDEMPOTENCY_KEY_REUSE, no extra write (sequential + concurrent) (299.573132ms)
+NF24[pg/baseline] D seed invitation 201/ok => HELD-AT-CONTROL 
+NF24[pg/baseline] D second open invitation, different key -> 409 INVITATION_OPEN, no write => HELD-AT-CONTROL 409/INVITATION_OPEN want 409/INVITATION_OPEN
+NF24[pg/baseline] D seed visit 201/ok => HELD-AT-CONTROL 
+NF24[pg/baseline] D second visit for the same student+session, different key -> 409 DISMISSAL_EXISTS, no write => HELD-AT-CONTROL 409/DISMISSAL_EXISTS want 409/DISMISSAL_EXISTS
+NF24[pg/baseline] D concurrent different-key tally {"inv 201/ok+500/INTERNAL rows=1":14,"vis 201/ok+409/DISMISSAL_EXISTS dis=1":16,"inv 201/ok+409/INVITATION_OPEN rows=1":10,"vis 201/ok+500/INTERNAL dis=1":8} 5xx loser latency ms=[799,795,796,796,796,796,796,796,797,797,796,797,795,798,796,796,800,805,798,808,796,796]
+NF24[pg/baseline] D concurrent different-key x24 per route: never both 2xx (masked=0), exactly 1 domain row (bad=0) => HELD-AT-CONTROL 
+NF24[pg/baseline] NF-24b concurrent DIFFERENT-key conflict on POST /v1/invitations|/v1/visits returns 4xx, not 5xx (5xxRounds=22/48) => REPRODUCED-GAP loser latency ms [799,795,796,796,796,796,796,796,797,797,796,797]
+NF24[pg/baseline] BAD(0)=[]
+  ✔ D genuine different-key conflicts still fail (never masked as a replay) (18040.42964ms)
+✔ P2-125s6 NF-24 residual [pg/baseline] N=24 (19110.933341ms)
+ℹ tests 4
+ℹ suites 1
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 19330.28953
+# EXIT 0 2026-11-23 22:45:30 CST

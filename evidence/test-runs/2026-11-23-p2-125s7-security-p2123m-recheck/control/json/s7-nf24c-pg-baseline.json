@@ -1,0 +1,385 @@
+{
+ "driver": "pg",
+ "expect": "baseline",
+ "root": "/workspace/rideguard-wt-security-p2125s7-control/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "sumA": {
+   "t": {
+    "201/ok+201/ok rows=1 idem=1 aud=1 sameId=true": 42,
+    "201/ok+409/INVITATION_OPEN rows=1 idem=1 aud=1 sameId=false": 6
+   },
+   "five": 0,
+   "dom": 6,
+   "dup": 0,
+   "idemBad": 0,
+   "mismatch": 6,
+   "audBad": 0,
+   "N": 48,
+   "lat": {
+    "n": 96,
+    "min": 1,
+    "med": 4,
+    "p95": 7,
+    "max": 17
+   }
+  },
+  "A": {
+   "steps": [
+    {
+     "step": "invitations same-key same-body x2 (48): domain409LeakRounds=6 5xxRounds=0 rows!=1=0 idem!=1=0 notBoth201SameId=6 createdAudit!=1=0",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "sumB": {
+   "t": {
+    "201/ok+201/ok visits=1 dis=1 idem=1 sameId=true": 41,
+    "201/ok+409/DISMISSAL_EXISTS visits=1 dis=1 idem=1 sameId=false": 7
+   },
+   "five": 0,
+   "dom": 7,
+   "dup": 0,
+   "idemBad": 0,
+   "mismatch": 7,
+   "N": 48,
+   "lat": {
+    "n": 96,
+    "min": 1,
+    "med": 3,
+    "p95": 6,
+    "max": 7
+   }
+  },
+  "B": {
+   "steps": [
+    {
+     "step": "visits same-key same-body x2 (48): domain409LeakRounds=7 5xxRounds=0 dupRounds=0 idem!=1=0 notBoth201SameId=7",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "sumC": {
+   "t": {
+    "inv 201/ok+409/IDEMPOTENCY_KEY_REUSE rows=1 idem=1": 24,
+    "vis 201/ok+409/IDEMPOTENCY_KEY_REUSE visits=1 dis=1 idem=1": 15,
+    "vis 201/ok+409/DISMISSAL_EXISTS visits=1 dis=1 idem=1": 9
+   },
+   "M": 24,
+   "badI": 0,
+   "badV": 9,
+   "domI": 0,
+   "domV": 9,
+   "fiveI": 0,
+   "fiveV": 0,
+   "extraI": 0,
+   "extraV": 0,
+   "conflictCode": 0
+  },
+  "C": {
+   "steps": [
+    {
+     "step": "invitations same-key different-body x24: notExactly201+KEY_REUSE=0 domain409=0 5xx=0 extraWrites=0",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "visits same-key different-body x24: notExactly201+KEY_REUSE=9 domain409=9 5xx=0 extraWrites=0 (IDEMPOTENCY_CONFLICT seen=0)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "sumD": {
+   "t": {
+    "inv 201/ok+409/INVITATION_OPEN rows=1": 13,
+    "vis 201/ok+500/INTERNAL dis=1 visits=1": 22,
+    "inv 201/ok+500/INTERNAL rows=1": 35,
+    "vis 201/ok+409/DISMISSAL_EXISTS dis=1 visits=1": 26
+   },
+   "N": 48,
+   "maskedI": 0,
+   "maskedV": 0,
+   "fiveI": 35,
+   "fiveV": 22,
+   "rowsI": 0,
+   "rowsV": 0,
+   "wrongI": 35,
+   "wrongV": 22,
+   "latI": {
+    "n": 48,
+    "min": 1,
+    "med": 797,
+    "p95": 801,
+    "max": 806
+   },
+   "latV": {
+    "n": 48,
+    "min": 1,
+    "med": 4,
+    "p95": 797,
+    "max": 808
+   },
+   "lat5": {
+    "n": 57,
+    "min": 793,
+    "med": 797,
+    "p95": 806,
+    "max": 808
+   }
+  },
+  "D": {
+   "steps": [
+    {
+     "step": "invitations different-key x48: 5xx=35 masked=0 rows!=1=0 loserNot409INVITATION_OPEN=35",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "visits different-key x48: 5xx=22 masked=0 rows!=1=0 loserNot409DISMISSAL_EXISTS=22",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "NF-29": {
+   "steps": [
+    {
+     "step": "different-key loser latency p95 < 400 ms (inv p95=801 vis p95=797; max inv=806 vis=808)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": ""
+    }
+   ]
+  },
+  "E": {
+   "steps": [
+    {
+     "step": "seed invitation 201/ok",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "FK violation rethrown raw (not 409/replay), 0 idem, row unchanged: DatabaseError/null/23503",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "CHECK violation rethrown raw (not 409/replay), 0 idem, row unchanged: DatabaseError/null/23514",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "NOT NULL violation rethrown raw (not 409/replay), 0 idem, row unchanged: DatabaseError/null/23502",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "plain Error rethrown as-is, write rolled back: Error/s7 unexpected",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "ApiError 422 rethrown as-is: 422/VALIDATION_FAILED",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "domain 409 with no same-key record rethrown as the same domain 409 (not replay): 409/S7_DOMAIN 0ms",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "seed record created",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "domain 409 + same-key same-body record -> replay of stored record (by design): null",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "domain 409 + same-key different-body -> 409 IDEMPOTENCY_KEY_REUSE: 409/S7_DOMAIN",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "non-domain unique never replayed / never 5xx, 0 idem: DatabaseError/null/23505",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": true
+    }
+   ]
+  },
+  "nonMask": [
+   {
+    "label": "FK violation (guardian_user_id -> missing app_user)",
+    "res": null,
+    "errName": "DatabaseError",
+    "errStatus": null,
+    "errCode": "23503",
+    "errMsg": "insert or update on table \"guardian_invitation\" violates foreign key constraint \"guardian_invitation_guardian_user_id_fk",
+    "ms": 1,
+    "idem": 0,
+    "unchanged": true
+   },
+   {
+    "label": "CHECK violation (state=bogus)",
+    "res": null,
+    "errName": "DatabaseError",
+    "errStatus": null,
+    "errCode": "23514",
+    "errMsg": "new row for relation \"guardian_invitation\" violates check constraint \"guardian_invitation_state_check\"",
+    "ms": 1,
+    "idem": 0,
+    "unchanged": true
+   },
+   {
+    "label": "NOT NULL violation (student_id=NULL)",
+    "res": null,
+    "errName": "DatabaseError",
+    "errStatus": null,
+    "errCode": "23502",
+    "errMsg": "null value in column \"student_id\" of relation \"guardian_invitation\" violates not-null constraint",
+    "ms": 0,
+    "idem": 0,
+    "unchanged": true
+   },
+   {
+    "label": "plain Error after a write",
+    "res": null,
+    "errName": "Error",
+    "errStatus": null,
+    "errCode": "",
+    "errMsg": "s7 unexpected",
+    "ms": 1,
+    "idem": 0,
+    "unchanged": true
+   },
+   {
+    "label": "ApiError 422",
+    "res": null,
+    "errName": "ApiError",
+    "errStatus": 422,
+    "errCode": "VALIDATION_FAILED",
+    "errMsg": "s7",
+    "ms": 0,
+    "idem": 0,
+    "unchanged": true
+   },
+   {
+    "label": "domain ApiError 409 with no same-key record",
+    "res": null,
+    "errName": "ApiError",
+    "errStatus": 409,
+    "errCode": "S7_DOMAIN",
+    "errMsg": "s7",
+    "ms": 0,
+    "idem": 0,
+    "unchanged": true
+   },
+   {
+    "label": "seed same-key record",
+    "res": {
+     "status": 201,
+     "replay": false
+    },
+    "errStatus": null,
+    "errCode": "",
+    "errMsg": "",
+    "ms": 0,
+    "idem": 1,
+    "unchanged": true
+   },
+   {
+    "label": "domain 409 with same-key same-body record",
+    "res": null,
+    "errName": "ApiError",
+    "errStatus": 409,
+    "errCode": "S7_DOMAIN",
+    "errMsg": "s7",
+    "ms": 0,
+    "idem": 1,
+    "unchanged": true
+   },
+   {
+    "label": "domain 409 with same-key DIFFERENT-body record",
+    "res": null,
+    "errName": "ApiError",
+    "errStatus": 409,
+    "errCode": "S7_DOMAIN",
+    "errMsg": "s7",
+    "ms": 0,
+    "idem": 1,
+    "unchanged": true
+   },
+   {
+    "label": "non-domain unique (app_user PK collision)",
+    "res": null,
+    "errName": "DatabaseError",
+    "errStatus": null,
+    "errCode": "23505",
+    "errMsg": "duplicate key value violates unique constraint \"app_user_pkey\"",
+    "ms": 794,
+    "idem": 0,
+    "unchanged": true
+   }
+  ],
+  "Epk": {
+   "label": "non-domain unique (app_user PK collision)",
+   "res": null,
+   "errName": "DatabaseError",
+   "errStatus": null,
+   "errCode": "23505",
+   "errMsg": "duplicate key value violates unique constraint \"app_user_pkey\"",
+   "ms": 794,
+   "idem": 0,
+   "unchanged": true
+  },
+  "sumF": {
+   "inv": {
+    "n": 12,
+    "min": 1,
+    "med": 1,
+    "p95": 56,
+    "max": 56
+   },
+   "vis": {
+    "n": 12,
+    "min": 1,
+    "med": 2,
+    "p95": 3,
+    "max": 3
+   },
+   "bad": 0
+  },
+  "F": {
+   "steps": [
+    {
+     "step": "sequential different-key refusals are exact 409 INVITATION_OPEN / DISMISSAL_EXISTS (bad=0)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  }
+ }
+}
