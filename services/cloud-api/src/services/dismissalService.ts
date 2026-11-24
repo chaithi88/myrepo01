@@ -20,6 +20,7 @@ import { assertVisitNotDisassociated, getVisitScoped } from './visitService.js';
 import { guardianEligibility } from './guardianService.js';
 import { lockStudentRelease, assertNoReleaseElsewhereToday } from './studentDateRelease.js';
 import { insertSuccessAuditEvent } from '../util/auditEvent.js';
+import { insertRawAuditEvent, snapshotReturnToClassBefore } from '../util/rawAudit.js';
 import {
   assertAssignedClassroomForStaging,
   resolveClassroomReadScope,
@@ -146,12 +147,16 @@ async function insertDismissalAudit(
   reason: string | null,
   stateVersion: number,
 ): Promise<void> {
-  await db.run(
-    `INSERT INTO audit_event
-      (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason, state_version, outcome)
-     VALUES (?, ?, ?, ?, ?, 'student_dismissal', ?, ?, ?, 'success')`,
-    [uuidv4(), actor.tenantId, actor.schoolId, actor.actorId, action, dismissalId, reason, stateVersion],
-  );
+  await insertRawAuditEvent(db, {
+    tenantId: actor.tenantId,
+    schoolId: actor.schoolId,
+    actorId: actor.actorId,
+    action,
+    entityType: 'student_dismissal',
+    entityId: dismissalId,
+    reason,
+    stateVersion,
+  });
 }
 
 export type DismissalDto = Awaited<ReturnType<typeof toDto>>;
@@ -981,7 +986,25 @@ export async function returnToClass(db:DbClient,actor:ActorContext,dismissalId:s
   await db.run(`UPDATE release_reservation SET invalidated_release_commit_id = release_commit_id, invalidated_at = ?, release_commit_id = NULL, expires_at = ? WHERE school_id = ? AND session_id = ? AND student_id = ? AND visit_id = ? AND invalidated_at IS NULL`,[now,now,actor.schoolId,row.session_id,row.student_id,row.visit_id]);
   await db.run(`UPDATE visit_party SET recorded_at = ? WHERE visit_id = ? AND student_id = ?`,[now,row.visit_id,row.student_id]);
   const invalidatedVerificationIds=(await db.all<{id:string}>(`SELECT id FROM driver_verification WHERE visit_id = ?`,[row.visit_id])).map(v=>String(v.id));
-  await db.run(`INSERT INTO audit_event (id,tenant_id,school_id,actor_id,action,entity_type,entity_id,reason,outcome,state_version,before_state,after_state,session_id,recorded_at) VALUES (?,?,?,?,'dismissal_return_to_class','student_dismissal',?,?,'success',?,?,?,?,?)`,[uuidv4(),actor.tenantId,actor.schoolId,actor.actorId,row.id,b.reason!,tr.version,JSON.stringify(row),JSON.stringify({state:tr.to,releaseCommitId:null,responsibleStaffId:b.responsibleStaffId,invalidatedVerificationIds}),row.session_id,now]);
+  await insertRawAuditEvent(db, {
+    tenantId: actor.tenantId,
+    schoolId: actor.schoolId,
+    actorId: actor.actorId,
+    action: 'dismissal_return_to_class',
+    entityType: 'student_dismissal',
+    entityId: String(row.id),
+    reason: b.reason!,
+    stateVersion: tr.version,
+    beforeState: snapshotReturnToClassBefore(row as unknown as Record<string, unknown>),
+    afterState: {
+      state: tr.to,
+      releaseCommitId: null,
+      responsibleStaffId: b.responsibleStaffId,
+      invalidatedVerificationIds,
+    },
+    sessionId: row.session_id,
+    recordedAt: now,
+  });
   return {dismissalId:String(row.id),state:tr.to,releasePermissionInvalidated:true,responsibleStaffId:b.responsibleStaffId,reason:b.reason};
  },(created)=>created);
  return done.body;

@@ -14,6 +14,7 @@ import type { ActorContext } from '../auth/actor.js';
 import { ApiError } from '../util/errors.js';
 import { getSessionScoped } from './sessionService.js';
 import { getVisitScoped } from './visitService.js';
+import { insertRawAuditEvent } from '../util/rawAudit.js';
 
 export interface BatchRow {
   id: string;
@@ -670,20 +671,16 @@ export async function holdBatch(
     if (changes !== 1) {
       throw await batchRaceConflict(db, actor, batchId, String(row.state), 'hold', body.expectedVersion, mode, idempotencyKey);
     }
-    await db.run(
-      `INSERT INTO audit_event
-        (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason, state_version, outcome)
-       VALUES (?, ?, ?, ?, 'hold_batch', 'batch', ?, ?, ?, 'success')`,
-      [
-        uuidv4(),
-        actor.tenantId,
-        actor.schoolId,
-        actor.actorId,
-        batchId,
-        body.reason ?? null,
-        result.version,
-      ],
-    );
+    await insertRawAuditEvent(db, {
+      tenantId: actor.tenantId,
+      schoolId: actor.schoolId,
+      actorId: actor.actorId,
+      action: 'hold_batch',
+      entityType: 'batch',
+      entityId: batchId,
+      reason: body.reason ?? null,
+      stateVersion: result.version,
+    });
   });
 
   return {

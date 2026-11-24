@@ -4,6 +4,7 @@ import type { ActorContext } from '../auth/actor.js';
 import { ApiError } from '../util/errors.js';
 import { assertRequestTextMaxLength } from '../util/textLimits.js';
 import { latestVisitDisassociation, resolveVisit } from './visitService.js';
+import { insertRawAuditEvent, insertRawOutboxEvent } from '../util/rawAudit.js';
 
 /**
  * P2-031b exceptions / audit / membership writes.
@@ -1093,24 +1094,21 @@ export async function resolveException(
     if (restrictionAfter !== restrictionBefore) {
       throw new ApiError(500, 'INTERNAL', 'Resolve changed restriction_detail');
     }
-    await db.run(
-      `INSERT INTO audit_event
-        (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason,
-         state_version, outcome, before_state, after_state, session_id, recorded_at)
-       VALUES (?, ?, ?, ?, 'exception_resolve', 'exception_case', ?, ?, ?, 'success', ?, 'resolved', ?, ?)`,
-      [
-        auditId,
-        actor.tenantId,
-        actor.schoolId,
-        actor.actorId,
-        exceptionId,
-        reason,
-        nextVersion,
-        beforeStatus,
-        sessionId,
-        resolvedAt,
-      ],
-    );
+    await insertRawAuditEvent(db, {
+      id: auditId,
+      tenantId: actor.tenantId,
+      schoolId: actor.schoolId,
+      actorId: actor.actorId,
+      action: 'exception_resolve',
+      entityType: 'exception_case',
+      entityId: exceptionId,
+      reason: reason,
+      stateVersion: nextVersion,
+      beforeState: beforeStatus,
+      afterState: 'resolved',
+      sessionId,
+      recordedAt: resolvedAt,
+    });
     await insertOutbox(db, {
       eventId: randomUUID(),
       tenantId: actor.tenantId,
@@ -1635,25 +1633,21 @@ export async function proposeExceptionResolution(
     if (!updated || Number(updated.version) !== nextVersion || String(updated.state) !== beforeStatus) {
       throw new ApiError(409, 'STALE_VERSION', 'Exception version changed before proposal');
     }
-    await db.run(
-      `INSERT INTO audit_event
-        (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason,
-         state_version, outcome, before_state, after_state, session_id, recorded_at)
-       VALUES (?, ?, ?, ?, 'exception_resolution_proposal', 'exception_case', ?, ?, ?, 'success', ?, ?, ?, ?)`,
-      [
-        auditId,
-        actor.tenantId,
-        actor.schoolId,
-        actor.actorId,
-        exceptionId,
-        `${proposedResolution} ${evidenceRevision}`,
-        nextVersion,
-        beforeStatus,
-        beforeStatus,
-        sessionId,
-        createdAt,
-      ],
-    );
+    await insertRawAuditEvent(db, {
+      id: auditId,
+      tenantId: actor.tenantId,
+      schoolId: actor.schoolId,
+      actorId: actor.actorId,
+      action: 'exception_resolution_proposal',
+      entityType: 'exception_case',
+      entityId: exceptionId,
+      reason: `${proposedResolution} ${evidenceRevision}`,
+      stateVersion: nextVersion,
+      beforeState: beforeStatus,
+      afterState: beforeStatus,
+      sessionId,
+      recordedAt: createdAt,
+    });
   });
 
   return {
@@ -1880,25 +1874,21 @@ export async function approveExceptionSecondary(
     if (restrictionAfter !== restrictionBefore) {
       throw new ApiError(500, 'INTERNAL', 'Secondary approval changed restriction_detail');
     }
-    await db.run(
-      `INSERT INTO audit_event
-        (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason,
-         state_version, outcome, before_state, after_state, session_id, recorded_at)
-       VALUES (?, ?, ?, ?, 'exception_secondary_approval', 'exception_case', ?, ?, ?, 'success', ?, ?, ?, ?)`,
-      [
-        auditId,
-        actor.tenantId,
-        actor.schoolId,
-        actor.actorId,
-        exceptionId,
-        `${proposedResolution} ${evidenceRevision}`,
-        nextVersion,
-        beforeStatus,
-        beforeStatus,
-        sessionId,
-        approvedAt,
-      ],
-    );
+    await insertRawAuditEvent(db, {
+      id: auditId,
+      tenantId: actor.tenantId,
+      schoolId: actor.schoolId,
+      actorId: actor.actorId,
+      action: 'exception_secondary_approval',
+      entityType: 'exception_case',
+      entityId: exceptionId,
+      reason: `${proposedResolution} ${evidenceRevision}`,
+      stateVersion: nextVersion,
+      beforeState: beforeStatus,
+      afterState: beforeStatus,
+      sessionId,
+      recordedAt: approvedAt,
+    });
     await insertOutbox(db, {
       eventId: randomUUID(),
       tenantId: actor.tenantId,
@@ -2095,25 +2085,21 @@ export async function assignExceptionOwner(
       [assignedAt, exceptionId, actor.schoolId],
     );
     const sessionId = sessionIdOrNull(current.session_id);
-    await db.run(
-      `INSERT INTO audit_event
-        (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason,
-         state_version, outcome, before_state, after_state, session_id, recorded_at)
-       VALUES (?, ?, ?, ?, 'exception_owner_assign', 'exception_case', ?, ?, ?, 'success', ?, ?, ?, ?)`,
-      [
-        auditId,
-        actor.tenantId,
-        actor.schoolId,
-        actor.actorId,
-        exceptionId,
-        reason,
-        nextVersion,
-        previousOwnerUserId,
-        ownerUserId,
-        sessionId,
-        assignedAt,
-      ],
-    );
+    await insertRawAuditEvent(db, {
+      id: auditId,
+      tenantId: actor.tenantId,
+      schoolId: actor.schoolId,
+      actorId: actor.actorId,
+      action: 'exception_owner_assign',
+      entityType: 'exception_case',
+      entityId: exceptionId,
+      reason: reason,
+      stateVersion: nextVersion,
+      beforeState: previousOwnerUserId,
+      afterState: ownerUserId,
+      sessionId,
+      recordedAt: assignedAt,
+    });
     await insertOutbox(db, {
       eventId: randomUUID(),
       tenantId: actor.tenantId,
@@ -2643,24 +2629,20 @@ async function insertAssignAudit(
     occurredAt: string;
   },
 ): Promise<void> {
-  await db.run(
-    `INSERT INTO audit_event
-      (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason,
-       state_version, outcome, before_state, after_state, recorded_at)
-     VALUES (?, ?, ?, ?, 'assign_role', 'membership', ?, ?, ?, 'success', ?, ?, ?)`,
-    [
-      input.auditId,
-      input.actor.tenantId,
-      input.actor.schoolId,
-      input.actor.actorId,
-      input.userId,
-      input.reason,
-      input.version,
-      input.beforeState,
-      input.afterState,
-      input.occurredAt,
-    ],
-  );
+  await insertRawAuditEvent(db, {
+    id: input.auditId,
+    tenantId: input.actor.tenantId,
+    schoolId: input.actor.schoolId,
+    actorId: input.actor.actorId,
+    action: 'assign_role',
+    entityType: 'membership',
+    entityId: input.userId,
+    reason: input.reason,
+    stateVersion: input.version,
+    beforeState: input.beforeState,
+    afterState: input.afterState,
+    recordedAt: input.occurredAt,
+  });
 }
 
 async function insertOutbox(
@@ -2676,40 +2658,5 @@ async function insertOutbox(
     payload: Record<string, unknown>;
   },
 ): Promise<void> {
-  const payloadJson = JSON.stringify(input.payload);
-  if (db.driver === 'sqljs') {
-    await db.run(
-      `INSERT INTO outbox_event
-        (id, event_id, tenant_id, school_id, session_id, aggregate_id, aggregate_version, event_type, payload_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        input.eventId,
-        input.eventId,
-        input.tenantId,
-        input.schoolId,
-        input.sessionId,
-        input.aggregateId,
-        input.aggregateVersion,
-        input.eventType,
-        payloadJson,
-      ],
-    );
-    return;
-  }
-  await db.run(
-    `INSERT INTO outbox_event
-      (id, event_id, tenant_id, school_id, session_id, aggregate_id, aggregate_version, event_type, payload)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      input.eventId,
-      input.eventId,
-      input.tenantId,
-      input.schoolId,
-      input.sessionId,
-      input.aggregateId,
-      input.aggregateVersion,
-      input.eventType,
-      payloadJson,
-    ],
-  );
+  await insertRawOutboxEvent(db, input);
 }

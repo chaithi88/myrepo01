@@ -6,6 +6,7 @@ import type { ActorContext } from '../auth/actor.js';
 import { ApiError } from '../util/errors.js';
 import { getSessionScoped } from './sessionService.js';
 import { getVisitScoped } from './visitService.js';
+import { insertRawAuditEvent } from '../util/rawAudit.js';
 
 /**
  * Enhanced Security driver-verification WRITE (M1 path).
@@ -72,11 +73,14 @@ export async function recordDriverVerification(
   // the grant's value, never the client's. Guardian always stores 0 (sent value ignored).
   let storedRevision = 0;
   if (bound.delegationId) {
-    const grant = await db.get<{ authorization_revision: number }>(
-      `SELECT authorization_revision FROM delegation WHERE id = ? AND school_id = ? AND tenant_id = ? AND student_id = ?`,
+    const grant = await db.get<{ authorization_revision: number; state: string }>(
+      `SELECT authorization_revision, state FROM delegation WHERE id = ? AND school_id = ? AND tenant_id = ? AND student_id = ?`,
       [bound.delegationId, actor.schoolId, actor.tenantId, bound.studentId],
     );
-    if (!grant) {
+    // NF-25: refuse revoked/expired so a 201 never stores a post-revoke terminal revision.
+    // Consumed is the normal post-commit handoff path and must still record revision 1.
+    const grantState = String(grant?.state ?? '');
+    if (!grant || (grantState !== 'active' && grantState !== 'consumed')) {
       throw new ApiError(403, 'AUTHORIZATION_INVALID', 'Authorization is not valid for this visit');
     }
     const grantRevision = Number(grant.authorization_revision);
@@ -103,23 +107,17 @@ export async function recordDriverVerification(
     ],
   );
 
-  await db.run(
-    `INSERT INTO audit_event
-      (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, outcome, reason, state_version)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      uuidv4(),
-      actor.tenantId,
-      actor.schoolId,
-      actor.actorId,
-      'driver_verification.recorded',
-      'driver_verification',
-      id,
-      'accepted',
-      body.evidenceReference ?? null,
-      Number(visit.version),
-    ],
-  );
+  await insertRawAuditEvent(db, {
+    tenantId: actor.tenantId,
+    schoolId: actor.schoolId,
+    actorId: actor.actorId,
+    action: 'driver_verification.recorded',
+    entityType: 'driver_verification',
+    entityId: id,
+    reason: body.evidenceReference ?? null,
+    stateVersion: Number(visit.version),
+    outcome: 'accepted',
+  });
 
   return {
     verificationId: id,

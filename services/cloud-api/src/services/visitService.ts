@@ -10,6 +10,7 @@ import type { ActorContext } from '../auth/actor.js';
 import { ApiError } from '../util/errors.js';
 import { assertRequestTextMaxLength } from '../util/textLimits.js';
 import { getSessionScoped } from './sessionService.js';
+import { insertRawAuditEvent } from '../util/rawAudit.js';
 
 export interface VisitRow {
   id: string;
@@ -702,23 +703,18 @@ export async function resolveVisit(
           new Date().toISOString(),
         ],
       );
-      await db.run(
-        `INSERT INTO audit_event
-          (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, outcome, state_version,
-           before_state, after_state, session_id)
-         VALUES (?, ?, ?, ?, 'visit_disassociate_observation', 'vehicle_visit', ?, 'success', ?, ?, ?, ?)`,
-        [
-          uuidv4(),
-          actor.tenantId,
-          actor.schoolId,
-          actor.actorId,
-          visitId,
-          result.version,
-          String(row.state),
-          String(result.to),
-          String(row.session_id),
-        ],
-      );
+      await insertRawAuditEvent(db, {
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        actorId: actor.actorId,
+        action: 'visit_disassociate_observation',
+        entityType: 'vehicle_visit',
+        entityId: visitId,
+        stateVersion: result.version,
+        beforeState: String(row.state),
+        afterState: String(result.to),
+        sessionId: String(row.session_id),
+      });
     }
   });
 

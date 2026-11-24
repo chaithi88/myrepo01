@@ -757,6 +757,9 @@ export async function decideInvitation(
   if (typeof invitationId !== 'string' || !UUID_TEXT_RE.test(invitationId)) {
     throw new ApiError(404, 'INVITATION_NOT_FOUND', 'Invitation not found in school scope');
   }
+  // P2-123l NF-26: canonicalize so pg/PGlite uuid matches and sql.js text ids agree; never
+  // compare the client-cased path id to a list row after commit.
+  invitationId = invitationId.toLowerCase();
 
   const invite = await db.get<{
     id: string;
@@ -931,7 +934,7 @@ export async function decideInvitation(
     'revoked',
     'expired',
   ]);
-  const updated = rows.find((i) => i.invitationId === invitationId);
+  const updated = rows.find((i) => i.invitationId === String(invite.id));
   if (!updated) {
     throw new ApiError(500, 'INTERNAL', 'Invitation updated but not readable');
   }
