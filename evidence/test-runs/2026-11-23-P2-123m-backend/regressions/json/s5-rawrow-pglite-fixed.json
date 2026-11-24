@@ -1,0 +1,93 @@
+{
+ "driver": "pglite",
+ "expect": "fixed",
+ "root": "/workspace/rideguard-wt-backend-P2-123m/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "W1": {
+   "steps": [
+    {
+     "step": "return-to-class before_state today: ids/states/versions/nulls only, no contact/token value or core-denylist key (keys=7; free-text columns present in schema: hold_reason, retain_safe_disposition, hold_disposition; non-null today: none)",
+     "verdict": "PASS",
+     "detail": "{\"id\":\"<uuid>\",\"session_id\":\"<uuid>\",\"student_id\":\"<uuid>\",\"visit_id\":\"<uuid>\",\"state\":\"release_authorized\",\"version\":2,\"release_commit_id\":\"<uuid>\"}",
+     "expectGapAtControl": false
+    }
+   ],
+   "todayKeys": [
+    "id",
+    "release_commit_id",
+    "session_id",
+    "state",
+    "student_id",
+    "version",
+    "visit_id"
+   ],
+   "drift": {
+    "status": 200,
+    "carriedNew": false,
+    "carriedFree": false
+   }
+  },
+  "NF-27": {
+   "steps": [
+    {
+     "step": "return-to-class audit before_state is SELECT * (dismissalService.ts:984): a column added later, or a free-text column on the row, is copied into audit (newColumn=false, hold_reason=false)",
+     "verdict": "PASS",
+     "detail": "would C10 runtime guard catch s5_guardian_email? no"
+    }
+   ]
+  },
+  "NF-28": {
+   "steps": [
+    {
+     "step": "driver verification evidenceReference (free text, no format/length/contact guard) is stored verbatim in audit_event.reason (verificationService.ts:107-121): true",
+     "verdict": "FINDING",
+     "detail": ""
+    }
+   ]
+  },
+  "W2": {
+   "steps": [
+    {
+     "step": "takeover: 200, explicit column list (no drift column, no contact/token value, no core-denylist key) keys=actor_id,actor_role,delegation_id,guardian_user_id,id,recorded_at,source,student_id,visit_id",
+     "verdict": "PASS",
+     "detail": "{\"visitId\":\"ca09b3ed-d262-4e77-9229-cad165bd4edf\",\"studentId\":\"44444444-4444-4444-8444-444444444404\",\"partyType\":\"guardian\",\"source\":\"guardian_takeover\",\"grantRevived\":false,\"visitPartyId\":\"99d2b98d-8",
+     "expectGapAtControl": false
+    }
+   ],
+   "keys": [
+    "actor_id",
+    "actor_role",
+    "delegation_id",
+    "guardian_user_id",
+    "id",
+    "recorded_at",
+    "source",
+    "student_id",
+    "visit_id"
+   ]
+  },
+  "W4": {
+   "steps": [
+    {
+     "step": "core guard (26 minus guardianUserId/guardian_user_id/permissions) refuses no audit row written today (0)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ],
+   "by26": {
+    "guardian_arrival_confirm": [
+     "guardianUserId"
+    ],
+    "visit_party.qr_validate_record": [
+     "guardianUserId"
+    ],
+    "visit_party.guardian_takeover": [
+     "guardian_user_id"
+    ]
+   },
+   "byCore": {}
+  }
+ }
+}

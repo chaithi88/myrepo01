@@ -1,0 +1,83 @@
+# RUN 2026-11-23 22:23:02 CST probe=tests/security/p2-125s2/p2-125s2-authz-revision.test.mts driver=pglite expect=fixed target=53a0e957 root=/workspace/rideguard-wt-backend-P2-123m/services/cloud-api prefix=rg_sec_p2125s2
+R2[pglite/fixed] opened pglite root=/workspace/rideguard-wt-backend-P2-123m/services/cloud-api
+R2[pglite/fixed] T1 reserve rev=0 vs grant rev 1 => PASS 409/STALE_AUTHORIZATION want 409/STALE_AUTHORIZATION
+R2[pglite/fixed] T1 reserve rev=2 vs grant rev 1 => PASS 409/STALE_AUTHORIZATION want 409/STALE_AUTHORIZATION
+R2[pglite/fixed] T1 reserve rev=99 vs grant rev 1 => PASS 409/STALE_AUTHORIZATION want 409/STALE_AUTHORIZATION
+R2[pglite/fixed] T1 reserve rev=-1 vs grant rev 1 => PASS 409/STALE_AUTHORIZATION want 409/STALE_AUTHORIZATION
+R2[pglite/fixed] T1 non-integer 1.5 -> not 5xx (409/STALE_AUTHORIZATION) => PASS 409/STALE_AUTHORIZATION
+R2[pglite/fixed] T1 reserve rev=1 -> 200 (200/ok) => PASS 200/ok
+R2[pglite/fixed] T1 stored reservation revision == grant revision (server value equal at check time) => PASS 
+▶ P2-125s2 authorization_revision [pglite/fixed]
+  ✔ T1 reserve (delegation route): stale/forged revision refused 409 STALE_AUTHORIZATION, nothing written; correct revision accepted (315.153616ms)
+R2[pglite/fixed] T2 delegate party reserve rev=2 refused => PASS 409/STALE_AUTHORIZATION want 409/STALE_AUTHORIZATION
+R2[pglite/fixed] T2 delegate reserve omitted rev -> 200 (200/ok) => PASS 200/ok
+R2[pglite/fixed] T2 omitted -> stored = grant revision (1) => PASS 
+R2[pglite/fixed] T2 guardian party reserve with rev=99 -> 200, value ignored (200/ok) => PASS 200/ok
+R2[pglite/fixed] T2 guardian reservation stores 0 (client value never persisted) => PASS 
+  ✔ T2 reserve (party-neutral route): delegate stale revision refused; omitted defaults to grant revision; guardian party ignores client value (stores 0) (129.097944ms)
+R2[pglite/fixed] T3 delegation: commit after grant revision moved 1->2 refused => PASS 409/STALE_AUTHORIZATION want 409/STALE_AUTHORIZATION,VERSION_CONFLICT,STALE_REVISION
+R2[pglite/fixed] T3 delegation: grant not consumed => PASS {"state":"active","version":1,"rev":2,"c":null}
+R2[pglite/fixed] T3 party: commit after grant revision moved 1->2 refused => PASS 409/STALE_AUTHORIZATION want 409/STALE_AUTHORIZATION,VERSION_CONFLICT,STALE_REVISION
+R2[pglite/fixed] T3 party: grant not consumed => PASS {"state":"active","version":1,"rev":2,"c":null}
+  ✔ T3 commit compares reservation revision to the CURRENT grant revision (live code, both routes); a mismatch consumes nothing (166.530512ms)
+R2[pglite/fixed] T4 delegation: creator revoke -> 200 (200/ok) => PASS 200/ok
+R2[pglite/fixed] T4 delegation: revoke bumped revision to 2 => PASS 
+R2[pglite/fixed] T4 delegation: commit of the pre-revoke reservation refused => PASS 409/GRANT_REVOKED want 409/GRANT_REVOKED,GRANT_NOT_ACTIVE,STALE_AUTHORIZATION,VISIT_MISMATCH
+R2[pglite/fixed] T4 delegation: grant still revoked, never consumed => PASS {"state":"revoked","version":2,"rev":2,"c":null}
+R2[pglite/fixed] T4 delegation: new reserve with the OLD revision 1 refused => PASS 409/VISIT_MISMATCH want 409/STALE_AUTHORIZATION,GRANT_NOT_ACTIVE,GRANT_REVOKED,VISIT_MISMATCH
+R2[pglite/fixed] T4 delegation: new reserve with the CURRENT revision 2 refused (state, not revision, blocks) => PASS 409/VISIT_MISMATCH want 409/GRANT_NOT_ACTIVE,GRANT_REVOKED,VISIT_MISMATCH
+R2[pglite/fixed] T4 party: creator revoke -> 200 (200/ok) => PASS 200/ok
+R2[pglite/fixed] T4 party: revoke bumped revision to 2 => PASS 
+R2[pglite/fixed] T4 party: commit of the pre-revoke reservation refused => PASS 409/VISIT_MISMATCH want 409/GRANT_REVOKED,GRANT_NOT_ACTIVE,STALE_AUTHORIZATION,VISIT_MISMATCH
+R2[pglite/fixed] T4 party: grant still revoked, never consumed => PASS {"state":"revoked","version":2,"rev":2,"c":null}
+R2[pglite/fixed] T4 party: new reserve with the OLD revision 1 refused => PASS 409/VISIT_MISMATCH want 409/STALE_AUTHORIZATION,GRANT_NOT_ACTIVE,GRANT_REVOKED,VISIT_MISMATCH
+R2[pglite/fixed] T4 party: new reserve with the CURRENT revision 2 refused (state, not revision, blocks) => PASS 409/VISIT_MISMATCH want 409/GRANT_NOT_ACTIVE,GRANT_REVOKED,VISIT_MISMATCH
+R2[pglite/fixed] verification on revoked delegation rev=1 -> 403/AUTHORIZATION_INVALID
+R2[pglite/fixed] T4 handoff after revoke (verification 403/AUTHORIZATION_INVALID) refused 403, dismissal unchanged => PASS 403/DRIVER_VERIFICATION_REQUIRED
+  ✔ T4 revoke: a reservation made before revoke cannot commit; stale/new revision cannot reserve a revoked grant; verification+handoff cannot rescue (423.26258ms)
+R2[pglite/fixed] T5 commit after creator restricted refused => PASS 409/VISIT_MISMATCH want 403|409
+R2[pglite/fixed] T5 reserve with the correct revision after creator restricted refused => PASS 409/VISIT_MISMATCH want 403|409
+  ✔ T5 restriction after reserve / before reserve: current-state eligibility recomputed regardless of revision (146.909019ms)
+R2[pglite/fixed] T6 verification with forged revision 99 (grant rev 1) is refused => PASS 409/STALE_AUTHORIZATION
+R2[pglite/fixed] T6 verification with forged revision 0 (grant rev 1) is refused => PASS 422/VALIDATION
+R2[pglite/fixed] T6 verification with forged revision -5 (grant rev 1) is refused => PASS 422/VALIDATION
+R2[pglite/fixed] T6 stored revision/handoff-compare => N/A forged verification refused at write (409/STALE_AUTHORIZATION)
+R2[pglite/fixed] T6 control: honest revision 1 -> verification 201/ok + handoff 200/ok => PASS 201/ok 200/ok
+  ✔ T6 verification: client revision is stored unvalidated (the gap); handoff compare protects delegate path only against honest staleness (187.50949ms)
+R2[pglite/fixed] T7 guardian-party verification with revision 12345 stores a server value (0/null) or is refused (observed 201/ok) => PASS 201/ok
+R2[pglite/fixed] T7 guardian handoff succeeds irrespective of revision (not compared, per OpenAPI) (200/ok) => PASS 200/ok
+  ✔ T7 guardian party: client revision is irrelevant to decisions but persisted as evidence (80.98433ms)
+R2[pglite/fixed] T8 verification authorizationRevision=1.5 is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 422/VALIDATION stored=-) => PASS 422/VALIDATION
+R2[pglite/fixed] T8 verification authorizationRevision=2^31 is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 422/VALIDATION stored=-) => PASS 422/VALIDATION
+R2[pglite/fixed] T8 verification authorizationRevision=2^53 is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 422/VALIDATION stored=-) => PASS 422/VALIDATION
+R2[pglite/fixed] T8 verification authorizationRevision="Infinity" is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 422/VALIDATION stored=-) => PASS 422/VALIDATION
+R2[pglite/fixed] T8 verification authorizationRevision="1e400" is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 422/VALIDATION stored=-) => PASS 422/VALIDATION
+R2[pglite/fixed] T8 verification authorizationRevision="" is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 422/VALIDATION stored=-) => PASS 422/VALIDATION
+R2[pglite/fixed] T8 verification authorizationRevision=true is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 422/VALIDATION stored=-) => PASS 422/VALIDATION
+R2[pglite/fixed] T8 verification authorizationRevision=[7] is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 422/VALIDATION stored=-) => PASS 422/VALIDATION
+R2[pglite/fixed] T8 verification authorizationRevision="7" is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 422/VALIDATION stored=-) => PASS 422/VALIDATION
+R2[pglite/fixed] T8 verification authorizationRevision=null is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 422/VALIDATION stored=-) => PASS 422/VALIDATION
+R2[pglite/fixed] T8 verification authorizationRevision="abc" is a 4xx (integer required by OpenAPI), never 5xx and never stored (observed 422/VALIDATION stored=-) => PASS 422/VALIDATION
+R2[pglite/fixed] T8 matrix: 1.5=>422/VALIDATION stored=- | 2^31=>422/VALIDATION stored=- | 2^53=>422/VALIDATION stored=- | "Infinity"=>422/VALIDATION stored=- | "1e400"=>422/VALIDATION stored=- | ""=>422/VALIDATION stored=- | true=>422/VALIDATION stored=- | [7]=>422/VALIDATION stored=- | "7"=>422/VALIDATION stored=- | null=>422/VALIDATION stored=- | "abc"=>422/VALIDATION stored=-
+  ✔ T8 malformed revision values on driver-verification (robustness / input validation) (100.26206ms)
+R2[pglite/fixed] T9 first verification 201/ok => PASS 201/ok
+R2[pglite/fixed] T9 replay of key with revision 99 -> 409 IDEMPOTENCY_KEY_REUSE, no write (observed 409/IDEMPOTENCY_KEY_REUSE; changed none) => PASS 409/IDEMPOTENCY_KEY_REUSE
+R2[pglite/fixed] T9 exact replay returns the original verification (201/ok) => PASS 201/ok
+R2[pglite/fixed] T9 audit row exists for the verification and carries no authorization revision field => PASS {"before_state":null,"after_state":null,"reason":null}
+R2[pglite/fixed] T9 reserve same key different revision -> 409 IDEMPOTENCY_KEY_REUSE (409/IDEMPOTENCY_KEY_REUSE) => PASS 200/ok 409/IDEMPOTENCY_KEY_REUSE
+  ✔ T9 idempotency/audit poisoning: same key with a different revision is rejected; audit row carries no client revision (151.407289ms)
+R2[pglite/fixed] T10 tally {"revoke-vs-reserveD: revoke=200/confirmed op=409/VISIT_MISMATCH end=revoked":6,"revoke-vs-reserveP: revoke=200/confirmed op=409/VISIT_MISMATCH end=revoked":6,"revoke-vs-commitD: revoke=200/confirmed op=409/GRANT_REVOKED end=revoked":6,"revoke-vs-commitP: revoke=200/confirmed op=409/VISIT_MISMATCH end=revoked":6,"revoke-vs-reserveD: revoke=200/confirmed op=200/ok end=revoked":6,"revoke-vs-reserveD: reservation-on-revoked-grant-exists -> commit 409/GRANT_REVOKED":6,"revoke-vs-reserveP: revoke=200/confirmed op=200/ok end=revoked":6,"revoke-vs-reserveP: reservation-on-revoked-grant-exists -> commit 409/VISIT_MISMATCH":6,"revoke-vs-commitD: revoke=200/already_committed op=200/ok end=consumed":6,"revoke-vs-commitP: revoke=200/already_committed op=200/ok end=consumed":6}
+R2[pglite/fixed] T10 48 racing pairs: no 5xx, no commit on a revoked grant (0 violations) => PASS 
+R2[pglite/fixed] NF22 48 racing pairs: a revoke that answers 200/confirmed implies the grant is revoked (spec 05:26: if commit wins the parent must see already_committed) - 0 lost-update responses => PASS 
+R2[pglite/fixed] BAD(0)=[]
+  ✔ T10 TOCTOU races: revoke vs reserve (both routes), revoke vs commit - a release never lands on a revoked grant (2031.12943ms)
+✔ P2-125s2 authorization_revision [pglite/fixed] (5855.457646ms)
+ℹ tests 10
+ℹ suites 1
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6136.982782
+# EXIT 0 2026-11-23 22:23:08 CST

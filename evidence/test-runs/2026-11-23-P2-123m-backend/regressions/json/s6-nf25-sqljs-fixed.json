@@ -1,0 +1,134 @@
+{
+ "driver": "sqljs",
+ "expect": "fixed",
+ "root": "/workspace/rideguard-wt-backend-P2-123m/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "S1": {
+   "steps": [
+    {
+     "step": "revoke 200/ok -> grant {\"state\":\"revoked\",\"rev\":2}",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "revoked grant, verify revision omitted: 403/AUTHORIZATION_INVALID want 403 AUTHORIZATION_INVALID, no write (diff=none)",
+     "verdict": "PASS",
+     "detail": "{\"code\":\"AUTHORIZATION_INVALID\",\"message\":\"No committed release authorization for this dismissal and visit\",\"requestId\":\"req_mwu73psu_rfyguk\"}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "revoked grant, verify revision 1: 403/AUTHORIZATION_INVALID want 403 AUTHORIZATION_INVALID, no write (diff=none)",
+     "verdict": "PASS",
+     "detail": "{\"code\":\"AUTHORIZATION_INVALID\",\"message\":\"No committed release authorization for this dismissal and visit\",\"requestId\":\"req_mwu73pt6_pklhax\"}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "revoked grant, verify revision 2: 403/AUTHORIZATION_INVALID want 403 AUTHORIZATION_INVALID, no write (diff=none)",
+     "verdict": "PASS",
+     "detail": "{\"code\":\"AUTHORIZATION_INVALID\",\"message\":\"No committed release authorization for this dismissal and visit\",\"requestId\":\"req_mwu73ptc_d9fk3v\"}",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "S2": {
+   "steps": [
+    {
+     "step": "state=expired grant, verify revision omitted: 403/AUTHORIZATION_INVALID want 403 AUTHORIZATION_INVALID, no write (diff=none)",
+     "verdict": "PASS",
+     "detail": "{\"code\":\"AUTHORIZATION_INVALID\",\"message\":\"No committed release authorization for this dismissal and visit\",\"requestId\":\"req_mwu73ptp_7i11zl\"}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "state=expired grant, verify revision 1: 403/AUTHORIZATION_INVALID want 403 AUTHORIZATION_INVALID, no write (diff=none)",
+     "verdict": "PASS",
+     "detail": "{\"code\":\"AUTHORIZATION_INVALID\",\"message\":\"No committed release authorization for this dismissal and visit\",\"requestId\":\"req_mwu73ptx_0gv23c\"}",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "S3": {
+   "steps": [
+    {
+     "step": "window-ended grant (lazy expiry) -> 4xx refusal, no driver_verification/audit row (403/AUTHORIZATION_INVALID; diff=none)",
+     "verdict": "PASS",
+     "detail": "{\"code\":\"AUTHORIZATION_INVALID\",\"message\":\"No committed release authorization for this dismissal and visit\",\"requestId\":\"req_mwu73pua_212ond\"}",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "S4": {
+   "steps": [
+    {
+     "step": "consumed grant ({\"state\":\"consumed\",\"rev\":1}) verify omitted -> 201 stored/echo 1 (201/ok stored=1 echo=1)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "consumed grant verify sent 1 -> 201 (201/ok)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "consumed -> verify -> handoff 200/ok 200",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "S5": {
+   "steps": [
+    {
+     "step": "committed-then-revoke: verify is either 403 no-write (grant terminal) or 201 rev 1 (grant still consumed), never 5xx, never a stored revision > 1",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "S6": {
+   "steps": [
+    {
+     "step": "consumed-then-terminal (revoked, rev 2) grant, verify omitted: 403/AUTHORIZATION_INVALID want 403 AUTHORIZATION_INVALID, no write (diff=none)",
+     "verdict": "PASS",
+     "detail": "{\"code\":\"AUTHORIZATION_INVALID\",\"message\":\"No committed release authorization for this dismissal and visit\",\"requestId\":\"req_mwu73pvx_j3xp75\"}",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "RACE-revoke": {
+   "steps": [
+    {
+     "step": "verify vs revoke x8: 5xx=0; rows match response (bad=0); verify201=4 refused=4",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "NF-25: no 201 stores/echoes a revision other than the live grant's 1 (0/4)",
+     "verdict": "PASS",
+     "detail": ""
+    }
+   ]
+  },
+  "RACE-expire": {
+   "steps": [
+    {
+     "step": "verify vs expire x8: 5xx=0; rows match response (bad=0); verify201=3 refused=5",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "NF-25: no 201 stores/echoes a revision other than the live grant's 1 (0/3)",
+     "verdict": "PASS",
+     "detail": ""
+    }
+   ]
+  }
+ }
+}

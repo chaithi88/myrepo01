@@ -1,0 +1,39 @@
+▶ P2-099 0018 source shape
+  ✔ ADD CONSTRAINT only inside a pg_constraint-guarded DO block; index IF NOT EXISTS; no destructive DDL (1.45155ms)
+  ✔ no migration 0002+ has a bare ADD CONSTRAINT / CREATE TABLE / CREATE INDEX without a guard (1.968003ms)
+✔ P2-099 0018 source shape (4.940313ms)
+▶ P2-099 sqljs parity: schema.sqlite.sql carries the 0018 shape
+  ✔ XOR party CHECK enforced and partial unique index present (77.045346ms)
+✔ P2-099 sqljs parity: schema.sqlite.sql carries the 0018 shape (77.411073ms)
+▶ P2-099 migration 0018 re-run safety (pglite)
+  ✔ fresh schema.sql DB: every migration 0002+ applies without error, twice (no "already exists") (31.218581ms)
+  ✔ pre-0018 shaped table with a legacy delegation reservation: 0018 applies twice, rows preserved, constraint validated (77.729778ms)
+✔ P2-099 migration 0018 re-run safety (pglite) (2424.794549ms)
+▶ P2-094 migration discovery (driver-independent)
+  ✔ PGlite MIGRATION_FILES lists exactly database/migrations 0002+ in order (incl. 0018) (1.144636ms)
+  ✔ infra/tcp-postgres listAdditiveMigrations() (product + QA harness runner) == database/migrations 0002+ (1.691064ms)
+  ✔ every ALTER TABLE … ADD COLUMN in 0002+ is in SQLITE_ADDITIVE_COLUMNS (old sql.js files) (1.108252ms)
+✔ P2-094 migration discovery (driver-independent) (4.849614ms)
+▶ P2-094 migrations execute (sqljs)
+  ✔ fresh open: 0018 columns exist (PG: delegation_id nullable, XOR CHECK validated, partial unique index) (75.283563ms)
+✔ P2-094 migrations execute (sqljs) (75.833043ms)
+▶ P2-094 migrations execute (pglite)
+  ✔ fresh open: 0018 columns exist (PG: delegation_id nullable, XOR CHECK validated, partial unique index) (2431.645561ms)
+  ✔ on-disk PGlite store downgraded to pre-0018 → reopen applies 0018; seeded rows kept (2031.32961ms)
+✔ P2-094 migrations execute (pglite) (4463.875771ms)
+▶ P2-123k-b NF-19 residual malformed ids (sqljs)
+  ✔ path ids on residual routes return the existing 4xx, not 500 (49.495064ms)
+  ✔ reserve-release studentId/visitId and handoff verificationId return existing 4xx, not 500 (14.703553ms)
+✔ P2-123k-b NF-19 residual malformed ids (sqljs) (185.475463ms)
+▶ P2-123k-b NF-19 residual malformed ids (pglite)
+  ✔ path ids on residual routes return the existing 4xx, not 500 (79.813286ms)
+  ✔ reserve-release studentId/visitId and handoff verificationId return existing 4xx, not 500 (58.131787ms)
+✔ P2-123k-b NF-19 residual malformed ids (pglite) (2421.473767ms)
+ℹ tests 15
+ℹ suites 8
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4944.928115
