@@ -5,7 +5,7 @@
  * nothing (throw before INSERT) and does not echo the secret value.
  */
 import { randomUUID } from 'node:crypto';
-import type { DbClient } from '../db/types.js';
+import type { DbClient, DbParam } from '../db/types.js';
 import { FORBIDDEN_AUDIT_PAYLOAD_KEYS } from './auditEvent.js';
 
 const CORE_EXEMPT = new Set(['guardianUserId', 'guardian_user_id', 'permissions']);
@@ -167,7 +167,7 @@ export async function insertRawAuditEvent(
     'after_state',
     'session_id',
   ];
-  const vals: unknown[] = [
+  const vals: DbParam[] = [
     input.id ?? randomUUID(),
     input.tenantId,
     input.schoolId,
