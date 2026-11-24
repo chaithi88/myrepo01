@@ -1,0 +1,136 @@
+{
+ "driver": "pg",
+ "expect": "fixed",
+ "root": "/workspace/rideguard-wt-backend-P2-123m/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "F": {
+   "steps": [
+    {
+     "step": "forced audit failure on 8 AU-3 events x insert+commit: 5xx, no state/idempotency/other-table change (0 violations)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ],
+   "results": [
+    "session.started/insert: 500/INTERNAL changed=none",
+    "session.started/commit: 500/INTERNAL changed=none",
+    "dismissal.release_authorized/insert: 500/INTERNAL changed=none",
+    "dismissal.release_authorized/commit: 500/INTERNAL changed=none",
+    "dismissal.physical_handoff_confirmed/insert: 500/INTERNAL changed=none",
+    "dismissal.physical_handoff_confirmed/commit: 500/INTERNAL changed=none",
+    "guardian_invitation.created/insert: 500/INTERNAL changed=none",
+    "guardian_invitation.created/commit: 500/INTERNAL changed=none",
+    "guardian_invitation.accepted/insert: 500/INTERNAL changed=none",
+    "guardian_invitation.accepted/commit: 500/INTERNAL changed=none",
+    "guardian_invitation.approved/insert: 500/INTERNAL changed=none",
+    "guardian_invitation.approved/commit: 500/INTERNAL changed=none",
+    "guardian_invitation.denied/insert: 500/INTERNAL changed=none",
+    "guardian_invitation.denied/commit: 500/INTERNAL changed=none",
+    "guardian_invitation.updated/insert: 500/INTERNAL changed=none",
+    "guardian_invitation.updated/commit: 500/INTERNAL changed=none"
+   ]
+  },
+  "K": {
+   "steps": [
+    {
+     "step": "8 AU-3 events: exactly 1 row, exact p2-120g key sets, catalog reason, real actor, session_id (0)",
+     "verdict": "PASS",
+     "detail": " seen={\"session.started\":1,\"dismissal.release_authorized\":1,\"dismissal.physical_handoff_confirmed\":1,\"guardian_invitation.created\":1,\"guardian_invitation.accepted\":1,\"guardian_invitation.approved\":1,\"guardian_invitation.denied\":1,\"guardian_invitation.updated\":1}",
+     "expectGapAtControl": false
+    }
+   ],
+   "seen": {
+    "session.started": 1,
+    "dismissal.release_authorized": 1,
+    "dismissal.physical_handoff_confirmed": 1,
+    "guardian_invitation.created": 1,
+    "guardian_invitation.accepted": 1,
+    "guardian_invitation.approved": 1,
+    "guardian_invitation.denied": 1,
+    "guardian_invitation.updated": 1
+   }
+  },
+  "R": {
+   "steps": [
+    {
+     "step": "refusals write nothing (full-DB snapshot) and same-key replays add no row (0)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "P": {
+   "steps": [
+    {
+     "step": "no forbidden key (runtime 26 + widened), no token/hash/note/email/phone/name/deny-reason value (0)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "C": {
+   "steps": [
+    {
+     "step": "UPPER ids on 6 AU-3 routes: audit ids canonical; exactly one audit row iff the state changed; 4xx writes nothing (0)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ],
+   "results": [
+    "session.started: 200/ok auditRows+1 stateTablesChanged=dismissal_session(11->11) idem=true upperIdsInRow=0",
+    "dismissal.release_authorized: 409/NOT_ASSOCIATED auditRows+0 stateTablesChanged=none idem=false upperIdsInRow=0",
+    "dismissal.physical_handoff_confirmed: 409/RELEASE_COMMIT_MISMATCH auditRows+0 stateTablesChanged=none idem=false upperIdsInRow=0",
+    "guardian_invitation.created: 201/ok auditRows+1 stateTablesChanged=guardian_invitation(14->15) idem=true upperIdsInRow=0",
+    "guardian_invitation.approved: 200/ok auditRows+1 stateTablesChanged=guardian_invitation(16->16),guardian_student_relationship(13->14) idem=true upperIdsInRow=0",
+    "guardian_invitation.denied: 200/ok auditRows+1 stateTablesChanged=guardian_invitation(17->17) idem=true upperIdsInRow=0"
+   ]
+  },
+  "NF-26": {
+   "steps": [
+    {
+     "step": "UPPER id never yields a 5xx after a committed write (0)",
+     "verdict": "PASS",
+     "detail": ""
+    }
+   ]
+  },
+  "X": {
+   "steps": [
+    {
+     "step": "12 rounds x 6 race families: exactly one AU-3 row for the winner, losers write none, 0 5xx (0)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ],
+   "hist": {
+    "start": {
+     "200/ok,409/VERSION_CONFLICT rows=1": 2,
+     "200/ok,409/STALE_VERSION rows=1": 10
+    },
+    "confirm2": {
+     "200/ok,409/INVALID_TRANSITION rows=1": 12
+    },
+    "confirm-hold": {
+     "409/INVALID_TRANSITION,200/ok state=held rows=0": 11,
+     "200/ok,409/INVALID_TRANSITION state=handed_over rows=1": 1
+    },
+    "acc-deny": {
+     "200/ok,409/VERSION_CONFLICT pending_school_approval a=1 d=0": 12
+    },
+    "appr-deny": {
+     "200/ok,409/INVITATION_NOT_OPEN active p=1 d=0 rels=1": 11,
+     "409/INVITATION_NOT_OPEN,200/ok denied p=0 d=1 rels=0": 1
+    },
+    "appr2": {
+     "200/ok,409/INVITATION_NOT_OPEN p=1 rels=1": 12
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,37 @@
+# RUN 2026-11-23 22:29:03 CST probe=tests/security/p2-125s5/p2-125s5-rawrow.test.mts driver=pglite expect=fixed target=53a0e957 root=/workspace/rideguard-wt-backend-P2-123m/services/cloud-api prefix=rg_sec_p2125s
+RAW[pglite/fixed] opened pglite root=/workspace/rideguard-wt-backend-P2-123m/services/cloud-api
+RAW[pglite/fixed] W1 today before_state keys=id,release_commit_id,session_id,state,student_id,version,visit_id after_state keys=invalidatedVerificationIds,releaseCommitId,responsibleStaffId,state
+RAW[pglite/fixed] W1 return-to-class before_state today: ids/states/versions/nulls only, no contact/token value or core-denylist key (keys=7; free-text columns present in schema: hold_reason, retain_safe_disposition, hold_disposition; non-null today: none) => PASS {"id":"<uuid>","session_id":"<uuid>","student_id":"<uuid>","visit_id":"<uuid>","state":"release_authorized","version":2,"release_commit_id":"<uuid>"}
+RAW[pglite/fixed] W1 audit.reason carries client free text verbatim: true (C9 class, policy)
+RAW[pglite/fixed] W1 drift: rtc 200/ok; new column copied=false; hold_reason free text copied=false; retain_safe_disposition copied=false
+RAW[pglite/fixed] NF-27 return-to-class audit before_state is SELECT * (dismissalService.ts:984): a column added later, or a free-text column on the row, is copied into audit (newColumn=false, hold_reason=false) => PASS would C10 runtime guard catch s5_guardian_email? no
+RAW[pglite/fixed] W3 driver_verification.recorded audit.reason = client evidenceReference verbatim: true (len 67; contains email-like true, phone-like true)
+RAW[pglite/fixed] NF-28 driver verification evidenceReference (free text, no format/length/contact guard) is stored verbatim in audit_event.reason (verificationService.ts:107-121): true => FINDING 
+▶ P2-125s5 raw-SQL whole-row audit emitters [pglite/fixed]
+  ✔ W1/W3 return-to-class whole-row snapshot + verification evidenceReference (306.780144ms)
+RAW[pglite/fixed] W2 takeover 200/ok keys=actor_id,actor_role,delegation_id,guardian_user_id,id,recorded_at,source,student_id,visit_id driftColumnCopied=false guard26WouldRefuse=true
+RAW[pglite/fixed] W2 takeover: 200, explicit column list (no drift column, no contact/token value, no core-denylist key) keys=actor_id,actor_role,delegation_id,guardian_user_id,id,recorded_at,source,student_id,visit_id => PASS {"visitId":"ca09b3ed-d262-4e77-9229-cad165bd4edf","studentId":"44444444-4444-4444-8444-444444444404","partyType":"guardian","source":"guardian_takeover","grantRevived":false,"visitPartyId":"99d2b98d-8
+RAW[pglite/fixed] W4 rows=19 26-guard would refuse: guardian_arrival_confirm:guardianUserId ; visit_party.qr_validate_record:guardianUserId ; visit_party.guardian_takeover:guardian_user_id
+RAW[pglite/fixed] W4 core guard would refuse: none
+RAW[pglite/fixed] W4 core guard (26 minus guardianUserId/guardian_user_id/permissions) refuses no audit row written today (0) => PASS 
+RAW[pglite/fixed] BAD(0)=[]
+RAW[pglite/fixed] FINDINGS(1) exit 3 = known open finding(s), not a regression: ["NF-28 driver verification evidenceReference (free text, no format/length/contact guard) is stored verbatim in audit_event.reason (verificationService.ts:107-121): true: "]
+  ✔ W2 guardian takeover snapshot (explicit columns) (78.225698ms)
+  ✔ W4 all audit_event rows in this db vs runtime-26 and core guard (1.736372ms)
+✔ P2-125s5 raw-SQL whole-row audit emitters [pglite/fixed] (2367.951807ms)
+✖ tests/security/p2-125s5/p2-125s5-rawrow.test.mts (2610.725546ms)
+ℹ tests 4
+ℹ suites 1
+ℹ pass 3
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2617.190008
+
+✖ failing tests:
+
+test at tests/security/p2-125s5/p2-125s5-rawrow.test.mts:1:1
+✖ tests/security/p2-125s5/p2-125s5-rawrow.test.mts (2610.725546ms)
+  'test failed'
+# EXIT 1 2026-11-23 22:29:05 CST

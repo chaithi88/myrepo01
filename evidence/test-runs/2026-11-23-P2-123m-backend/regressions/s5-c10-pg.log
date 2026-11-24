@@ -1,0 +1,34 @@
+# RUN 2026-11-23 22:28:52 CST probe=tests/security/p2-125s5/p2-125s5-c10.test.mts driver=pg expect=fixed target=53a0e957 root=/workspace/rideguard-wt-backend-P2-123m/services/cloud-api prefix=rg_sec_p2125s2
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s2","file":"/workspace/rideguard-wt-backend-P2-123m/tests/security/p2-125s5/p2-125s5-c10.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55933,"urlHost":"127.0.0.1","urlPort":55933,"url":"postgresql://***:***@127.0.0.1:55933/rg_sec_p2125s2_9b6c9dc7807148a8","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55933,"current_database":"rg_sec_p2125s2_9b6c9dc7807148a8","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-24T04:28:52.482Z"}
+R2[pg/fixed] opened pg root=/workspace/rideguard-wt-backend-P2-123m/services/cloud-api
+R2[pg/fixed] U runtime list (26) equals p2-120g (26) and p2-120f (26) catalogs => PASS rt-only= cat-only=
+R2[pg/fixed] U 26 keys x 7 spellings x 4 shapes refused (0 misses) => PASS 
+R2[pg/fixed] U legal payloads pass => PASS 
+R2[pg/fixed] U error message is constant (no key, no value) => PASS 
+R2[pg/fixed] N near-miss keys NOT refused (26/26): phoneNumber,phone_e164,guardianPhone,emailAddress,guardianEmail,contactEmail,contact,delegateEmail,nonce,opaque,token,acceptTokenHashHex,claimTokenHash,qr,qrToken,presentationToken,displayName,guardianName,streetAddress,homeAddress,reasonText,revokeReason,notes,custody,licensePlate,evidenceReference
+R2[pg/fixed] N near-miss keys of forbidden data classes are not refused (exact normalised match only): 26/26 => FINDING phoneNumber,phone_e164,guardianPhone,emailAddress,guardianEmail,contactEmail,contact,delegateEmail,nonce,opaque,token,acceptTokenHashHex,claimTokenHash,qr,qrToken,presentationToken,displayName,guardianName,streetAddress,homeAddress,reasonText,revokeReason,notes,custody,licensePlate,evidenceReference
+R2[pg/fixed] V value-only leak under a legal key passes the guard: true (keys-only by design)
+R2[pg/fixed] E fail-closed e2e => N/A run with PROBE_C10_LEAK=1 against the leak mutant
+R2[pg/fixed] BAD(0)=[]
+R2[pg/fixed] FINDINGS(1) exit 3 = known open finding(s), not a regression: ["N near-miss keys of forbidden data classes are not refused (exact normalised match only): 26/26: phoneNumber,phone_e164,guardianPhone,emailAddress,guardianEmail,contactEmail,contact,delegateEmail,nonce,opaque,token,acceptTokenHashHex,claimTokenHash,qr,qrToken,presentationToken,displayName,guardianName,streetAddress,homeAddress,reasonText,revokeReason,notes,custody,licensePlate,evidenceReference"]
+▶ P2-125s5 C10 runtime denylist [pg/fixed]
+  ✔ U runtime list == catalog list; every key and variant refused, nested and in arrays; legal payload passes (12.623472ms)
+  ✔ N/V near-miss keys and value-only leaks (info) (0.56894ms)
+  ✔ E end-to-end fail-closed (mutant leaks email into session.started) (0.370902ms)
+✔ P2-125s5 C10 runtime denylist [pg/fixed] (329.638988ms)
+✖ tests/security/p2-125s5/p2-125s5-c10.test.mts (545.242824ms)
+ℹ tests 4
+ℹ suites 1
+ℹ pass 3
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 551.559324
+
+✖ failing tests:
+
+test at tests/security/p2-125s5/p2-125s5-c10.test.mts:1:1
+✖ tests/security/p2-125s5/p2-125s5-c10.test.mts (545.242824ms)
+  'test failed'
+# EXIT 1 2026-11-23 22:28:52 CST

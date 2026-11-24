@@ -121,8 +121,8 @@ function isUniqueViolation(err: unknown): boolean {
 async function waitForPriorIdempotency(
   db: DbClient,
   opts: { actorId: string; route: string; target: string; key: string; requestBody: unknown },
+  delays: number[] = [0, 10, 25, 50, 80, 120, 200, 300],
 ): Promise<{ status: number; body: unknown } | null> {
-  const delays = [0, 10, 25, 50, 80, 120, 200, 300];
   let prior: { status: number; body: unknown } | null = null;
   for (const ms of delays) {
     if (ms) await new Promise((r) => setTimeout(r, ms));
@@ -130,6 +130,32 @@ async function waitForPriorIdempotency(
     if (prior) return prior;
   }
   return prior;
+}
+
+function isDomainConflict(err: unknown): err is ApiError {
+  return err instanceof ApiError && err.statusCode === 409 && !String(err.code).startsWith('IDEMPOTENCY_');
+}
+
+/** Map a domain unique (no same-key idempotency record) to the existing 409 conflict code. */
+function conflictFromUnique(err: unknown): ApiError {
+  const e = err as { constraint?: unknown; message?: unknown } | null;
+  const blob = `${String(e?.constraint ?? '')} ${String(e?.message ?? '')}`;
+  if (/guardian_invitation_one_open/i.test(blob)) {
+    return new ApiError(409, 'INVITATION_OPEN', 'Open invitation already exists for this pair');
+  }
+  if (/student_dismissal_session_id_student_id|student_dismissal\.session_id,\s*student_dismissal\.student_id/i.test(blob)) {
+    return new ApiError(409, 'DISMISSAL_EXISTS', 'Student already has a dismissal record for this session (INV-01)');
+  }
+  if (/dismissal_session_one_operational_date|dismissal_session\.school_id,\s*dismissal_session\.school_date/i.test(blob)) {
+    return new ApiError(409, 'SESSION_DATE_ACTIVE', 'An active session already exists for this school date');
+  }
+  if (/import_job_committed_checksum/i.test(blob)) {
+    return new ApiError(409, 'IMPORT_ALREADY_COMMITTED', 'An import with this checksum is already committed');
+  }
+  if (/visit_party_visit_student|visit_party\.visit_id,\s*visit_party\.student_id/i.test(blob)) {
+    return new ApiError(409, 'VISIT_PARTY_CONFLICT', 'Visit party already exists for this student');
+  }
+  return new ApiError(409, 'CONFLICT', 'A conflicting row already exists');
 }
 
 /**
@@ -163,17 +189,22 @@ export async function createIdempotentInTx<T>(
     });
     return { status: opts.status, body: created, replay: false };
   } catch (err) {
-    // P2-123l NF-24 residual: the loser can hit a domain unique (invitation one-open, dismissal
-    // per student/session) before the idempotency ON CONFLICT, which used to surface as 500.
-    // Roll back (already aborted), wait for the winner's record, and replay it. A unique with
-    // no record for this key is left as-is (different-key conflict). No new advisory lock, so
-    // NF-20 student-lock-first ordering is unchanged.
-    if (!(err instanceof IdempotencyKeyTaken) && !isUniqueViolation(err)) throw err;
-    const prior = await waitForPriorIdempotency(db, opts);
+    // P2-123l/P2-123m: same-key losers can hit a domain unique OR a domain 409 (the winner
+    // committed and the READ COMMITTED pre-check sees the row before this request looks at
+    // idempotency again). Re-check beginIdempotent and replay / KEY_REUSE. Different-key
+    // uniques must not poll ~800 ms and must not surface as 500 — map them to the existing
+    // 409 conflict code immediately after a short peek. No new advisory lock (NF-20 order).
+    if (!(err instanceof IdempotencyKeyTaken) && !isUniqueViolation(err) && !isDomainConflict(err)) throw err;
+    // Same-key ON CONFLICT: the winner's record is expected; a short-to-medium wait is ok.
+    // Unique / domain 409: if the winner used this key, the row is already committed (visible),
+    // so a short peek is enough. A long poll is only wasted on genuine different-key conflicts.
+    const delays = err instanceof IdempotencyKeyTaken ? [0, 10, 25, 50, 80, 120, 200, 300] : [0, 10, 25];
+    const prior = await waitForPriorIdempotency(db, opts, delays);
     if (!prior) {
       if (err instanceof IdempotencyKeyTaken) {
         throw new ApiError(409, 'IDEMPOTENCY_CONFLICT', 'A concurrent request with this Idempotency-Key did not complete; retry');
       }
+      if (isUniqueViolation(err)) throw conflictFromUnique(err);
       throw err;
     }
     if(opts.beforeReplay)await opts.beforeReplay(prior.body);

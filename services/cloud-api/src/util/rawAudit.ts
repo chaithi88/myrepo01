@@ -84,7 +84,7 @@ export const RAW_AUDIT_EMITTER_ALLOWED_KEYS: Record<string, readonly string[]> =
     'visitId', 'studentId', 'guardianUserId', 'delegationId', 'actorId', 'actorRole', 'source',
   ],
   'release.reserve.after_state': ['reservationId', 'partyType', 'visitPartyId', 'studentId', 'visitId', 'delegationId', 'route'],
-  'release.commit.after_state': ['reservationId', 'partyType', 'visitPartyId', 'studentId', 'visitId', 'delegationId', 'route'],
+  'release.commit.after_state': ['reservationId', 'partyType', 'visitPartyId', 'studentId', 'visitId', 'delegationId', 'route', 'releaseCommitId', 'delegationVersion'],
   'driver_verification.recorded.before_state': [],
   'driver_verification.recorded.after_state': [],
   'hold_batch.before_state': [],

@@ -1,0 +1,151 @@
+{
+ "driver": "sqljs",
+ "expect": "fixed",
+ "root": "/workspace/rideguard-wt-backend-P2-123m/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "sumA": {
+   "t": {
+    "201/ok+201/ok rows=1 idem=1 aud=1 sameId=true": 8
+   },
+   "five": 0,
+   "dup": 0,
+   "idemBad": 0,
+   "mismatch": 0,
+   "audBad": 0,
+   "N": 8
+  },
+  "A": {
+   "steps": [
+    {
+     "step": "invitations same-key x2 (8): 5xxRounds=0 rows!=1=0 idem!=1=0 notBoth201SameId=0 createdAudit!=1=0",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "sumB": {
+   "t": {
+    "201/ok+201/ok visits=1 dis=1 idem=1 sameId=true": 8
+   },
+   "five": 0,
+   "dup": 0,
+   "idemBad": 0,
+   "mismatch": 0,
+   "N": 8
+  },
+  "B": {
+   "steps": [
+    {
+     "step": "visits same-key x2 (8): 5xxRounds=0 dupRounds=0 idem!=1=0 notBoth201SameId=0",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "C": {
+   "steps": [
+    {
+     "step": "seed invitation 201/ok",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "invitations same key + different note -> 409 IDEMPOTENCY_KEY_REUSE, no write",
+     "verdict": "PASS",
+     "detail": "409/IDEMPOTENCY_KEY_REUSE want 409/IDEMPOTENCY_KEY_REUSE",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "invitations same key + different guardian -> 409 IDEMPOTENCY_KEY_REUSE, no write",
+     "verdict": "PASS",
+     "detail": "409/IDEMPOTENCY_KEY_REUSE want 409/IDEMPOTENCY_KEY_REUSE",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "seed visit 201/ok",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "visits same key + different laneId -> 409 IDEMPOTENCY_KEY_REUSE, no write",
+     "verdict": "PASS",
+     "detail": "409/IDEMPOTENCY_KEY_REUSE want 409/IDEMPOTENCY_KEY_REUSE",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "concurrent same-key different-body x4 per route: exactly one 201 + one 409 key-reuse, 1 row, 0 5xx (bad=0)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "sumC": {
+   "t": {
+    "inv 201/ok+409/IDEMPOTENCY_KEY_REUSE rows=1": 4,
+    "vis 201/ok+409/IDEMPOTENCY_KEY_REUSE rows=1": 4
+   },
+   "bad": 0,
+   "M": 4
+  },
+  "D": {
+   "steps": [
+    {
+     "step": "seed invitation 201/ok",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "second open invitation, different key -> 409 INVITATION_OPEN, no write",
+     "verdict": "PASS",
+     "detail": "409/INVITATION_OPEN want 409/INVITATION_OPEN",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "seed visit 201/ok",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "second visit for the same student+session, different key -> 409 DISMISSAL_EXISTS, no write",
+     "verdict": "PASS",
+     "detail": "409/DISMISSAL_EXISTS want 409/DISMISSAL_EXISTS",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "concurrent different-key x8 per route: never both 2xx (masked=0), exactly 1 domain row (bad=0)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "sumD": {
+   "t": {
+    "inv 201/ok+409/INVITATION_OPEN rows=1": 8,
+    "vis 201/ok+409/DISMISSAL_EXISTS dis=1": 8
+   },
+   "masked": 0,
+   "five": 0,
+   "rowsBad": 0,
+   "lat": [],
+   "N": 8
+  },
+  "NF-24b": {
+   "steps": [
+    {
+     "step": "concurrent DIFFERENT-key conflict on POST /v1/invitations|/v1/visits returns 4xx, not 5xx (5xxRounds=0/16)",
+     "verdict": "PASS",
+     "detail": "loser latency ms []"
+    }
+   ]
+  }
+ }
+}

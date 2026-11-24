@@ -1,0 +1,44 @@
+# RUN 2026-11-23 22:28:41 CST probe=tests/security/p2-125s5/p2-125s5-au3.test.mts driver=pglite expect=fixed target=53a0e957 root=/workspace/rideguard-wt-backend-P2-123m/services/cloud-api prefix=rg_sec_p2125s2
+R2[pglite/fixed] opened pglite root=/workspace/rideguard-wt-backend-P2-123m/services/cloud-api
+R2[pglite/fixed] F ["session.started/insert: 500/INTERNAL changed=none","session.started/commit: 500/INTERNAL changed=none","dismissal.release_authorized/insert: 500/INTERNAL changed=none","dismissal.release_authorized/commit: 500/INTERNAL changed=none","dismissal.physical_handoff_confirmed/insert: 500/INTERNAL changed=none","dismissal.physical_handoff_confirmed/commit: 500/INTERNAL changed=none","guardian_invitation.created/insert: 500/INTERNAL changed=none","guardian_invitation.created/commit: 500/INTERNAL changed=none","guardian_invitation.accepted/insert: 500/INTERNAL changed=none","guardian_invitation.accepted/commit: 500/INTERNAL changed=none","guardian_invitation.approved/insert: 500/INTERNAL changed=none","guardian_invitation.approved/commit: 500/INTERNAL changed=none","guardian_invitation.denied/insert: 500/INTERNAL changed=none","guardian_invitation.denied/commit: 500/INTERNAL changed=none","guardian_invitation.updated/insert: 500/INTERNAL changed=none","guardian_invitation.updated/commit: 500/INTERNAL changed=none"]
+R2[pglite/fixed] F forced audit failure on 8 AU-3 events x insert+commit: 5xx, no state/idempotency/other-table change (0 violations) => PASS 
+▶ P2-125s5 AU-3 recheck [pglite/fixed]
+  ✔ F same transaction: forced audit failure (insert, and commit on pg/PGlite) leaves every table unchanged; control writes exactly 1 row (1161.624406ms)
+R2[pglite/fixed] R session.started refusal 409/VERSION_CONFLICT wrote=none
+R2[pglite/fixed] K session.started ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"status":"active","version":2,"schoolDate":"2035-01-07","mode":"STANDARD","policyRevision":1,"actorRole":"school_admin"}
+R2[pglite/fixed] R dismissal.release_authorized refusal 404/VISIT_NOT_FOUND wrote=none
+R2[pglite/fixed] K dismissal.release_authorized ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"state":"release_authorized","version":2,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"65fb5618-5ce7-4f5a-9fb8-04c72f8c0d05","releaseCommitId":"f811cfc0-84bd-427b-ae8e-a41f2070f4c6","mode":"STANDARD","actorRole":"rcc_operator"}
+R2[pglite/fixed] R dismissal.physical_handoff_confirmed refusal 409/RELEASE_COMMIT_MISMATCH wrote=none
+R2[pglite/fixed] K dismissal.physical_handoff_confirmed ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"state":"handed_over","version":3,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"58caaad9-d878-4698-95ba-02f52cf91426","releaseCommitId":"85dfc0f1-9dc1-420b-974f-a0a09a48e385","mode":"STANDARD","actorRole":"rcc_operator"}
+R2[pglite/fixed] R guardian_invitation.created refusal 404/STUDENT_NOT_FOUND wrote=none
+R2[pglite/fixed] K guardian_invitation.created ok=201/ok rows=1 replay=201/ok rowsAfterReplay=1 after={"state":"pending_school_approval","version":1,"expiresAt":"2026-12-01T04:28:45.048Z","actorRole":"school_admin"}
+R2[pglite/fixed] R guardian_invitation.accepted refusal 404/INVITATION_NOT_FOUND wrote=none
+R2[pglite/fixed] K guardian_invitation.accepted ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"state":"pending_school_approval","version":2,"accepted":true,"actorRole":"guardian"}
+R2[pglite/fixed] R guardian_invitation.approved refusal 409/VERSION_CONFLICT wrote=none
+R2[pglite/fixed] K guardian_invitation.approved ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"state":"active","version":3,"relationshipId":"acfc8dde-9f77-4516-8b06-269c8075345b","relationshipCreated":true,"actorRole":"school_admin"}
+R2[pglite/fixed] R guardian_invitation.denied refusal 409/VERSION_CONFLICT wrote=none
+R2[pglite/fixed] K guardian_invitation.denied ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"state":"denied","version":2,"actorRole":"school_admin"}
+R2[pglite/fixed] R guardian_invitation.updated refusal 404/IMPORT_NOT_FOUND wrote=none
+R2[pglite/fixed] K guardian_invitation.updated ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"state":"pending_school_approval","version":2,"actorRole":"school_admin"}
+R2[pglite/fixed] K 8 AU-3 events: exactly 1 row, exact p2-120g key sets, catalog reason, real actor, session_id (0) => PASS  seen={"session.started":1,"dismissal.release_authorized":1,"dismissal.physical_handoff_confirmed":1,"guardian_invitation.created":1,"guardian_invitation.accepted":1,"guardian_invitation.approved":1,"guardian_invitation.denied":1,"guardian_invitation.updated":1}
+R2[pglite/fixed] R refusals write nothing (full-DB snapshot) and same-key replays add no row (0) => PASS 
+R2[pglite/fixed] P no forbidden key (runtime 26 + widened), no token/hash/note/email/phone/name/deny-reason value (0) => PASS 
+  ✔ K/R/P: one row per success with catalog keys, reason, actor, session_id; refusals write nothing; replay writes no second row (648.783079ms)
+R2[pglite/fixed] C ["session.started: 200/ok auditRows+1 stateTablesChanged=dismissal_session(11->11) idem=true upperIdsInRow=0","dismissal.release_authorized: 409/NOT_ASSOCIATED auditRows+0 stateTablesChanged=none idem=false upperIdsInRow=0","dismissal.physical_handoff_confirmed: 409/RELEASE_COMMIT_MISMATCH auditRows+0 stateTablesChanged=none idem=false upperIdsInRow=0","guardian_invitation.created: 201/ok auditRows+1 stateTablesChanged=guardian_invitation(14->15) idem=true upperIdsInRow=0","guardian_invitation.approved: 200/ok auditRows+1 stateTablesChanged=guardian_invitation(16->16),guardian_student_relationship(13->14) idem=true upperIdsInRow=0","guardian_invitation.denied: 200/ok auditRows+1 stateTablesChanged=guardian_invitation(17->17) idem=true upperIdsInRow=0"]
+R2[pglite/fixed] C UPPER ids on 6 AU-3 routes: audit ids canonical; exactly one audit row iff the state changed; 4xx writes nothing (0) => PASS 
+R2[pglite/fixed] NF-26 UPPER id never yields a 5xx after a committed write (0) => PASS 
+  ✔ C canonical ids: UPPER path/body ids are refused without a row, or the row is canonical; audit row iff state changed (410.134483ms)
+R2[pglite/fixed] X {"start":{"200/ok,409/VERSION_CONFLICT rows=1":4},"confirm2":{"200/ok,409/VERSION_CONFLICT rows=1":4},"confirm-hold":{"200/ok,409/VERSION_CONFLICT state=handed_over rows=1":4},"acc-deny":{"200/ok,409/VERSION_CONFLICT pending_school_approval a=1 d=0":4},"appr-deny":{"200/ok,409/INVITATION_NOT_OPEN active p=1 d=0 rels=1":4},"appr2":{"200/ok,409/INVITATION_NOT_OPEN p=1 rels=1":4}}
+R2[pglite/fixed] X 4 rounds x 6 race families: exactly one AU-3 row for the winner, losers write none, 0 5xx (0) => PASS 
+R2[pglite/fixed] BAD(0)=[]
+  ✔ X races: exactly one row for the winner, 0 5xx (791.628742ms)
+✔ P2-125s5 AU-3 recheck [pglite/fixed] (4977.695004ms)
+ℹ tests 4
+ℹ suites 1
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5244.27714
+# EXIT 0 2026-11-23 22:28:46 CST

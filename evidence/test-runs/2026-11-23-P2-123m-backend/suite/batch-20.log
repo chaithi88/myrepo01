@@ -1,0 +1,77 @@
+P2-123m TALLY sqljs NF-24c invitations: 5xx=0/8 domain409=0 dups=0 mismatch=0
+▶ P2-123m s6 follow-up (sqljs)
+  ✔ NF-24c: same-key same-body invitations overlap replays (0 5xx, 0 domain 409, 1 row) (42.931935ms)
+P2-123m TALLY sqljs NF-24c visits: 5xx=0/8 domain409=0 dups=0 mismatch=0
+  ✔ NF-24c: same-key same-body visits overlap replays (0 5xx, 0 domain 409, 1 row) (56.858454ms)
+P2-123m TALLY sqljs NF-24c same-key-diff-body: bad=0/8 (inv+vis)
+  ✔ NF-24c: same-key different-body is 409 IDEMPOTENCY_KEY_REUSE (not INVITATION_OPEN / DISMISSAL_EXISTS), 1 row (31.747919ms)
+P2-123m TALLY sqljs NF-29 different-key: 5xx=0/16 masked=0 dups=0 wrongCode=0 nLosers=16 maxMs=39 p95=39 medMs=38 minMs=37
+  ✔ NF-29: different-key conflicts are 409 INVITATION_OPEN / DISMISSAL_EXISTS quickly, 0 5xx, 1 row (642.187694ms)
+  ✔ R-RAW-2: pin map, live emission, static routing, and denylist shapes (RA/RC/RD/RG/RH/RI) (26.615402ms)
+✔ P2-123m s6 follow-up (sqljs) (932.977221ms)
+P2-123m TALLY pglite NF-24c invitations: 5xx=0/8 domain409=0 dups=0 mismatch=0
+▶ P2-123m s6 follow-up (pglite)
+  ✔ NF-24c: same-key same-body invitations overlap replays (0 5xx, 0 domain 409, 1 row) (106.595074ms)
+P2-123m TALLY pglite NF-24c visits: 5xx=0/8 domain409=0 dups=0 mismatch=0
+  ✔ NF-24c: same-key same-body visits overlap replays (0 5xx, 0 domain 409, 1 row) (174.545352ms)
+P2-123m TALLY pglite NF-24c same-key-diff-body: bad=0/8 (inv+vis)
+  ✔ NF-24c: same-key different-body is 409 IDEMPOTENCY_KEY_REUSE (not INVITATION_OPEN / DISMISSAL_EXISTS), 1 row (122.592293ms)
+P2-123m TALLY pglite NF-29 different-key: 5xx=0/16 masked=0 dups=0 wrongCode=0 nLosers=16 maxMs=49 p95=49 medMs=48 minMs=47
+  ✔ NF-29: different-key conflicts are 409 INVITATION_OPEN / DISMISSAL_EXISTS quickly, 0 5xx, 1 row (868.14958ms)
+  ✔ R-RAW-2: pin map, live emission, static routing, and denylist shapes (RA/RC/RD/RG/RH/RI) (89.976173ms)
+✔ P2-123m s6 follow-up (pglite) (3436.160568ms)
+▶ P2-020a parentStatus mapping
+  ✔ maps domain states to Parent chips (0.616961ms)
+✔ P2-020a parentStatus mapping (118.082627ms)
+▶ P2-020a pickup-plan read gates
+  ✔ Avery reads Jordan plan for seed school date (14.478003ms)
+  ✔ list is relationship-gated — Avery does not see Alice (3.04342ms)
+  ✔ cross-school header denies Avery on Pine (1.837019ms)
+  ✔ unrelated student denied (1.312687ms)
+✔ P2-020a pickup-plan read gates (21.130814ms)
+▶ P2-020a pickup-plan change-request
+  ✔ demo-safe car→walker within cutoff applies immediately (8.884901ms)
+  ✔ bus method forces school review (no silent apply) (6.954039ms)
+  ✔ past cutoff → pending_school_review even for walker (2.520791ms)
+  ✔ Casey without request_plan_change is denied (2.119515ms)
+  ✔ school admin can approve pending review (5.579311ms)
+✔ P2-020a pickup-plan change-request (26.656878ms)
+▶ P2-020a delegation create/list/revoke + claim mint
+  ✔ Avery creates delegation with claimToken + parentStatus completed (6.967993ms)
+  ✔ list includes seed Jordan grant with parentStatus (1.48151ms)
+  ✔ revoke sets revoked + parentStatus revoked; claim fail-closed (7.79898ms)
+✔ P2-020a delegation create/list/revoke + claim mint (16.523986ms)
+▶ P2-020a expired fail-closed (lazy expire)
+  ✔ past window_end → expired on claim + reserve/commit (7.513029ms)
+✔ P2-020a expired fail-closed (lazy expire) (7.666524ms)
+▶ P2-020a integrated path smoke (seed Avery→Jordan)
+  ✔ Parent today + seed claim eligible + staff validate seed QR (8.440648ms)
+✔ P2-020a integrated path smoke (seed Avery→Jordan) (8.592397ms)
+▶ P2-048d past-owner approval separation (sqljs)
+  ✔ Security NEW-1 repro: owner reassigns the case away, then approves → 403 SELF_APPROVAL_FORBIDDEN, nothing written (24.942115ms)
+  ✔ owner at proposal time who reassigned before approving (owner taken from audit history) → 403 (15.438295ms)
+  ✔ legacy: create-time owner with no assignment audit before the proposal counts as owner from case creation → 403 (8.603588ms)
+  ✔ approve, then become owner, then ownership moves away → resolve gate SECONDARY_APPROVAL_STALE (P2-059c invalidation) (15.167657ms)
+  ✔ an owner only BEFORE the current proposal was created (never after) may approve (19.579364ms)
+  ✔ a new proposal resets the window: a past owner is forbidden for the old proposal but may approve the new one (13.815403ms)
+  ✔ legacy rows without state_version fall back to timestamps and still forbid a post-proposal owner (10.022583ms)
+  ✔ proposer / creator separation and role gates are unchanged (12.011244ms)
+✔ P2-048d past-owner approval separation (sqljs) (266.687103ms)
+▶ P2-048d past-owner approval separation (pglite)
+  ✔ Security NEW-1 repro: owner reassigns the case away, then approves → 403 SELF_APPROVAL_FORBIDDEN, nothing written (70.016838ms)
+  ✔ owner at proposal time who reassigned before approving (owner taken from audit history) → 403 (63.955722ms)
+  ✔ legacy: create-time owner with no assignment audit before the proposal counts as owner from case creation → 403 (31.960682ms)
+  ✔ approve, then become owner, then ownership moves away → resolve gate SECONDARY_APPROVAL_STALE (P2-059c invalidation) (79.276451ms)
+  ✔ an owner only BEFORE the current proposal was created (never after) may approve (88.396553ms)
+  ✔ a new proposal resets the window: a past owner is forbidden for the old proposal but may approve the new one (74.121655ms)
+  ✔ legacy rows without state_version fall back to timestamps and still forbid a post-proposal owner (30.899549ms)
+  ✔ proposer / creator separation and role gates are unchanged (62.762371ms)
+✔ P2-048d past-owner approval separation (pglite) (2631.444181ms)
+ℹ tests 41
+ℹ suites 10
+ℹ pass 41
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4669.916057

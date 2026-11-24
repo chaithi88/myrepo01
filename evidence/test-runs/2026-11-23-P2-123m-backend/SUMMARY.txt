@@ -1,0 +1,77 @@
+P2-123m Backend s6 follow-up — SUMMARY
+America/Chicago (UTC-6). Local only; no push/merge. Synthetic only.
+
+Worktree /workspace/rideguard-wt-backend-P2-123m  branch task/P2-123m-s6-followup
+Start base 3c6051847d0a1f6c27ff5ec007563b40573bceb1
+Worktree created 2026-11-23 22:12:58 CST
+npm ci 2026-11-23 22:13:01–22:13:22 CST (1078 packages, lockfile unchanged)
+Throwaway TCP pg 127.0.0.1:55933 user rg_p2123m cluster /tmp/pg-p2123m started 22:14:41 CST; 5432/55480/rideguard_cloud not used.
+
+SHAs
+  repro    ae7ed72ac95aeb1c913d5af73873725cc91e50d2  2026-11-23 22:15:25 CST
+  fix      3fb266de31a557b5b82a017f5fdab302d7a08f04  2026-11-23 22:17:27 CST
+  tallies  53a0e957aa08d7fcefa5f5d75eab0ccd4cdbfbc8  2026-11-23 22:18:22 CST  (diagnostic log lines only)
+  evidence/tip  08e727cf50968cd1dd4c03d38d35a844335b9fb1  (this commit)
+
+Official 3-driver before 22:15:29–22:16:39 CST  (RG_TEST_TCP_PG=1, CLOUD_DB_DRIVER unset)
+  36 tests / 30 pass / 6 fail / EXIT 1  duration 69870 ms
+  R-RAW-2 FAIL all 3: release.commit.after_state pin missing releaseCommitId
+  NF-24c invitations: sql.js/PGlite PASS; 123m pg 24/24 happened to PASS (flaky); 123l hardening pg FAIL INVITATION_OPEN
+  NF-24c visits: sql.js/PGlite PASS; 123m pg FAIL DISMISSAL_EXISTS 4/24
+  Same-key different-body PASS all 3 this window
+  NF-29 pg FAIL 5xx 81/96 loserMs~794–799 (test 65301 ms)
+
+Official 3-driver after 22:17:33–22:17:43 CST  fix 3fb266de  36 tests / 36 pass / 0 fail / EXIT 0
+  Tally supplement 22:18:08–22:18:18 CST:
+  pg NF-24c invitations 0/24 domain 409, 0 5xx, 1 row, both 201 same id
+  pg NF-24c visits      0/24 domain 409, 0 5xx, 1 row, both 201 same id
+  pg same-key diff-body 0/24 bad (12 inv + 12 vis): 201 + 409 IDEMPOTENCY_KEY_REUSE, 1 row
+  pg NF-29 different-key 0/96 5xx, 0 masked, 0 dups, 0 wrong codes; 96 losers min=39 med=41 p95=44 max=94 ms
+  123l hardening invitations/visits PASS on pg
+
+R-RAW mutant kill (Backend R-RAW-2 only; Security tests not edited; restored) 22:18:37–22:18:57 CST
+  M0_none                     exit=0 fail=0  PASS
+  RA_unpinned_key_rtc_after   exit=1 fail=2  KILLED  live holdReasonCopy
+  RC_no_recursion             exit=1 fail=2  KILLED  nested email
+  RD_bypass_writer            exit=1 fail=2  KILLED  unguarded INSERT visitService.ts
+  RG_no_normalize             exit=1 fail=2  KILLED  UPPER EMAIL
+  RH_outbox_unguarded         exit=1 fail=2  KILLED  outbox nested email
+  RI_no_json_string_walk      exit=1 fail=2  KILLED  json-string email
+
+tsc / contracts / domain / device-adapters 22:19:37–22:19:38 CST
+  typecheck @rideguard/cloud-api, domain, device-adapters  EXIT 0
+  contracts validate-schemas.mjs  passed=258 failed=0
+  domain 25/25/0  device-adapters 19/19/0
+
+Full sql.js+PGlite cloud-api suite in 32 batches of 2–3 files  22:19:42–22:22:04 CST
+  1584 tests, 1583 pass, 0 fail, 1 skip, SUITE_EXIT 0
+  Envelope with domain+device-adapters: 1628 tests, 1627 pass, 0 fail, 1 skip
+
+Security regressions unmodified  PROBE_EXPECT=fixed  PROBE_ROOT=this worktree/services/cloud-api
+  22:22:51–22:29:41 CST  prefixes rg_sec_p2125s (r2/s3/s5-rawrow/s6) and rg_sec_p2125s2 (s2/s4/s5)
+  NF-14 5/5/0  authz-revision 10/10/0  NF-18 24/24/0  NF-20 delegate 2/2/0
+  NF-21 repro 1/1/0  NF-20 races 16/16/0  P2-123e 5/5/0  NF-21 consistency 8/8/0
+  s4 NF-22 2/2/0  s4 NF-23 1/1/0
+  s5-ar 8/8/0  s5-c11 1/1/0  s5-inv-ar-terminal 2/2/0  s5-au3 4/4/0  s5-obs10 2/2/0
+  s6-nf24 4/4/0 all 3 drivers (pg A 24/24, B 24/24, C 12+12 KEY_REUSE, D 24+24 409, 5xxRounds=0/48)
+  s6-rraw 5/5/0 all 3 drivers (L live pin violations=0)
+  s6-nf25 3/3/0  s6-nf26 4/4/0  s6-nf27 2/2/0
+  Known-open only (Security tests not edited; not product regressions from this task):
+    s4-audit 6/5/1 EXIT 1  C9 Q-AUD-READ held
+    lazy-expiry 15/14/1 EXIT 1  same A1/A2/B2/B4/B5/B7/B9 as P2-123j
+    s5-c10 4/3/1 EXIT 1  N near-miss keys (exact normalised match only)
+    s5-rawrow 4/3/1 EXIT 1  NF-28 evidenceReference only (W1 RTC allowlist PASS)
+    s6-c11 7/6/1 EXIT 1  C11-OBS-1 Info (cased idempotency target); canonical C11 PASS
+
+NF-24c: domain-409 short peek + replay inside createIdempotentInTx; no new advisory lock (NF-20 order preserved).
+NF-29: map domain uniques to 409 after a short peek; different-key no ~800 ms poll and no 5xx.
+R-RAW-2: release.commit pin includes releaseCommitId + delegationVersion; live emission + denylist shapes kill RA/RC/RD/RG/RH/RI.
+
+Out of scope left untouched: NF-28, C9, C11-OBS-1, migrations, contracts, roles, routes, Security/QA/state-machine tests, demo ports, rideguard_cloud.
+
+Teardown 2026-11-23 22:32:39 CST
+  pg_ctl -m fast stop on /tmp/pg-p2123m/cluster; directory removed; port 55933 closed.
+  5432 and 55480 were not listening at teardown and were not touched (55480 had been listening at setup and was left alone).
+  Embedded pg source manifest after == before (UNCHANGED, 1023 files).
+  Credential scan of this evidence tree + handoff: 0 hits (230 files).
+  /tmp helper scripts removed. Worktree node_modules removed after the evidence commit.

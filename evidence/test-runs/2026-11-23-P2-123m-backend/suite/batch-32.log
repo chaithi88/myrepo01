@@ -1,0 +1,80 @@
+▶ P2-042f (sqljs)
+  ▶ 1. rejected visit resolve changes nothing (Security P2-045s obs e)
+    ✔ P2-045s "rebind bypass": queued disassociated visit, correct version + selectedVehicleId → 409 INVALID_TRANSITION, nothing changes, batching stays blocked, no signal (113.137941ms)
+    ✔ P2-045s "re-bind attempt": stale expectedVersion + selectedVehicleId → 409 VERSION_CONFLICT, nothing changes (43.635328ms)
+    ✔ stale version on a needs_resolution visit with selectedVehicleId leaves vehicle/family unset (4.41131ms)
+    ✔ a forced failure inside the resolve transaction rolls back the vehicle re-link and version bump (5.760302ms)
+    ✔ a valid resolve with selectedVehicleId still links vehicle/family and bumps the version once (4.6091ms)
+  ✔ 1. rejected visit resolve changes nothing (Security P2-045s obs e) (172.48773ms)
+  ▶ 2. VISIT_DISASSOCIATED keyed on the disassociation record
+    ✔ a disassociated visit stays blocked even if vehicle/family are repopulated (43.400386ms)
+    ✔ a queued visit with no vehicle/family and no disassociation record is not misclassified (9.52787ms)
+  ✔ 2. VISIT_DISASSOCIATED keyed on the disassociation record (53.227116ms)
+  ▶ 3. B1 gate inside the resolve write transaction
+    ✔ the gate reads and the resolve writes run inside one transaction (16.069451ms)
+    ✔ an approval invalidation racing the resolve cannot land between gate check and write (11.319801ms)
+    ✔ after invalidation, resolve is rejected with SECONDARY_APPROVAL_STALE and nothing changes (10.291897ms)
+    ✔ a forced failure after the gate passes rolls back the gate-protected resolve entirely (17.016428ms)
+  ✔ 3. B1 gate inside the resolve write transaction (55.141434ms)
+  ▶ 4. visit already in a batch → 409 VISIT_ALREADY_BATCHED
+    ✔ second batch for the same visit, Security sequence (visit placed in a batch while queued), and duplicate ids (124.480259ms)
+  ✔ 4. visit already in a batch → 409 VISIT_ALREADY_BATCHED (124.8009ms)
+  ▶ 5. shared connection: other call chains do not see, join, or roll back with an open tx
+    ✔ outside reads/writes/transactions wait for the open transaction and are independent of its rollback (3.166069ms)
+    ✔ concurrent API requests during an open transaction complete correctly afterwards (5.073786ms)
+  ✔ 5. shared connection: other call chains do not see, join, or roll back with an open tx (8.510664ms)
+✔ P2-042f (sqljs) (534.952762ms)
+▶ P2-042f (pglite)
+  ▶ 1. rejected visit resolve changes nothing (Security P2-045s obs e)
+    ✔ P2-045s "rebind bypass": queued disassociated visit, correct version + selectedVehicleId → 409 INVALID_TRANSITION, nothing changes, batching stays blocked, no signal (141.463228ms)
+    ✔ P2-045s "re-bind attempt": stale expectedVersion + selectedVehicleId → 409 VERSION_CONFLICT, nothing changes (84.757803ms)
+    ✔ stale version on a needs_resolution visit with selectedVehicleId leaves vehicle/family unset (20.486347ms)
+    ✔ a forced failure inside the resolve transaction rolls back the vehicle re-link and version bump (27.423648ms)
+    ✔ a valid resolve with selectedVehicleId still links vehicle/family and bumps the version once (19.233349ms)
+  ✔ 1. rejected visit resolve changes nothing (Security P2-045s obs e) (294.042014ms)
+  ▶ 2. VISIT_DISASSOCIATED keyed on the disassociation record
+    ✔ a disassociated visit stays blocked even if vehicle/family are repopulated (93.165284ms)
+    ✔ a queued visit with no vehicle/family and no disassociation record is not misclassified (25.899735ms)
+  ✔ 2. VISIT_DISASSOCIATED keyed on the disassociation record (119.462517ms)
+  ▶ 3. B1 gate inside the resolve write transaction
+    ✔ the gate reads and the resolve writes run inside one transaction (64.818727ms)
+    ✔ an approval invalidation racing the resolve cannot land between gate check and write (65.519806ms)
+    ✔ after invalidation, resolve is rejected with SECONDARY_APPROVAL_STALE and nothing changes (50.519841ms)
+    ✔ a forced failure after the gate passes rolls back the gate-protected resolve entirely (85.012649ms)
+  ✔ 3. B1 gate inside the resolve write transaction (266.397477ms)
+  ▶ 4. visit already in a batch → 409 VISIT_ALREADY_BATCHED
+    ✔ second batch for the same visit, Security sequence (visit placed in a batch while queued), and duplicate ids (153.965328ms)
+  ✔ 4. visit already in a batch → 409 VISIT_ALREADY_BATCHED (154.271254ms)
+  ▶ 5. shared connection: other call chains do not see, join, or roll back with an open tx
+    ✔ outside reads/writes/transactions wait for the open transaction and are independent of its rollback (9.010504ms)
+    ✔ concurrent API requests during an open transaction complete correctly afterwards (25.91016ms)
+  ✔ 5. shared connection: other call chains do not see, join, or roll back with an open tx (35.257934ms)
+✔ P2-042f (pglite) (2888.898683ms)
+▶ P2-042f item 5 (pg adapter, fake pool)
+  ✔ outside queries use the pool, concurrent transactions get their own client, nested joins (0.853841ms)
+  ✔ error type sanity (0.098254ms)
+✔ P2-042f item 5 (pg adapter, fake pool) (1.065767ms)
+▶ P2-077b list visit-student guardians (sqljs)
+  ✔ lists linked active guardians (names only); unlinked/expired/future excluded; restricted is opaque "See office" (15.425064ms)
+  ✔ enhanced_verifier allowed; other roles → 403 ROLE_DENIED; nothing written (8.172455ms)
+  ✔ arrivalConfirmed / partyRecorded before and after a POST; delegate party → partyRecorded delegate (11.748027ms)
+  ✔ confirmable agrees with the real POST outcome for every guardian state (none / guardian party / delegate party) (57.218295ms)
+  ✔ cross-school / wrong visit or student / state errors use the contract codes; nothing written (7.052801ms)
+  ✔ GET writes nothing (repeated calls, all states) (3.888447ms)
+✔ P2-077b list visit-student guardians (sqljs) (233.790413ms)
+▶ P2-077b list visit-student guardians (pglite)
+  ✔ lists linked active guardians (names only); unlinked/expired/future excluded; restricted is opaque "See office" (15.349638ms)
+  ✔ enhanced_verifier allowed; other roles → 403 ROLE_DENIED; nothing written (26.868273ms)
+  ✔ arrivalConfirmed / partyRecorded before and after a POST; delegate party → partyRecorded delegate (36.295004ms)
+  ✔ confirmable agrees with the real POST outcome for every guardian state (none / guardian party / delegate party) (250.229138ms)
+  ✔ cross-school / wrong visit or student / state errors use the contract codes; nothing written (31.049665ms)
+  ✔ GET writes nothing (repeated calls, all states) (22.645258ms)
+✔ P2-077b list visit-student guardians (pglite) (2354.104828ms)
+ℹ tests 42
+ℹ suites 15
+ℹ pass 42
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3814.342578

@@ -1,0 +1,38 @@
+# RUN 2026-11-23 22:29:25 CST probe=tests/security/p2-125s6/p2-125s6-nf25.test.mts driver=pg expect=fixed target=53a0e957 root=/workspace/rideguard-wt-backend-P2-123m/services/cloud-api prefix=rg_sec_p2125s
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s","file":"/workspace/rideguard-wt-backend-P2-123m/tests/security/p2-125s6/p2-125s6-nf25.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55933,"urlHost":"127.0.0.1","urlPort":55933,"url":"postgresql://***:***@127.0.0.1:55933/rg_sec_p2125s_cde3fce1ff4e4cce","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55933,"current_database":"rg_sec_p2125s_cde3fce1ff4e4cce","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-24T04:29:25.515Z"}
+NF25[pg/fixed] opened pg root=/workspace/rideguard-wt-backend-P2-123m/services/cloud-api
+NF25[pg/fixed] S1 revoke 200/ok -> grant {"state":"revoked","rev":2} => PASS 
+NF25[pg/fixed] S1 revoked grant, verify revision omitted: 403/AUTHORIZATION_INVALID want 403 AUTHORIZATION_INVALID, no write (diff=none) => PASS {"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mwu73thx_f0zpic"}
+NF25[pg/fixed] S1 revoked grant, verify revision 1: 403/AUTHORIZATION_INVALID want 403 AUTHORIZATION_INVALID, no write (diff=none) => PASS {"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mwu73tit_ufcngl"}
+NF25[pg/fixed] S1 revoked grant, verify revision 2: 403/AUTHORIZATION_INVALID want 403 AUTHORIZATION_INVALID, no write (diff=none) => PASS {"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mwu73tjf_vjpera"}
+NF25[pg/fixed] S2 state=expired grant, verify revision omitted: 403/AUTHORIZATION_INVALID want 403 AUTHORIZATION_INVALID, no write (diff=none) => PASS {"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mwu73tkw_em7feg"}
+NF25[pg/fixed] S2 state=expired grant, verify revision 1: 403/AUTHORIZATION_INVALID want 403 AUTHORIZATION_INVALID, no write (diff=none) => PASS {"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mwu73tlk_itdnea"}
+NF25[pg/fixed] S3 window ended (state was active) -> 403/AUTHORIZATION_INVALID diff= grant after={"state":"active","rev":1}
+NF25[pg/fixed] S3 window-ended grant (lazy expiry) -> 4xx refusal, no driver_verification/audit row (403/AUTHORIZATION_INVALID; diff=none) => PASS {"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mwu73tmb_ljs27m"}
+NF25[pg/fixed] S4 consumed grant ({"state":"consumed","rev":1}) verify omitted -> 201 stored/echo 1 (201/ok stored=1 echo=1) => PASS 
+NF25[pg/fixed] S4 consumed grant verify sent 1 -> 201 (201/ok) => PASS 
+NF25[pg/fixed] S4 consumed -> verify -> handoff 200/ok 200 => PASS 
+NF25[pg/fixed] S5 info: commit -> revoke 200/ok revocationStatus=already_committed grant={"state":"consumed","rev":1} -> verify 201/ok diff=audit_event(14->15),driver_verification(3->4),idempotency_record(15->16)
+NF25[pg/fixed] S5 committed-then-revoke: verify is either 403 no-write (grant terminal) or 201 rev 1 (grant still consumed), never 5xx, never a stored revision > 1 => PASS 
+NF25[pg/fixed] S6 consumed-then-terminal (revoked, rev 2) grant, verify omitted: 403/AUTHORIZATION_INVALID want 403 AUTHORIZATION_INVALID, no write (diff=none) => PASS {"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mwu73tpj_b36dxv"}
+▶ P2-125s6 NF-25 [pg/fixed]
+  ✔ S1-S6 sequential refusals and the consumed positive path (359.002571ms)
+NF25[pg/fixed] RACE-revoke tally {"revoke-first+0ms sent=omit v=201/ok x=200/ok":4,"verify-first+1ms sent=omit v=403/AUTHORIZATION_INVALID x=200/ok":5,"revoke-first+2ms sent=1 v=201/ok x=200/ok":4,"verify-first+4ms sent=1 v=403/AUTHORIZATION_INVALID x=200/ok":5,"revoke-first+8ms sent=omit v=201/ok x=200/ok":5,"verify-first+12ms sent=omit v=403/AUTHORIZATION_INVALID x=200/ok":5,"revoke-first+0ms sent=1 v=201/ok x=200/ok":2,"verify-first+1ms sent=1 v=201/ok x=200/ok":1,"revoke-first+2ms sent=omit v=201/ok x=200/ok":5,"verify-first+4ms sent=omit v=403/AUTHORIZATION_INVALID x=200/ok":5,"revoke-first+8ms sent=1 v=201/ok x=200/ok":5,"verify-first+12ms sent=1 v=403/AUTHORIZATION_INVALID x=200/ok":5,"verify-first+1ms sent=1 v=403/AUTHORIZATION_INVALID x=200/ok":4,"revoke-first+2ms sent=1 v=403/AUTHORIZATION_INVALID x=200/ok":1,"revoke-first+0ms sent=1 v=403/AUTHORIZATION_INVALID x=200/ok":3,"revoke-first+0ms sent=omit v=403/AUTHORIZATION_INVALID x=200/ok":1}
+NF25[pg/fixed] RACE-revoke verify vs revoke x60: 5xx=0; rows match response (bad=0); verify201=26 refused=34 => PASS 
+NF25[pg/fixed] RACE-revoke NF-25: no 201 stores/echoes a revision other than the live grant's 1 (0/26) => PASS 
+  ✔ RACE-R verify vs revoke (1275.782684ms)
+NF25[pg/fixed] RACE-expire tally {"expire-first+0ms sent=omit v=403/AUTHORIZATION_INVALID x=200/?":2,"verify-first+1ms sent=omit v=403/AUTHORIZATION_INVALID x=200/?":2,"expire-first+2ms sent=1 v=403/AUTHORIZATION_INVALID x=200/?":2,"verify-first+4ms sent=1 v=403/AUTHORIZATION_INVALID x=200/?":2,"expire-first+8ms sent=omit v=201/ok x=200/?":2,"verify-first+12ms sent=omit v=403/AUTHORIZATION_INVALID x=200/?":2,"expire-first+0ms sent=1 v=403/AUTHORIZATION_INVALID x=200/?":2,"verify-first+1ms sent=1 v=403/AUTHORIZATION_INVALID x=200/?":2,"expire-first+2ms sent=omit v=403/AUTHORIZATION_INVALID x=200/?":2,"verify-first+4ms sent=omit v=403/AUTHORIZATION_INVALID x=200/?":2,"expire-first+8ms sent=1 v=201/ok x=200/?":2,"verify-first+12ms sent=1 v=403/AUTHORIZATION_INVALID x=200/?":2}
+NF25[pg/fixed] RACE-expire verify vs expire x24: 5xx=0; rows match response (bad=0); verify201=4 refused=20 => PASS 
+NF25[pg/fixed] RACE-expire NF-25: no 201 stores/echoes a revision other than the live grant's 1 (0/4) => PASS 
+NF25[pg/fixed] BAD(0)=[]
+  ✔ RACE-E verify vs expire (456.765412ms)
+✔ P2-125s6 NF-25 [pg/fixed] (2399.448194ms)
+ℹ tests 3
+ℹ suites 1
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2630.694765
+# EXIT 0 2026-11-23 22:29:27 CST

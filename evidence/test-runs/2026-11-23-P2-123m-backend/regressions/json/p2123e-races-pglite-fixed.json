@@ -1,0 +1,98 @@
+{
+ "driver": "pglite",
+ "expect": "fixed",
+ "root": "/workspace/rideguard-wt-backend-P2-123m/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "rtcfirst2": {
+   "tally": {
+    "rtc=200 verify201=0 verify403=1 other=0": 24
+   },
+   "barrier": {
+    "releasedWhileRtcResponseOutstanding=no": 24
+   },
+   "badRounds": 0
+  },
+  "P2123eRace": {
+   "steps": [
+    {
+     "step": "rtcfirst2 (RTC FIRST, 24x2): no 2xx after RTC, all 403, no 5xx/40P01/hang, losers write nothing: all rounds hold outcomes={\"rtc=200 verify201=0 verify403=1 other=0\":24} barrier={\"releasedWhileRtcResponseOutstanding=no\":24}",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "rtcfirst3 (RTC FIRST, 12x3): no 2xx after RTC, all 403, no 5xx/40P01/hang, losers write nothing: all rounds hold outcomes={\"rtc=200 verify201=0 verify403=2 other=0\":12} barrier={\"releasedWhileRtcResponseOutstanding=no\":12}",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "mixed2 (unforced, 24x2): no 5xx/40P01/hang, writes == accepted verifies, end state returned: all rounds hold outcomes={\"rtc=200 verify201=0 verify403=1 other=0\":18,\"rtc=200 verify201=1 verify403=0 other=0\":6} ",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "mixed3 (unforced, 12x3): no 5xx/40P01/hang, writes == accepted verifies, end state returned: all rounds hold outcomes={\"rtc=200 verify201=1 verify403=1 other=0\":2,\"rtc=200 verify201=0 verify403=2 other=0\":5,\"rtc=200 verify201=2 verify403=0 other=0\":5} ",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "rtcfirst3": {
+   "tally": {
+    "rtc=200 verify201=0 verify403=2 other=0": 12
+   },
+   "barrier": {
+    "releasedWhileRtcResponseOutstanding=no": 12
+   },
+   "badRounds": 0
+  },
+  "mixed2": {
+   "tally": {
+    "rtc=200 verify201=0 verify403=1 other=0": 18,
+    "rtc=200 verify201=1 verify403=0 other=0": 6
+   },
+   "barrier": {},
+   "badRounds": 0
+  },
+  "mixed3": {
+   "tally": {
+    "rtc=200 verify201=1 verify403=1 other=0": 2,
+    "rtc=200 verify201=0 verify403=2 other=0": 5,
+    "rtc=200 verify201=2 verify403=0 other=0": 5
+   },
+   "barrier": {},
+   "badRounds": 0
+  },
+  "P2123eReplay": {
+   "steps": [
+    {
+     "step": "replay of ORIGINAL verification key after return-to-class -> 4xx (not a cached 201 success), no write (observed 403/AUTHORIZATION_INVALID; tables changed: none)",
+     "verdict": "PASS",
+     "detail": "403/AUTHORIZATION_INVALID changed=",
+     "expectGapAtControl": true
+    },
+    {
+     "step": "original key with a DIFFERENT person -> 4xx, no write (observed 409/IDEMPOTENCY_KEY_REUSE; changed: none)",
+     "verdict": "PASS",
+     "detail": "409/IDEMPOTENCY_KEY_REUSE",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay of the ORIGINAL handoff key after return-to-class is not a cached success (observed 409/RESERVATION_EXPIRED; changed: none)",
+     "verdict": "PASS",
+     "detail": "409/RESERVATION_EXPIRED"
+    },
+    {
+     "step": "nothing revived or relabeled by the replays: grant consumed, no live commit, dismissal expected, party still the delegate",
+     "verdict": "PASS",
+     "detail": "{\"grant\":{\"state\":\"consumed\"},\"res\":{\"c\":null,\"i\":\"a13cd0e9-4d32-4a83-a1af-f243688bc9a9\"},\"st\":\"expected\",\"party\":[{\"guardian_user_id\":null,\"delegation_id\":\"c5597862-6758-4698-8ef2-185a4973f3d0\"}]}",
+     "expectGapAtControl": false
+    }
+   ]
+  }
+ }
+}

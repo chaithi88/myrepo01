@@ -1,0 +1,150 @@
+{
+ "driver": "pg",
+ "expect": "fixed",
+ "root": "/workspace/rideguard-wt-backend-P2-123m/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "static": {
+   "writers": [
+    "util/auditEvent.ts:89:audit_event",
+    "util/rawAudit.ts:190:audit_event",
+    "util/rawAudit.ts:210:outbox_event",
+    "util/rawAudit.ts:228:outbox_event"
+   ],
+   "unguarded": [],
+   "rawAuditCalls": 17,
+   "rawOutboxCalls": 3,
+   "callSites": [
+    "services/authorizationProtocolService.ts:388",
+    "services/authorizationProtocolService.ts:1092",
+    "services/batchService.ts:674",
+    "services/dismissalService.ts:150",
+    "services/dismissalService.ts:989",
+    "services/exceptionsService.ts:1097",
+    "services/exceptionsService.ts:1636",
+    "services/exceptionsService.ts:1877",
+    "services/exceptionsService.ts:2088",
+    "services/exceptionsService.ts:2632",
+    "services/exceptionsService.ts:2661",
+    "services/guardianArrivalService.ts:204",
+    "services/guardianArrivalService.ts:423",
+    "services/pickupPlanService.ts:297",
+    "services/sessionService.ts:87",
+    "services/sessionService.ts:701",
+    "services/sessionService.ts:887",
+    "services/sessionService.ts:1017",
+    "services/verificationService.ts:110",
+    "services/visitService.ts:706"
+   ]
+  },
+  "S": {
+   "steps": [
+    {
+     "step": "0 unguarded raw audit_event/outbox_event writers outside util/rawAudit.ts + util/auditEvent.ts (0: )",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "17 insertRawAuditEvent + 3 insertRawOutboxEvent call sites (17 + 3)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "RTC audit uses snapshotReturnToClassBefore and no JSON.stringify(row) remains in dismissalService.ts",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "K": {
+   "steps": [
+    {
+     "step": "AU catalog 26 keys incl. guardianUserId/guardian_user_id/permissions (26)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "core = 26 minus exactly {guardianUserId, guardian_user_id, permissions} = 23 (23; exempt=guardianUserId,guardian_user_id,permissions)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "dynamicBad": [],
+  "D": {
+   "steps": [
+    {
+     "step": "all 115 forbidden-key cases rejected (ForbiddenCoreAuditPayloadError, constant message, 0 rows incl. a legal row earlier in the same tx) bad=0",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "legal guardian_user_id / guardianUserId / permissions accepted (audit +1, outbox +1; errs none/none)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "info": {
+   "nearMissAccepted": true,
+   "nestedJsonStringAccepted": true,
+   "rawStringAccepted": true
+  },
+  "A": {
+   "steps": [
+    {
+     "step": "assertNoForbiddenAuditPayload refuses guardianUserId, guardian_user_id, permissions (nested too)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "live": {
+   "flows": [
+    "arrival 200/ok",
+    "reserve 200/ok",
+    "commit 200/ok",
+    "verify 201/ok",
+    "handoff 200/ok",
+    "rtc 200/ok",
+    "resD 200/ok",
+    "commitD 200/ok"
+   ],
+   "seen": {
+    "s6_probe": 7,
+    "create_session": 1,
+    "session.started": 1,
+    "guardian_arrival_confirm": 1,
+    "release.reserve": 2,
+    "release.commit": 2,
+    "driver_verification.recorded": 1,
+    "dismissal.release_authorized": 1,
+    "dismissal_return_to_class": 1,
+    "visit_party.qr_validate_record": 1
+   },
+   "out": [],
+   "unpinnedActions": [
+    "s6_probe",
+    "session.started",
+    "dismissal.release_authorized"
+   ]
+  },
+  "R-RAW-2": {
+   "steps": [
+    {
+     "step": "live: every object-shaped before/after of a pinned raw emitter uses only its pinned keys (violations=0); no product test compares live emitter keys to RAW_AUDIT_EMITTER_ALLOWED_KEYS",
+     "verdict": "PASS",
+     "detail": ""
+    }
+   ]
+  }
+ }
+}
