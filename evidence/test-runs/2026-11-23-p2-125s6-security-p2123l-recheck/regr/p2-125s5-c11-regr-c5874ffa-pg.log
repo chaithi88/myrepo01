@@ -1,0 +1,19 @@
+# RUN 2026-11-23 21:48:48 CST probe=tests/security/p2-125s5/p2-125s5-c11.test.mts driver=pg expect=fixed target=1881a7b0 root=/workspace/rideguard-wt-security-p2125s6/services/cloud-api
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s2","file":"/workspace/rideguard-wt-security-p2125s6/tests/security/p2-125s5/p2-125s5-c11.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55897,"urlHost":"127.0.0.1","urlPort":55897,"url":"postgresql://rgsec:***@127.0.0.1:55897/rg_sec_p2125s2_c6cbfc5cd86d4073","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55897,"current_database":"rg_sec_p2125s2_c6cbfc5cd86d4073","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-24T03:48:49.397Z"}
+R2[pg/fixed] opened pg root=/workspace/rideguard-wt-security-p2125s6/services/cloud-api
+R2[pg/fixed] C11 actions: resP UPPER 200/ok | commitP UPPER rid 200/ok | resD lower 200/ok | commitD UPPER del+rid 422/VALIDATION | commitD lower 200/ok | resD UPPER body 409/STUDENT_MISMATCH | resD UPPER path del + UPPER visit 409/VISIT_MISMATCH; new audit rows=8 release.*=4 [release.reserve/guardian,release.commit/guardian,release.reserve/delegate,release.commit/delegate]
+R2[pg/fixed] C11 no UPPER-case UUID in any new audit row (entity_id/before/after) (0) => PASS []
+R2[pg/fixed] C11 release.* audit rows carry the canonical lower-case student id (4/4) => PASS [{"action":"release.reserve","entity_id":"66d4795c-89f9-41e2-9aeb-36946b8864ec","before_state":null,"after_state":"{\"reservationId\":\"66d4795c-89f9-41e2-9aeb-36946b8864ec\",\"partyType\":\"guardian\",\"visitPartyId\":\"540b41fe-633e-45e5-9f2c-1024b87b8817\",\"studentId\":\"abcdefab-cdef-4abc-8def-abcdefabcd05\",\"visitId\":\"1623ecfc-8a81-470c-9f2b-d0c6926f68d9\"}"},{"action":"release.commit","entity_id":"66d4795c-89f9-41e2-9aeb-36946b8864ec","before_state":null,"after_state":"{\"reservationId\":\"66d4795c-89f9-41e2-9aeb-36946b8864ec\",\"releaseCommitId\":\"64a9b23d-4e4e-4a7a-a1c9-0bf6052446
+R2[pg/fixed] BAD(0)=[]
+▶ P2-125s5 C11 canonical audit ids [pg/fixed]
+  ✔ C11: UPPER-case client ids (path/body) never land in audit_event; every reserve/commit audit uses canonical ids (85.807188ms)
+✔ P2-125s5 C11 canonical audit ids [pg/fixed] (360.098806ms)
+ℹ tests 1
+ℹ suites 1
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 616.831369
+# EXIT 0 2026-11-23 21:48:49 CST

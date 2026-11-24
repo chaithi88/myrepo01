@@ -1,0 +1,24 @@
+# RUN 2026-11-23 21:55:01 CST probe=tests/security/p2-125s3/p2-125s3-lockstress.test.mts driver=sqljs expect=fixed target=1881a7b0 root=/workspace/rideguard-wt-security-p2125s6/services/cloud-api
+S3LK[sqljs/fixed] opened sqljs root=/workspace/rideguard-wt-security-p2125s6/services/cloud-api
+S3LK[sqljs/fixed] hex student X=abcdefab-cdef-4abc-8def-abcdefabcd01 UPPER=ABCDEFAB-CDEF-4ABC-8DEF-ABCDEFABCD01
+S3LK[sqljs/fixed] STRESS rounds=180 hangs=0 invariantViolations=0 5xxOr40P01Rounds=0
+S3LK[sqljs/fixed] NF20 s3 stress 180 rounds incl reserve/takeover: 0 5xx / 0 40P01 (rounds=0) => PASS 
+S3LK[sqljs/fixed] STRESS s3 stress invariants rounds=180 (>=160) hangs=0 => PASS 
+▶ P2-125s3 lock stress incl. reserve/takeover + lock-key derivation (sqljs, fixed) STRESS=180
+  ✔ mixed crossed-order stress >= 160 rounds: k0 authorized(RTC/confirm/hold/commitReplay/neutralReserve lower+UPPER/verify/takeover) k1 live delegate(reserveD lower+UPPER, neutralReserve, verify, QR replay, takeover, hold) (2726.28273ms)
+S3LK[sqljs/fixed] KEY sequential after RTC(200/ok): UPPER reserve=200/ok lower reserve=200/ok
+S3LK[sqljs/fixed] NF20 lock-key UPPER races 24: 0 5xx/40P01 (rounds=0) => PASS 
+S3LK[sqljs/fixed] KEY lock-key UPPER races invariants (0 violations) => PASS 
+S3LK[sqljs/fixed] TALLY {"k0":{"hold final=held rN=409 rNU=409 tk=404":31,"rtc final=expected rN=200 rNU=409 tk=404":3,"confirm final=handed_over rN=409 rNU=409 tk=404":28,"rtc final=expected rN=200 rNU=200 tk=404":22,"rtc final=expected rN=409 rNU=409 tk=404":4,"rtc final=expected rN=409 rNU=200 tk=404":2},"k1":{"hold=200 qr=200 reserveD=200 reserveDUPPER=200 reserveN=200 takeover=409 verify=201":90},"key":{"reserveNUPPER rtc=200/ok other=200/ok final=expected reservations=2":9,"takeoverUPPER rtc=200/ok other=404/NOT_FOUND final=expected reservations=1":12,"reserveNUPPER rtc=200/ok other=409/ALREADY_CONSUMED final=expected reservations=1":3}}
+S3LK[sqljs/fixed] BAD(0)=[]
+  ✔ lock-key derivation: UPPER-case studentId on reserve routes / takeover (client-supplied advisory key) vs return-to-class, 24x2 each (348.050937ms)
+✔ P2-125s3 lock stress incl. reserve/takeover + lock-key derivation (sqljs, fixed) STRESS=180 (3201.02488ms)
+ℹ tests 2
+ℹ suites 1
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3430.971082
+# EXIT 0 2026-11-23 21:55:05 CST

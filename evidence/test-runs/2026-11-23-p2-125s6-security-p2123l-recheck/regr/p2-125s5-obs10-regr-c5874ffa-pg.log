@@ -1,0 +1,25 @@
+# RUN 2026-11-23 21:48:50 CST probe=tests/security/p2-125s5/p2-125s5-obs10.test.mts driver=pg expect=fixed target=1881a7b0 root=/workspace/rideguard-wt-security-p2125s6/services/cloud-api
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s2","file":"/workspace/rideguard-wt-security-p2125s6/tests/security/p2-125s5/p2-125s5-obs10.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55897,"urlHost":"127.0.0.1","urlPort":55897,"url":"postgresql://rgsec:***@127.0.0.1:55897/rg_sec_p2125s2_f4757deed3174565","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55897,"current_database":"rg_sec_p2125s2_f4757deed3174565","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-24T03:48:50.953Z"}
+R2[pg/fixed] opened pg root=/workspace/rideguard-wt-security-p2125s6/services/cloud-api
+R2[pg/fixed] hex student X=abcdefab-cdef-4abc-8def-abcdefabcd05 UPPER=ABCDEFAB-CDEF-4ABC-8DEF-ABCDEFABCD05
+R2[pg/fixed] K party reserve path UPPER: blocked while LOWER key held (true), completed 200/ok in 911ms => PASS blocked=true 200/ok {"reservationId":"9b1154a3-ddbe-4000-9c56-184aec438fa5","partyType":"guardian","delegationId":null,"studentId":"abcdefab
+R2[pg/fixed] K party reserve path lower (positive control): blocked while LOWER key held (true), completed 200/ok in 909ms => PASS blocked=true 200/ok {"reservationId":"3f93e03a-33e3-48be-b259-9401856befd1","partyType":"guardian","delegationId":null,"studentId":"abcdefab
+R2[pg/fixed] K delegation reserve body UPPER: refused STUDENT_MISMATCH before any lock/write, completed 409/STUDENT_MISMATCH in 901ms => PASS blocked=false 409/STUDENT_MISMATCH {"code":"STUDENT_MISMATCH","message":"studentId does not match delegation","requestId":"req_mwu5nod0_35imwm"}
+R2[pg/fixed] K guardian-takeover body UPPER: blocked while LOWER key held (true), completed 409/TAKEOVER_NOT_ELIGIBLE in 905ms => PASS blocked=true 409/TAKEOVER_NOT_ELIGIBLE {"code":"TAKEOVER_NOT_ELIGIBLE","message":"Delegate pass or release can still complete","requestId":"req_mwu5np2d_vsltc8
+R2[pg/fixed] K info guardian-arrival body UPPER (no release lock by design: arrival is not a release): blocked=false 200/ok
+▶ P2-125s5 OBS-10 lock key [pg/fixed]
+  ✔ K: request with UPPER student id waits on the LOWER-key advisory lock (pg) (4592.555915ms)
+R2[pg/fixed] R tally {"guardian: res=200/ok+200/ok commits=200/ok+409/ALREADY_CONSUMED":15,"delegate: res=200/ok+200/ok commits=200/ok+409/VISIT_MISMATCH":17,"delegate: res=200/ok+200/ok commits=409/VISIT_MISMATCH+200/ok":1,"guardian: res=200/ok+200/ok commits=409/ALREADY_CONSUMED+200/ok":3}
+R2[pg/fixed] R UPPER/lower reserve races x36: double release rounds=0 => PASS 
+R2[pg/fixed] BAD(0)=[]
+  ✔ R: UPPER vs lower reserve races (+commit) on the same student: no 5xx, at most one committed release (794.869735ms)
+✔ P2-125s5 OBS-10 lock key [pg/fixed] (5698.246008ms)
+ℹ tests 2
+ℹ suites 1
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6016.02681
+# EXIT 0 2026-11-23 21:48:56 CST
