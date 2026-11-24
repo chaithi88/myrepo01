@@ -1,0 +1,37 @@
+# RUN 2026-11-23 21:45:11 CST probe=tests/security/p2-125s6/p2-125s6-nf25.test.mts driver=sqljs expect=fixed target=83bacad9 root=/workspace/rideguard-wt-security-p2125s6/services/cloud-api
+NF25[sqljs/fixed] opened sqljs root=/workspace/rideguard-wt-security-p2125s6/services/cloud-api
+NF25[sqljs/fixed] S1 revoke 200/ok -> grant {"state":"revoked","rev":2} => PASS 
+NF25[sqljs/fixed] S1 revoked grant, verify revision omitted: 403/AUTHORIZATION_INVALID want 403 AUTHORIZATION_INVALID, no write (diff=none) => PASS {"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mwu5ixhz_m34jkg"}
+NF25[sqljs/fixed] S1 revoked grant, verify revision 1: 403/AUTHORIZATION_INVALID want 403 AUTHORIZATION_INVALID, no write (diff=none) => PASS {"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mwu5ixi8_s03ed2"}
+NF25[sqljs/fixed] S1 revoked grant, verify revision 2: 403/AUTHORIZATION_INVALID want 403 AUTHORIZATION_INVALID, no write (diff=none) => PASS {"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mwu5ixie_dukjf2"}
+NF25[sqljs/fixed] S2 state=expired grant, verify revision omitted: 403/AUTHORIZATION_INVALID want 403 AUTHORIZATION_INVALID, no write (diff=none) => PASS {"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mwu5ixim_vx1rdm"}
+NF25[sqljs/fixed] S2 state=expired grant, verify revision 1: 403/AUTHORIZATION_INVALID want 403 AUTHORIZATION_INVALID, no write (diff=none) => PASS {"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mwu5ixit_spduzh"}
+NF25[sqljs/fixed] S3 window ended (state was active) -> 403/AUTHORIZATION_INVALID diff= grant after={"state":"active","rev":1}
+NF25[sqljs/fixed] S3 window-ended grant (lazy expiry) -> 4xx refusal, no driver_verification/audit row (403/AUTHORIZATION_INVALID; diff=none) => PASS {"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mwu5ixj0_5o1swu"}
+NF25[sqljs/fixed] S4 consumed grant ({"state":"consumed","rev":1}) verify omitted -> 201 stored/echo 1 (201/ok stored=1 echo=1) => PASS 
+NF25[sqljs/fixed] S4 consumed grant verify sent 1 -> 201 (201/ok) => PASS 
+NF25[sqljs/fixed] S4 consumed -> verify -> handoff 200/ok 200 => PASS 
+NF25[sqljs/fixed] S5 info: commit -> revoke 200/ok revocationStatus=already_committed grant={"state":"consumed","rev":1} -> verify 201/ok diff=audit_event(14->15),driver_verification(3->4),idempotency_record(15->16)
+NF25[sqljs/fixed] S5 committed-then-revoke: verify is either 403 no-write (grant terminal) or 201 rev 1 (grant still consumed), never 5xx, never a stored revision > 1 => PASS 
+NF25[sqljs/fixed] S6 consumed-then-terminal (revoked, rev 2) grant, verify omitted: 403/AUTHORIZATION_INVALID want 403 AUTHORIZATION_INVALID, no write (diff=none) => PASS {"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit","requestId":"req_mwu5ixk6_jo1pyh"}
+▶ P2-125s6 NF-25 [sqljs/fixed]
+  ✔ S1-S6 sequential refusals and the consumed positive path (112.209901ms)
+NF25[sqljs/fixed] RACE-revoke tally {"revoke-first+0ms sent=omit v=201/ok x=200/ok":1,"verify-first+1ms sent=omit v=403/AUTHORIZATION_INVALID x=200/ok":1,"revoke-first+2ms sent=1 v=201/ok x=200/ok":1,"verify-first+4ms sent=1 v=403/AUTHORIZATION_INVALID x=200/ok":1,"revoke-first+8ms sent=omit v=201/ok x=200/ok":1,"verify-first+12ms sent=omit v=403/AUTHORIZATION_INVALID x=200/ok":1,"revoke-first+0ms sent=1 v=201/ok x=200/ok":1,"verify-first+1ms sent=1 v=403/AUTHORIZATION_INVALID x=200/ok":1}
+NF25[sqljs/fixed] RACE-revoke verify vs revoke x8: 5xx=0; rows match response (bad=0); verify201=4 refused=4 => PASS 
+NF25[sqljs/fixed] RACE-revoke NF-25: no 201 stores/echoes a revision other than the live grant's 1 (0/4) => PASS 
+  ✔ RACE-R verify vs revoke (75.249524ms)
+NF25[sqljs/fixed] RACE-expire tally {"expire-first+0ms sent=omit v=201/ok x=200/?":1,"verify-first+1ms sent=omit v=403/AUTHORIZATION_INVALID x=200/?":1,"expire-first+2ms sent=1 v=201/ok x=200/?":1,"verify-first+4ms sent=1 v=403/AUTHORIZATION_INVALID x=200/?":1,"expire-first+8ms sent=omit v=201/ok x=200/?":1,"verify-first+12ms sent=omit v=403/AUTHORIZATION_INVALID x=200/?":1,"expire-first+0ms sent=1 v=201/ok x=200/?":1,"verify-first+1ms sent=1 v=403/AUTHORIZATION_INVALID x=200/?":1}
+NF25[sqljs/fixed] RACE-expire verify vs expire x8: 5xx=0; rows match response (bad=0); verify201=4 refused=4 => PASS 
+NF25[sqljs/fixed] RACE-expire NF-25: no 201 stores/echoes a revision other than the live grant's 1 (0/4) => PASS 
+NF25[sqljs/fixed] BAD(0)=[]
+  ✔ RACE-E verify vs expire (68.739066ms)
+✔ P2-125s6 NF-25 [sqljs/fixed] (372.278723ms)
+ℹ tests 3
+ℹ suites 1
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 573.858216
+# EXIT 0 2026-11-23 21:45:11 CST

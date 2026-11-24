@@ -1,0 +1,43 @@
+# RUN 2026-11-23 21:45:58 CST probe=tests/security/p2-125s6/p2-125s6-rraw.test.mts driver=pg expect=fixed target=83bacad9 root=/workspace/rideguard-wt-security-p2125s6/services/cloud-api
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s","file":"/workspace/rideguard-wt-security-p2125s6/tests/security/p2-125s6/p2-125s6-rraw.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55897,"urlHost":"127.0.0.1","urlPort":55897,"url":"postgresql://rgsec:***@127.0.0.1:55897/rg_sec_p2125s_6f5d09cba48045ec","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55897,"current_database":"rg_sec_p2125s_6f5d09cba48045ec","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-24T03:45:58.482Z"}
+RRAW[pg/fixed] opened pg root=/workspace/rideguard-wt-security-p2125s6/services/cloud-api
+RRAW[pg/fixed] S writers=["util/auditEvent.ts:89:audit_event","util/rawAudit.ts:190:audit_event","util/rawAudit.ts:210:outbox_event","util/rawAudit.ts:228:outbox_event"] rawAuditCalls=17 rawOutboxCalls=3 callSites=services/authorizationProtocolService.ts:388 services/authorizationProtocolService.ts:1092 services/batchService.ts:674 services/dismissalService.ts:150 services/dismissalService.ts:989 services/exceptionsService.ts:1097 services/exceptionsService.ts:1636 services/exceptionsService.ts:1877 services/exceptionsService.ts:2088 services/exceptionsService.ts:2632 services/exceptionsService.ts:2661 services/guardianArrivalService.ts:204 services/guardianArrivalService.ts:423 services/pickupPlanService.ts:297 services/sessionService.ts:87 services/sessionService.ts:701 services/sessionService.ts:887 services/sessionService.ts:1017 services/verificationService.ts:110 services/visitService.ts:706
+RRAW[pg/fixed] S 0 unguarded raw audit_event/outbox_event writers outside util/rawAudit.ts + util/auditEvent.ts (0: ) => PASS 
+RRAW[pg/fixed] S 17 insertRawAuditEvent + 3 insertRawOutboxEvent call sites (17 + 3) => PASS 
+RRAW[pg/fixed] S RTC audit uses snapshotReturnToClassBefore and no JSON.stringify(row) remains in dismissalService.ts => PASS 
+RRAW[pg/fixed] K AU=26 core=23 exempt=guardianUserId,guardian_user_id,permissions
+RRAW[pg/fixed] K AU catalog 26 keys incl. guardianUserId/guardian_user_id/permissions (26) => PASS 
+RRAW[pg/fixed] K core = 26 minus exactly {guardianUserId, guardian_user_id, permissions} = 23 (23; exempt=guardianUserId,guardian_user_id,permissions) => PASS 
+▶ P2-125s6 R-RAW-1/2 [pg/fixed]
+  ✔ S static routing (10.205409ms)
+  ✔ K key sets (AU 26 vs core 23) (0.265915ms)
+RRAW[pg/fixed] D cases=115 bad=0 
+RRAW[pg/fixed] D all 115 forbidden-key cases rejected (ForbiddenCoreAuditPayloadError, constant message, 0 rows incl. a legal row earlier in the same tx) bad=0 => PASS 
+RRAW[pg/fixed] D legal guardian_user_id / guardianUserId / permissions accepted (audit +1, outbox +1; errs none/none) => PASS 
+RRAW[pg/fixed] D info: near-miss keys (emailAddress/phoneNumber/contactEmail) ACCEPTED (+2); forbidden key inside a JSON string nested in an object value ACCEPTED (+2); non-JSON raw string state accepted (+2)
+RRAW[pg/fixed] A assertNoForbiddenAuditPayload refuses guardianUserId, guardian_user_id, permissions (nested too) => PASS 
+  ✔ D dynamic denylist: 23 keys x 4 shapes (audit) + nested (outbox), fail closed, no echo (70.111008ms)
+  ✔ A AU-1/2/3 runtime guard keeps the full 26 (refuses guardianUserId / permissions) (0.38828ms)
+RRAW[pg/fixed] L flows: arrival 200/ok | reserve 200/ok | commit 200/ok | verify 201/ok | handoff 200/ok | rtc 200/ok | resD 200/ok | commitD 200/ok
+RRAW[pg/fixed] L actions seen {"s6_probe":7,"create_session":1,"session.started":1,"guardian_arrival_confirm":1,"release.reserve":2,"release.commit":2,"driver_verification.recorded":1,"dismissal.release_authorized":1,"dismissal_return_to_class":1,"visit_party.qr_validate_record":1}; object-shaped actions without any pin (AU catalog writers or others): s6_probe,session.started,dismissal.release_authorized
+RRAW[pg/fixed] R-RAW-2 live: every object-shaped before/after of a pinned raw emitter uses only its pinned keys (violations=2); no product test compares live emitter keys to RAW_AUDIT_EMITTER_ALLOWED_KEYS => FINDING release.commit.after_state: unpinned keys releaseCommitId,delegationVersion ; release.commit.after_state: unpinned keys releaseCommitId,delegationVersion
+RRAW[pg/fixed] BAD(0)=[]
+RRAW[pg/fixed] FINDINGS(1) exit 3 = known open finding(s), not a regression: ["R-RAW-2 live: every object-shaped before/after of a pinned raw emitter uses only its pinned keys (violations=2); no product test compares live emitter keys to RAW_AUDIT_EMITTER_ALLOWED_KEYS: release.commit.after_state: unpinned keys releaseCommitId,delegationVersion ; release.commit.after_state: unpinned keys releaseCommitId,delegationVersion"]
+  ✔ L live emitter key sets vs the R-RAW-2 pin (103.92523ms)
+✔ P2-125s6 R-RAW-1/2 [pg/fixed] (498.532978ms)
+✖ tests/security/p2-125s6/p2-125s6-rraw.test.mts (719.973675ms)
+ℹ tests 6
+ℹ suites 1
+ℹ pass 5
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 726.369352
+
+✖ failing tests:
+
+test at tests/security/p2-125s6/p2-125s6-rraw.test.mts:1:1
+✖ tests/security/p2-125s6/p2-125s6-rraw.test.mts (719.973675ms)
+  'test failed'
+# EXIT 1 2026-11-23 21:45:58 CST

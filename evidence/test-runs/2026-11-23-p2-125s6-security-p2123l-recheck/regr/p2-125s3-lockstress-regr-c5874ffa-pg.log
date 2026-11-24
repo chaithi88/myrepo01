@@ -1,0 +1,25 @@
+# RUN 2026-11-23 21:47:52 CST probe=tests/security/p2-125s3/p2-125s3-lockstress.test.mts driver=pg expect=fixed target=1881a7b0 root=/workspace/rideguard-wt-security-p2125s6/services/cloud-api
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s","file":"/workspace/rideguard-wt-security-p2125s6/tests/security/p2-125s3/p2-125s3-lockstress.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55897,"urlHost":"127.0.0.1","urlPort":55897,"url":"postgresql://rgsec:***@127.0.0.1:55897/rg_sec_p2125s_1cc0f71f6a4d41be","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55897,"current_database":"rg_sec_p2125s_1cc0f71f6a4d41be","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-24T03:47:53.462Z"}
+S3LK[pg/fixed] opened pg root=/workspace/rideguard-wt-security-p2125s6/services/cloud-api
+S3LK[pg/fixed] hex student X=abcdefab-cdef-4abc-8def-abcdefabcd01 UPPER=ABCDEFAB-CDEF-4ABC-8DEF-ABCDEFABCD01
+S3LK[pg/fixed] STRESS rounds=180 hangs=0 invariantViolations=0 5xxOr40P01Rounds=0
+S3LK[pg/fixed] NF20 s3 stress 180 rounds incl reserve/takeover: 0 5xx / 0 40P01 (rounds=0) => PASS 
+S3LK[pg/fixed] STRESS s3 stress invariants rounds=180 (>=160) hangs=0 => PASS 
+▶ P2-125s3 lock stress incl. reserve/takeover + lock-key derivation (pg, fixed) STRESS=180
+  ✔ mixed crossed-order stress >= 160 rounds: k0 authorized(RTC/confirm/hold/commitReplay/neutralReserve lower+UPPER/verify/takeover) k1 live delegate(reserveD lower+UPPER, neutralReserve, verify, QR replay, takeover, hold) (6149.202995ms)
+S3LK[pg/fixed] KEY sequential after RTC(200/ok): UPPER reserve=200/ok lower reserve=200/ok
+S3LK[pg/fixed] NF20 lock-key UPPER races 24: 0 5xx/40P01 (rounds=0) => PASS 
+S3LK[pg/fixed] KEY lock-key UPPER races invariants (0 violations) => PASS 
+S3LK[pg/fixed] TALLY {"k0":{"hold final=held rN=409 rNU=409 tk=409":64,"rtc final=expected rN=200 rNU=409 tk=409":3,"rtc final=expected rN=200 rNU=200 tk=409":8,"rtc final=expected rN=409 rNU=200 tk=409":5,"rtc final=expected rN=409 rNU=409 tk=409":9,"confirm final=handed_over rN=409 rNU=409 tk=409":1},"k1":{"hold=200 qr=200 reserveD=200 reserveDUPPER=200 reserveN=200 takeover=409 verify=201":90},"key":{"reserveNUPPER rtc=200/ok other=409/ALREADY_CONSUMED final=expected reservations=1":5,"takeoverUPPER rtc=200/ok other=409/VISIT_PARTY_CONFLICT final=expected reservations=1":12,"reserveNUPPER rtc=200/ok other=200/ok final=expected reservations=2":7}}
+S3LK[pg/fixed] BAD(0)=[]
+  ✔ lock-key derivation: UPPER-case studentId on reserve routes / takeover (client-supplied advisory key) vs return-to-class, 24x2 each (939.164204ms)
+✔ P2-125s3 lock stress incl. reserve/takeover + lock-key derivation (pg, fixed) STRESS=180 (7451.566932ms)
+ℹ tests 2
+ℹ suites 1
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7824.227398
+# EXIT 0 2026-11-23 21:48:00 CST

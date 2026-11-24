@@ -1,0 +1,192 @@
+{
+ "driver": "pglite",
+ "expect": "baseline",
+ "root": "/workspace/rideguard-wt-security-p2125s5-kb/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "approve/UPPER": {
+   "steps": [
+    {
+     "step": "500/INTERNAL want 200",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "{\"code\":\"INTERNAL\",\"message\":\"Invitation updated but not readable\",\"requestId\":\"req_mwu5k9c5_ve9926\"}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "state active (want active), relationship rows 1 (want 1), guardian_invitation.approved audit +1 (want 1)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "idempotency record written once with canonical lower-case target ([])",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "response invitationId canonical (undefined)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (same casing) -> 409/INVITATION_NOT_OPEN same body, no write (diff=) BODYDIFF first={\"code\":\"INTERNAL\",\"message\":\"Invitation updated but not readable\",\"requestId\":\"req_mwu5k9c5_ve9926\"} replay={\"code\":\"INVITATION_NOT_OPEN\",\"message\":\"Invitation state is active\",\"requestId\":\"req_mwu5k9de_tf0ee9\"}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (lower-case path) -> 409/INVITATION_NOT_OPEN same body, no write (diff=) BODYDIFF first={\"code\":\"INTERNAL\",\"message\":\"Invitation updated but not readable\",\"requestId\":\"req_mwu5k9c5_ve9926\"} replay={\"code\":\"INVITATION_NOT_OPEN\",\"message\":\"Invitation state is active\",\"requestId\":\"req_mwu5k9ex_xtlzey\"}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "fresh key after commit -> 4xx, never 5xx, no write (409/INVITATION_NOT_OPEN diff=)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "approve/Mixed": {
+   "steps": [
+    {
+     "step": "500/INTERNAL want 200",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "{\"code\":\"INTERNAL\",\"message\":\"Invitation updated but not readable\",\"requestId\":\"req_mwu5k9hl_boak8o\"}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "state active (want active), relationship rows 1 (want 1), guardian_invitation.approved audit +1 (want 1)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "idempotency record written once with canonical lower-case target ([])",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "response invitationId canonical (undefined)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (same casing) -> 409/INVITATION_NOT_OPEN same body, no write (diff=) BODYDIFF first={\"code\":\"INTERNAL\",\"message\":\"Invitation updated but not readable\",\"requestId\":\"req_mwu5k9hl_boak8o\"} replay={\"code\":\"INVITATION_NOT_OPEN\",\"message\":\"Invitation state is active\",\"requestId\":\"req_mwu5k9ie_7tm80o\"}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (lower-case path) -> 409/INVITATION_NOT_OPEN same body, no write (diff=) BODYDIFF first={\"code\":\"INTERNAL\",\"message\":\"Invitation updated but not readable\",\"requestId\":\"req_mwu5k9hl_boak8o\"} replay={\"code\":\"INVITATION_NOT_OPEN\",\"message\":\"Invitation state is active\",\"requestId\":\"req_mwu5k9js_1spdnu\"}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "fresh key after commit -> 4xx, never 5xx, no write (409/INVITATION_NOT_OPEN diff=)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "deny/UPPER": {
+   "steps": [
+    {
+     "step": "500/INTERNAL want 200",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "{\"code\":\"INTERNAL\",\"message\":\"Invitation updated but not readable\",\"requestId\":\"req_mwu5k9me_bp4fin\"}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "state denied (want denied), relationship rows 0 (want 0), guardian_invitation.denied audit +1 (want 1)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "idempotency record written once with canonical lower-case target ([])",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "response invitationId canonical (undefined)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (same casing) -> 409/INVITATION_NOT_OPEN same body, no write (diff=) BODYDIFF first={\"code\":\"INTERNAL\",\"message\":\"Invitation updated but not readable\",\"requestId\":\"req_mwu5k9me_bp4fin\"} replay={\"code\":\"INVITATION_NOT_OPEN\",\"message\":\"Invitation state is denied\",\"requestId\":\"req_mwu5k9n6_x4obm1\"}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (lower-case path) -> 409/INVITATION_NOT_OPEN same body, no write (diff=) BODYDIFF first={\"code\":\"INTERNAL\",\"message\":\"Invitation updated but not readable\",\"requestId\":\"req_mwu5k9me_bp4fin\"} replay={\"code\":\"INVITATION_NOT_OPEN\",\"message\":\"Invitation state is denied\",\"requestId\":\"req_mwu5k9oh_5v47r2\"}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "fresh key after commit -> 4xx, never 5xx, no write (409/INVITATION_NOT_OPEN diff=)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "deny/Mixed": {
+   "steps": [
+    {
+     "step": "500/INTERNAL want 200",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "{\"code\":\"INTERNAL\",\"message\":\"Invitation updated but not readable\",\"requestId\":\"req_mwu5k9r0_74w3j2\"}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "state denied (want denied), relationship rows 0 (want 0), guardian_invitation.denied audit +1 (want 1)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "idempotency record written once with canonical lower-case target ([])",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "response invitationId canonical (undefined)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (same casing) -> 409/INVITATION_NOT_OPEN same body, no write (diff=) BODYDIFF first={\"code\":\"INTERNAL\",\"message\":\"Invitation updated but not readable\",\"requestId\":\"req_mwu5k9r0_74w3j2\"} replay={\"code\":\"INVITATION_NOT_OPEN\",\"message\":\"Invitation state is denied\",\"requestId\":\"req_mwu5k9rs_uhroa1\"}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (lower-case path) -> 409/INVITATION_NOT_OPEN same body, no write (diff=) BODYDIFF first={\"code\":\"INTERNAL\",\"message\":\"Invitation updated but not readable\",\"requestId\":\"req_mwu5k9r0_74w3j2\"} replay={\"code\":\"INVITATION_NOT_OPEN\",\"message\":\"Invitation state is denied\",\"requestId\":\"req_mwu5k9t3_m5c56m\"}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "fresh key after commit -> 4xx, never 5xx, no write (409/INVITATION_NOT_OPEN diff=)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  }
+ }
+}

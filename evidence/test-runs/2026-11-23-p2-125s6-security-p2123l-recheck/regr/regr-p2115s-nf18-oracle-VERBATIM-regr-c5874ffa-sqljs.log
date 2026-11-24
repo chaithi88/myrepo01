@@ -1,0 +1,61 @@
+# RUN 2026-11-23 21:54:10 CST probe=tests/security/./regr-p2115s-nf18-oracle-VERBATIM.test.mts driver=sqljs expect=fixed target=1881a7b0 root=/workspace/rideguard-wt-security-p2125s6/services/cloud-api
+PROBE[sqljs] J1 :: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-06 sessions=1 commits=1 released=1 handed_over=1 5xx=0
+▶ P2-115s isolated NF-18 oracle (sqljs, expect=fixed)
+  ✔ J1 single-session guardian journey (reserve, commit, verify, handoff, confirm) on a fresh date (55.434654ms)
+PROBE[sqljs] J2 :: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-07 sessions=1 commits=1 released=1 handed_over=1 grantCommits=1 5xx=0
+  ✔ J2 single-session delegate journey (validate, reserve, commit, verify, handoff, confirm) on a fresh date (23.390066ms)
+PROBE[sqljs] ADAPT-3 dropped dismissal_session_one_operational_date in the PRIVATE throwaway db (pre-0019 legacy simulation)
+PROBE[sqljs] G1 :: 1st(g) commit 200/ok handoff 200/ok confirm 200/ok | 2nd(g) 2nd commit 409/ALREADY_CONSUMED idem=0 wrote=false | 2nd handoff 403/AUTHORIZATION_INVALID idem=0 | confirm(w/ 1st commit id) 409/RELEASE_COMMIT_MISMATCH | dismissal ready_for_pickup->ready_for_pickup | date=2031-01-08 sessions=2 commits=1 released=1 handed_over=1 5xx=0
+  ✔ G1 same guardian: release in S1, then same guardian in S2 (same date) (33.718845ms)
+PROBE[sqljs] G2 :: 1st(g) commit 200/ok handoff 200/ok confirm 200/ok | 2nd(g2) 2nd commit 409/ALREADY_CONSUMED idem=0 wrote=false | 2nd handoff 403/AUTHORIZATION_INVALID idem=0 | confirm(w/ 1st commit id) 409/RELEASE_COMMIT_MISMATCH | dismissal ready_for_pickup->ready_for_pickup | date=2031-01-09 sessions=2 commits=1 released=1 handed_over=1 5xx=0
+  ✔ G2 two guardians: guardian#1 in S1, guardian#2 in S2 (26.299039ms)
+PROBE[sqljs] G3 :: 1st(d) commit 200/ok handoff 200/ok confirm 200/ok | 2nd(g) 2nd commit 409/ALREADY_CONSUMED idem=0 wrote=false | 2nd handoff 403/AUTHORIZATION_INVALID idem=0 | confirm(w/ 1st commit id) 409/RELEASE_COMMIT_MISMATCH | dismissal ready_for_pickup->ready_for_pickup | date=2031-01-10 sessions=2 commits=1 released=1 handed_over=1 5xx=0
+  ✔ G3 delegate-then-guardian: delegate in S1, guardian in S2 (32.223671ms)
+PROBE[sqljs] G4 :: 1st(g) commit 200/ok handoff 200/ok confirm 200/ok | 2nd(d) 2nd commit 409/ALREADY_CONSUMED idem=0 wrote=false | 2nd handoff 403/AUTHORIZATION_INVALID idem=0 | confirm(w/ 1st commit id) 409/RELEASE_COMMIT_MISMATCH | dismissal ready_for_pickup->ready_for_pickup | date=2031-01-11 sessions=2 commits=1 released=1 handed_over=1 grantCommits=0 5xx=0
+  ✔ G4 guardian-then-delegate: guardian in S1, delegate in S2 (grant must stay active, untouched) (27.675934ms)
+PROBE[sqljs] STD :: S1: handoff 200/ok confirm 200/ok state=handed_over | S2: handoff 409/ALREADY_CONSUMED confirm n/a state=ready_for_pickup | date=2031-01-12 sessions=2 commits=0 released=1 handed_over=1 5xx=0
+  ✔ STD Standard: two STANDARD sessions, handoff+confirm in S1 then S2 (14.942403ms)
+PROBE[sqljs] X2 :: S1 commit 200/ok handoff 200/ok confirm 200/ok | S2(new) 2nd commit 409/ALREADY_CONSUMED idem=0 wrote=false | 2nd handoff 403/AUTHORIZATION_INVALID idem=0 | confirm(w/ 1st commit id) 409/RELEASE_COMMIT_MISMATCH | dismissal ready_for_pickup->ready_for_pickup | S3(new) delegate validate 200/valid reserve 200/ok commit 409/ALREADY_CONSUMED | date=2031-01-13 sessions=3 commits=1 released=1 handed_over=1 5xx=0
+  ✔ X2 explicit same-day second release: S2 created and started AFTER the S1 handover; guardian then delegate then Standard-style handoff all refused (36.933553ms)
+PROBE[sqljs] E-DATE :: 2031-01-14: commit 200/ok handoff 200/ok confirm 200/ok | 2031-01-15: commit 200/ok handoff 200/ok confirm 200/ok | date=2031-01-14 sessions=1 commits=1 released=1 handed_over=1 5xx=0 | date=2031-01-15 sessions=1 commits=1 released=1 handed_over=1 5xx=0
+  ✔ E-DATE a different date still works after a release (same student, same guardian) (32.600384ms)
+PROBE[sqljs] E-SCHOOL :: Pine RCC POST /v1/visits with Riley(Oak) -> 403/CROSS_SCHOOL_DENIED (student ids are school-scoped; lock key includes schoolId)
+  ✔ E-SCHOOL different school: Pine session + Riley (Oak) on a visit; Pine guardian route (2.162653ms)
+PROBE[sqljs] CLOSED :: S1 commit 200/ok handoff 200/ok confirm 200/ok | close api 409/RECONCILIATION_INCOMPLETE -> SQL stand-in status=closed status=closed | S2 2nd commit 409/ALREADY_CONSUMED idem=0 wrote=false | 2nd handoff 403/AUTHORIZATION_INVALID idem=0 | confirm(w/ 1st commit id) n/a | dismissal ready_for_pickup->ready_for_pickup | date=2031-01-17 sessions=2 commits=1 released=1 handed_over=1 5xx=0
+  ✔ CLOSED (a): release in S1, S1 CLOSED via API, then release in S2 same date (32.258709ms)
+PROBE[sqljs] HOLD-C :: S1 commit 200/ok -> hold 200/ok S1 state=held commitOnDismissal=null | S1 recovery: ready 409/INVALID_TRANSITION handoff 403/NOT_READY | S2: commit 409/ALREADY_CONSUMED handoff 403/AUTHORIZATION_INVALID confirm n/a | date=2031-01-18 sessions=2 commits=1 released=0 handed_over=0 5xx=0 | STRANDED=true
+  ✔ HOLD-C (b): S1 commit then hold; S2 release; S1 recovery (24.481226ms)
+PROBE[sqljs] HOLD-H :: S1 commit 200/ok handoff 200/ok -> hold 200/ok S1 state=held commitOnDismissal=SET | S1 recovery: ready 409/INVALID_TRANSITION handoff 403/NOT_READY | S2: commit 409/ALREADY_CONSUMED handoff 403/AUTHORIZATION_INVALID confirm n/a | date=2031-01-19 sessions=2 commits=1 released=1 handed_over=0 5xx=0 | STRANDED=true
+  ✔ HOLD-H (b): S1 commit+handoff (release_authorized) then hold; S2 release; S1 recovery (30.273959ms)
+PROBE[sqljs] RET-C :: DRIFT(P2-123d): S2 reserve refused 409/STUDENT_UNAVAILABLE (earlier than oracle's 409/ALREADY_CONSUMED at commit); fail-closed, no S2 commit, S2 state=ready_for_pickup | date=2031-01-20 sessions=2 commits=1 released=0 handed_over=0 5xx=0 | STRANDED=true (NEW-STRAND-HOLD class: see NEW-STRAND-HOLD probe)
+  ✔ RET-C (b): S1 commit then retain (dismissed_other_method); S2 release (22.257706ms)
+PROBE[sqljs] OTHER :: DRIFT(P2-123d): S2 reserve refused 409/STUDENT_UNAVAILABLE (earlier than oracle's 'S2 release allowed'); fail-closed, no S2 commit, S2 state=ready_for_pickup | date=2031-01-21 sessions=2 commits=0 released=0 handed_over=0 5xx=0 | STRANDED=true (NEW-STRAND-HOLD class: see NEW-STRAND-HOLD probe)
+  ✔ OTHER (record): S1 dismissed_other_method WITHOUT any commit; S2 release is allowed (not a release) (13.209594ms)
+PROBE[sqljs] GR 6x2 :: rounds bad=0/6 roundsWith!=1 release=0/6 | {"200/ok,409/ALREADY_CONSUMED":6}
+  ✔ GR race 6x2: fresh date per round; guardian reserved in 2 same-date sessions; commit+handoff+confirm concurrently (137.592094ms)
+PROBE[sqljs] GR 4x3 :: rounds bad=0/4 roundsWith!=1 release=0/4 | {"200/ok,409/ALREADY_CONSUMED,409/ALREADY_CONSUMED":4}
+  ✔ GR race 4x3: fresh date per round; guardian reserved in 3 same-date sessions; commit+handoff+confirm concurrently (117.665931ms)
+PROBE[sqljs] D 6x2 :: rounds violating 1x200+(n-1)x409/ALREADY_CONSUMED=0/6 VISIT_MISMATCH=0 | {"200/ok,409/ALREADY_CONSUMED":6}
+  ✔ D race 6x2: fresh date per round; one delegation reserved in 2 same-date sessions; commits concurrently, then winner handoff+confirm (117.954392ms)
+PROBE[sqljs] D 4x3 :: rounds violating 1x200+(n-1)x409/ALREADY_CONSUMED=0/4 VISIT_MISMATCH=0 | {"200/ok,409/ALREADY_CONSUMED,409/ALREADY_CONSUMED":4}
+  ✔ D race 4x3: fresh date per round; one delegation reserved in 3 same-date sessions; commits concurrently, then winner handoff+confirm (95.759852ms)
+PROBE[sqljs] STD race 6x2 :: roundsWith!=1 release=0/6 | {"200/ok,409/ALREADY_CONSUMED":6}
+  ✔ STD race 6x2: fresh date per round; STANDARD handoffs in 2 same-date sessions concurrently (77.707689ms)
+PROBE[sqljs] S :: S2 commit 200/ok handoff 200/ok confirm 200/ok | validateS1 200/ALREADY_CONSUMED ; delegReserveS1 409/VISIT_MISMATCH ; delegCommitOldS1 409/ALREADY_CONSUMED ; neutralReserveS1 409/VISIT_MISMATCH ; neutralCommitOldS1 409/VISIT_MISMATCH ; verifyS1 403/AUTHORIZATION_INVALID ; handoffS1 403/DRIVER_VERIFICATION_REQUIRED ; handoffS1deleg 403/DRIVER_VERIFICATION_REQUIRED ; confirmS1withS2commit 409/RELEASE_COMMIT_MISMATCH ; guardianArrivalS1 409/VISIT_PARTY_CONFLICT | S1 dismissal ready_for_pickup | date=2031-02-17 sessions=2 commits=1 released=1 handed_over=1 grantCommits=1 5xx=0
+  ✔ S stale (S1,Riley) visit_party row naming the consumed delegation: every plausible route at S1 (fresh date) (25.493245ms)
+PROBE[sqljs] M :: empty: 422/VALIDATION sql=4 domainSql=0 idem=0 ; not-uuid: 422/VALIDATION sql=4 domainSql=0 idem=0 ; upper: 422/VALIDATION sql=4 domainSql=0 idem=0 ; number: 422/VALIDATION sql=4 domainSql=0 idem=0 ; missing: 422/VALIDATION sql=4 domainSql=0 idem=0 ; spaced: 422/VALIDATION sql=4 domainSql=0 idem=0 ; party-neutral path 'not-a-uuid': 404/RESERVATION_UNKNOWN domainSql=0 (residual, record only)
+  ✔ M (OBS-13): malformed reservationId on delegation commit-consumption -> 422 before any domain DB read, no idempotency record (5.447514ms)
+PROBE[sqljs] LOCK 3 :: maxRoundMs=23 distinctOutcomes=1 | {"200/ok>200/ok>200/ok 200/ok>200/ok>200/ok 409/ALREADY_CONSUMED>403/AUTHORIZATION_INVALID>409/RELEASE_COMMIT_MISMATCH 409/ALREADY_CONSUMED>403/AUTHORIZATION_INVALID>409/RELEASE_COMMIT_MISMATCH hold:200/ok hold:200/ok":3}
+PROBE[sqljs] BAD(0)=[]
+  ✔ LOCK (c) crossed stress 3 rounds: 2 sessions x 2 students, concurrent commit->handoff->confirm chains in crossed order + holds (120.791385ms)
+  ✔ verdict (0.824777ms)
+✔ P2-115s isolated NF-18 oracle (sqljs, expect=fixed) (1251.981039ms)
+ℹ tests 24
+ℹ suites 1
+ℹ pass 24
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 31499.018922
+# EXIT 0 2026-11-23 21:54:42 CST

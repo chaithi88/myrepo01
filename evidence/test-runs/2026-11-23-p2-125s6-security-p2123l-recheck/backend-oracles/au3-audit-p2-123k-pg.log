@@ -1,0 +1,22 @@
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s6","file":"/workspace/rideguard-wt-security-p2125s6/services/cloud-api/test/au3-audit-p2-123k.test.ts","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55897,"urlHost":"127.0.0.1","urlPort":55897,"url":"postgresql://rgsec:***@127.0.0.1:55897/rg_sec_p2125s6_8c4ae0cc755849e0","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55897,"current_database":"rg_sec_p2125s6_8c4ae0cc755849e0","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-24T03:57:24.654Z"}
+▶ P2-123k-b AU-3 audit coverage (pg)
+  ✔ session.started: success writes one event with catalog keys, real actor, session_id; create_session is not duplicated (24.341171ms)
+  ✔ session.started: refusals and replay write no event; losing start keeps draft (14.358757ms)
+  ✔ session.started: injected audit failure rolls back the start (6.848208ms)
+  ✔ session.started race: concurrent starts leave exactly one event and one active session (72.794133ms)
+  ✔ dismissal.release_authorized + physical_handoff_confirmed: Standard path, catalog keys, stored releaseCommitId, no refusal audit (29.627498ms)
+  ✔ dismissal.release_authorized: audit ids come from the stored row, not a client alias (18.291398ms)
+  ✔ double confirm and confirm-vs-hold races: exactly one winning confirm event (334.925028ms)
+  ✔ guardian_invitation.created / accepted / approved / denied: catalog keys, real actors, no secrets, refusals silent (28.307305ms)
+  ✔ guardian_invitation.approved: existing relationship branch sets relationshipCreated false with canonical id (5.416046ms)
+  ✔ accept vs deny and approve vs deny races: exactly one winning invitation decision event (210.209601ms)
+  ✔ guardian_invitation.created / updated on import commit: real importing actor, no CSV/note/permissions leakage (17.285726ms)
+✔ P2-123k-b AU-3 audit coverage (pg) (1031.697996ms)
+ℹ tests 11
+ℹ suites 1
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1253.598243

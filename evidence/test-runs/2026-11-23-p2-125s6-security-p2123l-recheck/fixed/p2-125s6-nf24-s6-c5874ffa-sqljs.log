@@ -1,0 +1,36 @@
+# RUN 2026-11-23 21:45:09 CST probe=tests/security/p2-125s6/p2-125s6-nf24.test.mts driver=sqljs expect=fixed target=83bacad9 root=/workspace/rideguard-wt-security-p2125s6/services/cloud-api
+NF24[sqljs/fixed] opened sqljs root=/workspace/rideguard-wt-security-p2125s6/services/cloud-api
+NF24[sqljs/fixed] A tally {"201/ok+201/ok rows=1 idem=1 aud=1 sameId=true":8}
+NF24[sqljs/fixed] A invitations same-key x2 (8): 5xxRounds=0 rows!=1=0 idem!=1=0 notBoth201SameId=0 createdAudit!=1=0 => PASS 
+▶ P2-125s6 NF-24 residual [sqljs/fixed] N=8
+  ✔ A invitations create same-key x2 concurrent (61.707997ms)
+NF24[sqljs/fixed] B tally {"201/ok+201/ok visits=1 dis=1 idem=1 sameId=true":8}
+NF24[sqljs/fixed] B visits same-key x2 (8): 5xxRounds=0 dupRounds=0 idem!=1=0 notBoth201SameId=0 => PASS 
+  ✔ B visits create same-key x2 concurrent (59.421354ms)
+NF24[sqljs/fixed] C seed invitation 201/ok => PASS 
+NF24[sqljs/fixed] C invitations same key + different note -> 409 IDEMPOTENCY_KEY_REUSE, no write => PASS 409/IDEMPOTENCY_KEY_REUSE want 409/IDEMPOTENCY_KEY_REUSE
+NF24[sqljs/fixed] C invitations same key + different guardian -> 409 IDEMPOTENCY_KEY_REUSE, no write => PASS 409/IDEMPOTENCY_KEY_REUSE want 409/IDEMPOTENCY_KEY_REUSE
+NF24[sqljs/fixed] C seed visit 201/ok => PASS 
+NF24[sqljs/fixed] C visits same key + different laneId -> 409 IDEMPOTENCY_KEY_REUSE, no write => PASS 409/IDEMPOTENCY_KEY_REUSE want 409/IDEMPOTENCY_KEY_REUSE
+NF24[sqljs/fixed] C concurrent tally {"inv 201/ok+409/IDEMPOTENCY_KEY_REUSE rows=1":4,"vis 201/ok+409/IDEMPOTENCY_KEY_REUSE rows=1":4}
+NF24[sqljs/fixed] C concurrent same-key different-body x4 per route: exactly one 201 + one 409 key-reuse, 1 row, 0 5xx (bad=0) => PASS 
+  ✔ C same key, different body: 409 IDEMPOTENCY_KEY_REUSE, no extra write (sequential + concurrent) (87.078078ms)
+NF24[sqljs/fixed] D seed invitation 201/ok => PASS 
+NF24[sqljs/fixed] D second open invitation, different key -> 409 INVITATION_OPEN, no write => PASS 409/INVITATION_OPEN want 409/INVITATION_OPEN
+NF24[sqljs/fixed] D seed visit 201/ok => PASS 
+NF24[sqljs/fixed] D second visit for the same student+session, different key -> 409 DISMISSAL_EXISTS, no write => PASS 409/DISMISSAL_EXISTS want 409/DISMISSAL_EXISTS
+NF24[sqljs/fixed] D concurrent different-key tally {"inv 201/ok+409/INVITATION_OPEN rows=1":8,"vis 201/ok+409/DISMISSAL_EXISTS dis=1":8} 5xx loser latency ms=[]
+NF24[sqljs/fixed] D concurrent different-key x8 per route: never both 2xx (masked=0), exactly 1 domain row (bad=0) => PASS 
+NF24[sqljs/fixed] NF-24b concurrent DIFFERENT-key conflict on POST /v1/invitations|/v1/visits returns 4xx, not 5xx (5xxRounds=0/16) => PASS loser latency ms []
+NF24[sqljs/fixed] BAD(0)=[]
+  ✔ D genuine different-key conflicts still fail (never masked as a replay) (130.004927ms)
+✔ P2-125s6 NF-24 residual [sqljs/fixed] N=8 (469.351205ms)
+ℹ tests 4
+ℹ suites 1
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 698.710821
+# EXIT 0 2026-11-23 21:45:10 CST

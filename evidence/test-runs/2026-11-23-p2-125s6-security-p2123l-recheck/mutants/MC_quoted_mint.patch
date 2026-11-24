@@ -1,0 +1,12 @@
+diff --git a/services/cloud-api/src/services/claimPresentationService.ts b/services/cloud-api/src/services/claimPresentationService.ts
+index 98e5809a..9fdf483d 100644
+--- a/services/cloud-api/src/services/claimPresentationService.ts
++++ b/services/cloud-api/src/services/claimPresentationService.ts
+@@ -458,6 +458,7 @@ export async function mintOrRenewPresentation(
+     }
+ 
+     await invalidatePriorPresentations(db, grantId, nowIso);
++    await db.run(`UPDATE "delegation" SET authorization_revision = authorization_revision + 1 WHERE id = ?`, [grantId]);
+     const keyVersion = await nextKeyVersion(db, grantId);
+     const opaqueToken = mintOpaqueToken();
+     const expiresAt = new Date(ctx.now.getTime() + presentationTtlMs()).toISOString();

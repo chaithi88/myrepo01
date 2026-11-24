@@ -1,0 +1,22 @@
+# RUN 2026-11-23 21:46:05 CST probe=tests/security/p2-125s6/p2-125s6-nf27.test.mts driver=sqljs expect=baseline target=c8e0662e root=/workspace/rideguard-wt-security-p2125s5-kb/services/cloud-api
+NF27[sqljs/baseline] opened sqljs root=/workspace/rideguard-wt-security-p2125s5-kb/services/cloud-api
+NF27[sqljs/baseline] plain keys=held_responsible_staff_id,hold_disposition,hold_reason,id,release_commit_id,retain_responsible_staff_id,retain_safe_disposition,school_id,session_id,state,student_id,tenant_id,version,visit_id after=invalidatedVerificationIds,releaseCommitId,responsibleStaffId,state
+NF27[sqljs/baseline] P rtc 200/ok 200; before_state keys == 7-col allowlist (14: held_responsible_staff_id,hold_disposition,hold_reason,id,release_commit_id,retain_responsible_staff_id,retain_safe_disposition,school_id,session_id,state,student_id,tenant_id,version,visit_id) => REPRODUCED-GAP 
+NF27[sqljs/baseline] P before_state values are the live row (id/session/student/visit match) => HELD-AT-CONTROL 
+NF27[sqljs/baseline] P after_state keys == 4 pinned keys (invalidatedVerificationIds,releaseCommitId,responsibleStaffId,state) => HELD-AT-CONTROL 
+▶ P2-125s6 NF-27 [sqljs/baseline]
+  ✔ plain RTC: exactly the 7 allowlisted keys (42.717098ms)
+NF27[sqljs/baseline] drift textCols set=hold_reason,retain_safe_disposition,hold_disposition,s6_future_contact rtc=200/ok keys=held_responsible_staff_id,hold_disposition,hold_reason,id,release_commit_id,retain_responsible_staff_id,retain_safe_disposition,s6_future_contact,school_id,session_id,state,student_id,tenant_id,version,visit_id markerLeak=true
+NF27[sqljs/baseline] D rtc 200/ok 200; before_state keys still exactly the 7 (held_responsible_staff_id,hold_disposition,hold_reason,id,release_commit_id,retain_responsible_staff_id,retain_safe_disposition,s6_future_contact,school_id,session_id,state,student_id,tenant_id,version,visit_id); no marker from hold_reason/retain_safe_disposition/hold_disposition/s6_future_contact anywhere in the audit row; no *_staff_id copied => REPRODUCED-GAP {"id":"9e657c52-3223-41a9-9a9f-b48121f6d9d1","tenant_id":"11111111-1111-4111-8111-111111111111","school_id":"22222222-2222-4222-8222-222222222201","session_id":"a11b73fa-1c7b-4d9d-b8bf-1c20e518737c","student_id":"44444444-4444-4444-8444-444444444404","visit_id":"b74264db-2a7c-45b7-bb1f-21fc4126081e"
+NF27[sqljs/baseline] BAD(0)=[]
+  ✔ drift: free-text + staff columns set and a NEW column added -> none copied (22.941432ms)
+✔ P2-125s6 NF-27 [sqljs/baseline] (189.71672ms)
+ℹ tests 2
+ℹ suites 1
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 408.398909
+# EXIT 0 2026-11-23 21:46:06 CST

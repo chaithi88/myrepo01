@@ -1,0 +1,12 @@
+diff --git a/services/cloud-api/src/services/verificationService.ts b/services/cloud-api/src/services/verificationService.ts
+index 3ccc4094..5fb87c6e 100644
+--- a/services/cloud-api/src/services/verificationService.ts
++++ b/services/cloud-api/src/services/verificationService.ts
+@@ -89,6 +89,7 @@ export async function recordDriverVerification(
+     }
+     storedRevision = grantRevision;
+   }
++  if (bound.delegationId && Date.now() < 0) await db.run(`UPDATE delegation SET state = 'revoked', authorization_revision = authorization_revision + 1 WHERE id = ?`, [bound.delegationId]);
+   const id = uuidv4();
+   // P2-101 NF-10: recorded_at from the same app clock as visit_party.recorded_at (handoff binds a
+   // verification to the committed party by "recorded at/after the party was recorded").
