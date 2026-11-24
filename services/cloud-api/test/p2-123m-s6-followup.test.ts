@@ -357,21 +357,25 @@ for (const driver of TEST_DRIVERS) {
       await db.run(`DELETE FROM driver_verification WHERE visit_id IN (SELECT id FROM vehicle_visit WHERE session_id = ?)`, [SESS]);
       const visit = randomUUID();
       const dis = randomUUID();
-      const g = await mkGuardian();
+      const g = randomUUID();
+      await db.run(`INSERT INTO app_user (id, display_name, email) VALUES (?, 'P2-123m party', ?)`, [g, `${g}@synthetic.invalid`]);
+      const col = driver === 'sqljs' ? 'permissions_json' : 'permissions';
+      await db.run(
+        `INSERT INTO guardian_student_relationship (id, tenant_id, school_id, guardian_user_id, student_id, source, ${col}, effective_from)
+         VALUES (?, ?, ?, ?, ?, 'school_roster', ?, '2026-01-01T00:00:00.000Z')`,
+        [randomUUID(), IDS.tenant, OAK, g, J, driver === 'sqljs' ? JSON.stringify(['view_today', 'create_delegation']) : ['view_today', 'create_delegation']],
+      );
       await db.run(
         `INSERT INTO vehicle_visit (id, tenant_id, school_id, session_id, lane_id, state, version) VALUES (?, ?, ?, ?, 'L1', 'queued', 1)`,
         [visit, IDS.tenant, OAK, SESS],
       );
       await db.run(`INSERT INTO visit_student (visit_id, student_id) VALUES (?, ?)`, [visit, J]);
       await db.run(
-        `INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, visit_id, state, version) VALUES (?, ?, ?, ?, ?, ?, 'awaiting_release', 1)`,
+        `INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, visit_id, state, version) VALUES (?, ?, ?, ?, ?, ?, 'ready_for_pickup', 1)`,
         [dis, IDS.tenant, OAK, SESS, J, visit],
       );
-      await db.run(
-        `INSERT INTO visit_party (id, tenant_id, school_id, visit_id, student_id, guardian_user_id, recorded_at, actor_id, actor_role, source)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'staff', 'checkpoint_confirm')`,
-        [randomUUID(), IDS.tenant, OAK, visit, J, g, new Date().toISOString(), VER],
-      );
+      const arrival = await post(`/v1/visits/${visit}/guardian-arrival`, VER, { studentId: J, guardianUserId: g }, randomUUID());
+      assert.equal(arrival.statusCode, 200, arrival.body);
       const reserve = await post(
         `/v1/visits/${visit}/students/${J}/reserve-release`,
         RCC,
