@@ -1,0 +1,57 @@
+# RUN 2026-11-23 22:44:21 CST probe=tests/security/p2-125s7/p2-125s7-nf24c.test.mts driver=pg expect=baseline target=276e8fbd root=/workspace/rideguard-wt-security-p2125s7-control/services/cloud-api
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s","file":"/workspace/rideguard-wt-security-p2125s7/tests/security/p2-125s7/p2-125s7-nf24c.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55898,"urlHost":"127.0.0.1","urlPort":55898,"url":"postgresql://rgsec:***@127.0.0.1:55898/rg_sec_p2125s_1b9ce8b5e4704886","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55898,"current_database":"rg_sec_p2125s_1b9ce8b5e4704886","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-24T04:44:21.930Z"}
+S7NF24C[pg/baseline] opened pg root=/workspace/rideguard-wt-security-p2125s7-control/services/cloud-api
+S7NF24C[pg/baseline] driver in use: pg PROBE_DRIVER=pg
+S7NF24C[pg/baseline] A tally {"201/ok+201/ok rows=1 idem=1 aud=1 sameId=true":42,"201/ok+409/INVITATION_OPEN rows=1 idem=1 aud=1 sameId=false":6} latency {"n":96,"min":1,"med":4,"p95":7,"max":17}
+S7NF24C[pg/baseline] A invitations same-key same-body x2 (48): domain409LeakRounds=6 5xxRounds=0 rows!=1=0 idem!=1=0 notBoth201SameId=6 createdAudit!=1=0 => REPRODUCED-GAP 
+▶ P2-125s7 NF-24c/NF-29 [pg/baseline] N=48 M=24
+  ✔ A invitations same-key same-body x2 concurrent (410.790461ms)
+S7NF24C[pg/baseline] B tally {"201/ok+201/ok visits=1 dis=1 idem=1 sameId=true":41,"201/ok+409/DISMISSAL_EXISTS visits=1 dis=1 idem=1 sameId=false":7} latency {"n":96,"min":1,"med":3,"p95":6,"max":7}
+S7NF24C[pg/baseline] B visits same-key same-body x2 (48): domain409LeakRounds=7 5xxRounds=0 dupRounds=0 idem!=1=0 notBoth201SameId=7 => REPRODUCED-GAP 
+  ✔ B visits same-key same-body x2 concurrent (533.901496ms)
+S7NF24C[pg/baseline] C tally {"inv 201/ok+409/IDEMPOTENCY_KEY_REUSE rows=1 idem=1":24,"vis 201/ok+409/IDEMPOTENCY_KEY_REUSE visits=1 dis=1 idem=1":15,"vis 201/ok+409/DISMISSAL_EXISTS visits=1 dis=1 idem=1":9}
+S7NF24C[pg/baseline] C invitations same-key different-body x24: notExactly201+KEY_REUSE=0 domain409=0 5xx=0 extraWrites=0 => HELD-AT-CONTROL 
+S7NF24C[pg/baseline] C visits same-key different-body x24: notExactly201+KEY_REUSE=9 domain409=9 5xx=0 extraWrites=0 (IDEMPOTENCY_CONFLICT seen=0) => REPRODUCED-GAP 
+  ✔ C same-key different-body x2 concurrent (invitations + visits) (462.81405ms)
+S7NF24C[pg/baseline] D tally {"inv 201/ok+409/INVITATION_OPEN rows=1":13,"vis 201/ok+500/INTERNAL dis=1 visits=1":22,"inv 201/ok+500/INTERNAL rows=1":35,"vis 201/ok+409/DISMISSAL_EXISTS dis=1 visits=1":26} loserLatency inv={"n":48,"min":1,"med":797,"p95":801,"max":806} vis={"n":48,"min":1,"med":4,"p95":797,"max":808} 5xxLatency={"n":57,"min":793,"med":797,"p95":806,"max":808}
+S7NF24C[pg/baseline] D invitations different-key x48: 5xx=35 masked=0 rows!=1=0 loserNot409INVITATION_OPEN=35 => REPRODUCED-GAP 
+S7NF24C[pg/baseline] D visits different-key x48: 5xx=22 masked=0 rows!=1=0 loserNot409DISMISSAL_EXISTS=22 => REPRODUCED-GAP 
+S7NF24C[pg/baseline] NF-29 different-key loser latency p95 < 400 ms (inv p95=801 vis p95=797; max inv=806 vis=808) => REPRODUCED-GAP 
+  ✔ D different-key x2 concurrent conflicts (invitations + visits) + latency (46272.839485ms)
+S7NF24C[pg/baseline] E seed invitation 201/ok => HELD-AT-CONTROL 
+S7NF24C[pg/baseline] E {"label":"FK violation (guardian_user_id -> missing app_user)","res":null,"errName":"DatabaseError","errStatus":null,"errCode":"23503","errMsg":"insert or update on table \"guardian_invitation\" violates foreign key constraint \"guardian_invitation_guardian_user_id_fk","ms":1,"idem":0,"unchanged":true}
+S7NF24C[pg/baseline] E FK violation rethrown raw (not 409/replay), 0 idem, row unchanged: DatabaseError/null/23503 => HELD-AT-CONTROL 
+S7NF24C[pg/baseline] E {"label":"CHECK violation (state=bogus)","res":null,"errName":"DatabaseError","errStatus":null,"errCode":"23514","errMsg":"new row for relation \"guardian_invitation\" violates check constraint \"guardian_invitation_state_check\"","ms":1,"idem":0,"unchanged":true}
+S7NF24C[pg/baseline] E CHECK violation rethrown raw (not 409/replay), 0 idem, row unchanged: DatabaseError/null/23514 => HELD-AT-CONTROL 
+S7NF24C[pg/baseline] E {"label":"NOT NULL violation (student_id=NULL)","res":null,"errName":"DatabaseError","errStatus":null,"errCode":"23502","errMsg":"null value in column \"student_id\" of relation \"guardian_invitation\" violates not-null constraint","ms":0,"idem":0,"unchanged":true}
+S7NF24C[pg/baseline] E NOT NULL violation rethrown raw (not 409/replay), 0 idem, row unchanged: DatabaseError/null/23502 => HELD-AT-CONTROL 
+S7NF24C[pg/baseline] E {"label":"plain Error after a write","res":null,"errName":"Error","errStatus":null,"errCode":"","errMsg":"s7 unexpected","ms":1,"idem":0,"unchanged":true}
+S7NF24C[pg/baseline] E plain Error rethrown as-is, write rolled back: Error/s7 unexpected => HELD-AT-CONTROL 
+S7NF24C[pg/baseline] E {"label":"ApiError 422","res":null,"errName":"ApiError","errStatus":422,"errCode":"VALIDATION_FAILED","errMsg":"s7","ms":0,"idem":0,"unchanged":true}
+S7NF24C[pg/baseline] E ApiError 422 rethrown as-is: 422/VALIDATION_FAILED => HELD-AT-CONTROL 
+S7NF24C[pg/baseline] E {"label":"domain ApiError 409 with no same-key record","res":null,"errName":"ApiError","errStatus":409,"errCode":"S7_DOMAIN","errMsg":"s7","ms":0,"idem":0,"unchanged":true}
+S7NF24C[pg/baseline] E domain 409 with no same-key record rethrown as the same domain 409 (not replay): 409/S7_DOMAIN 0ms => HELD-AT-CONTROL 
+S7NF24C[pg/baseline] E {"label":"seed same-key record","res":{"status":201,"replay":false},"errStatus":null,"errCode":"","errMsg":"","ms":0,"idem":1,"unchanged":true}
+S7NF24C[pg/baseline] E seed record created => HELD-AT-CONTROL 
+S7NF24C[pg/baseline] E {"label":"domain 409 with same-key same-body record","res":null,"errName":"ApiError","errStatus":409,"errCode":"S7_DOMAIN","errMsg":"s7","ms":0,"idem":1,"unchanged":true}
+S7NF24C[pg/baseline] E domain 409 + same-key same-body record -> replay of stored record (by design): null => REPRODUCED-GAP 
+S7NF24C[pg/baseline] E {"label":"domain 409 with same-key DIFFERENT-body record","res":null,"errName":"ApiError","errStatus":409,"errCode":"S7_DOMAIN","errMsg":"s7","ms":0,"idem":1,"unchanged":true}
+S7NF24C[pg/baseline] E domain 409 + same-key different-body -> 409 IDEMPOTENCY_KEY_REUSE: 409/S7_DOMAIN => REPRODUCED-GAP 
+S7NF24C[pg/baseline] E {"label":"non-domain unique (app_user PK collision)","res":null,"errName":"DatabaseError","errStatus":null,"errCode":"23505","errMsg":"duplicate key value violates unique constraint \"app_user_pkey\"","ms":794,"idem":0,"unchanged":true}
+S7NF24C[pg/baseline] E Info non-domain unique -> DatabaseError/null/23505 (generic mapping; idem=0)
+S7NF24C[pg/baseline] E non-domain unique never replayed / never 5xx, 0 idem: DatabaseError/null/23505 => REPRODUCED-GAP 
+  ✔ E non-unique errors are not masked (direct createIdempotentInTx) (806.881973ms)
+S7NF24C[pg/baseline] F sequential refusal latency inv={"n":12,"min":1,"med":1,"p95":56,"max":56} vis={"n":12,"min":1,"med":2,"p95":3,"max":3}
+S7NF24C[pg/baseline] F sequential different-key refusals are exact 409 INVITATION_OPEN / DISMISSAL_EXISTS (bad=0) => HELD-AT-CONTROL 
+S7NF24C[pg/baseline] BAD(0)=[]
+  ✔ F sequential (non-race) domain refusal latency (Info) (302.208506ms)
+✔ P2-125s7 NF-24c/NF-29 [pg/baseline] N=48 M=24 (49162.706402ms)
+ℹ tests 6
+ℹ suites 1
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 49379.107306
+# EXIT 0 2026-11-23 22:45:10 CST

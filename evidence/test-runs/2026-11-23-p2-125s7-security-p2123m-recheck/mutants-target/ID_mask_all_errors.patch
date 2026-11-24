@@ -1,0 +1,22 @@
+diff --git a/services/cloud-api/src/services/idempotency.ts b/services/cloud-api/src/services/idempotency.ts
+index 9bcef66e..8aa08636 100644
+--- a/services/cloud-api/src/services/idempotency.ts
++++ b/services/cloud-api/src/services/idempotency.ts
+@@ -194,7 +194,7 @@ export async function createIdempotentInTx<T>(
+     // idempotency again). Re-check beginIdempotent and replay / KEY_REUSE. Different-key
+     // uniques must not poll ~800 ms and must not surface as 500 — map them to the existing
+     // 409 conflict code immediately after a short peek. No new advisory lock (NF-20 order).
+-    if (!(err instanceof IdempotencyKeyTaken) && !isUniqueViolation(err) && !isDomainConflict(err)) throw err;
++    // s7 mutant: no early rethrow
+     // Same-key ON CONFLICT: the winner's record is expected; a short-to-medium wait is ok.
+     // Unique / domain 409: if the winner used this key, the row is already committed (visible),
+     // so a short peek is enough. A long poll is only wasted on genuine different-key conflicts.
+@@ -204,7 +204,7 @@ export async function createIdempotentInTx<T>(
+       if (err instanceof IdempotencyKeyTaken) {
+         throw new ApiError(409, 'IDEMPOTENCY_CONFLICT', 'A concurrent request with this Idempotency-Key did not complete; retry');
+       }
+-      if (isUniqueViolation(err)) throw conflictFromUnique(err);
++      if (!isDomainConflict(err)) throw conflictFromUnique(err);
+       throw err;
+     }
+     if(opts.beforeReplay)await opts.beforeReplay(prior.body);

@@ -1,0 +1,13 @@
+diff --git a/services/cloud-api/src/services/idempotency.ts b/services/cloud-api/src/services/idempotency.ts
+index 9bcef66e..09ba67ce 100644
+--- a/services/cloud-api/src/services/idempotency.ts
++++ b/services/cloud-api/src/services/idempotency.ts
+@@ -198,7 +198,7 @@ export async function createIdempotentInTx<T>(
+     // Same-key ON CONFLICT: the winner's record is expected; a short-to-medium wait is ok.
+     // Unique / domain 409: if the winner used this key, the row is already committed (visible),
+     // so a short peek is enough. A long poll is only wasted on genuine different-key conflicts.
+-    const delays = err instanceof IdempotencyKeyTaken ? [0, 10, 25, 50, 80, 120, 200, 300] : [0, 10, 25];
++    const delays = err instanceof IdempotencyKeyTaken ? [0, 10, 25, 50, 80, 120, 200, 300] : [0, 10, 25, 50, 80, 120, 200, 300];
+     const prior = await waitForPriorIdempotency(db, opts, delays);
+     if (!prior) {
+       if (err instanceof IdempotencyKeyTaken) {

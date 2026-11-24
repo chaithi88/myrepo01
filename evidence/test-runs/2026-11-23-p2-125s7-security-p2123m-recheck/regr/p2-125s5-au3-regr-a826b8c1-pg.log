@@ -1,0 +1,45 @@
+# RUN 2026-11-23 22:48:05 CST probe=tests/security/p2-125s5/p2-125s5-au3.test.mts driver=pg expect=fixed target=9cf4c890 root=/workspace/rideguard-wt-security-p2125s7/services/cloud-api
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s2","file":"/workspace/rideguard-wt-security-p2125s7/tests/security/p2-125s5/p2-125s5-au3.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55898,"urlHost":"127.0.0.1","urlPort":55898,"url":"postgresql://rgsec:***@127.0.0.1:55898/rg_sec_p2125s2_01620e8a6c4e4960","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55898,"current_database":"rg_sec_p2125s2_01620e8a6c4e4960","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-24T04:48:06.218Z"}
+R2[pg/fixed] opened pg root=/workspace/rideguard-wt-security-p2125s7/services/cloud-api
+R2[pg/fixed] F ["session.started/insert: 500/INTERNAL changed=none","session.started/commit: 500/INTERNAL changed=none","dismissal.release_authorized/insert: 500/INTERNAL changed=none","dismissal.release_authorized/commit: 500/INTERNAL changed=none","dismissal.physical_handoff_confirmed/insert: 500/INTERNAL changed=none","dismissal.physical_handoff_confirmed/commit: 500/INTERNAL changed=none","guardian_invitation.created/insert: 500/INTERNAL changed=none","guardian_invitation.created/commit: 500/INTERNAL changed=none","guardian_invitation.accepted/insert: 500/INTERNAL changed=none","guardian_invitation.accepted/commit: 500/INTERNAL changed=none","guardian_invitation.approved/insert: 500/INTERNAL changed=none","guardian_invitation.approved/commit: 500/INTERNAL changed=none","guardian_invitation.denied/insert: 500/INTERNAL changed=none","guardian_invitation.denied/commit: 500/INTERNAL changed=none","guardian_invitation.updated/insert: 500/INTERNAL changed=none","guardian_invitation.updated/commit: 500/INTERNAL changed=none"]
+R2[pg/fixed] F forced audit failure on 8 AU-3 events x insert+commit: 5xx, no state/idempotency/other-table change (0 violations) => PASS 
+▶ P2-125s5 AU-3 recheck [pg/fixed]
+  ✔ F same transaction: forced audit failure (insert, and commit on pg/PGlite) leaves every table unchanged; control writes exactly 1 row (406.165955ms)
+R2[pg/fixed] R session.started refusal 409/VERSION_CONFLICT wrote=none
+R2[pg/fixed] K session.started ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"status":"active","version":2,"schoolDate":"2035-01-07","mode":"STANDARD","policyRevision":1,"actorRole":"school_admin"}
+R2[pg/fixed] R dismissal.release_authorized refusal 404/VISIT_NOT_FOUND wrote=none
+R2[pg/fixed] K dismissal.release_authorized ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"state":"release_authorized","version":2,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"897133bc-e2d2-4b96-bb9d-7108c22c1804","releaseCommitId":"3808d0f0-b045-489a-8ecf-fd9ce278f777","mode":"STANDARD","actorRole":"rcc_operator"}
+R2[pg/fixed] R dismissal.physical_handoff_confirmed refusal 409/RELEASE_COMMIT_MISMATCH wrote=none
+R2[pg/fixed] K dismissal.physical_handoff_confirmed ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"state":"handed_over","version":3,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"8bbc1fe2-678a-45f6-90cf-e1c6c8429363","releaseCommitId":"bd5dc043-2b11-43ac-8770-bb134e887fc1","mode":"STANDARD","actorRole":"rcc_operator"}
+R2[pg/fixed] R guardian_invitation.created refusal 404/STUDENT_NOT_FOUND wrote=none
+R2[pg/fixed] K guardian_invitation.created ok=201/ok rows=1 replay=201/ok rowsAfterReplay=1 after={"state":"pending_school_approval","version":1,"expiresAt":"2026-12-01T04:48:06.785Z","actorRole":"school_admin"}
+R2[pg/fixed] R guardian_invitation.accepted refusal 404/INVITATION_NOT_FOUND wrote=none
+R2[pg/fixed] K guardian_invitation.accepted ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"state":"pending_school_approval","version":2,"accepted":true,"actorRole":"guardian"}
+R2[pg/fixed] R guardian_invitation.approved refusal 409/VERSION_CONFLICT wrote=none
+R2[pg/fixed] K guardian_invitation.approved ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"state":"active","version":3,"relationshipId":"653f1e27-da96-45fb-86a6-221d204ae391","relationshipCreated":true,"actorRole":"school_admin"}
+R2[pg/fixed] R guardian_invitation.denied refusal 409/VERSION_CONFLICT wrote=none
+R2[pg/fixed] K guardian_invitation.denied ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"state":"denied","version":2,"actorRole":"school_admin"}
+R2[pg/fixed] R guardian_invitation.updated refusal 404/IMPORT_NOT_FOUND wrote=none
+R2[pg/fixed] K guardian_invitation.updated ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"state":"pending_school_approval","version":2,"actorRole":"school_admin"}
+R2[pg/fixed] K 8 AU-3 events: exactly 1 row, exact p2-120g key sets, catalog reason, real actor, session_id (0) => PASS  seen={"session.started":1,"dismissal.release_authorized":1,"dismissal.physical_handoff_confirmed":1,"guardian_invitation.created":1,"guardian_invitation.accepted":1,"guardian_invitation.approved":1,"guardian_invitation.denied":1,"guardian_invitation.updated":1}
+R2[pg/fixed] R refusals write nothing (full-DB snapshot) and same-key replays add no row (0) => PASS 
+R2[pg/fixed] P no forbidden key (runtime 26 + widened), no token/hash/note/email/phone/name/deny-reason value (0) => PASS 
+  ✔ K/R/P: one row per success with catalog keys, reason, actor, session_id; refusals write nothing; replay writes no second row (198.665172ms)
+R2[pg/fixed] C ["session.started: 200/ok auditRows+1 stateTablesChanged=dismissal_session(11->11) idem=true upperIdsInRow=0","dismissal.release_authorized: 409/NOT_ASSOCIATED auditRows+0 stateTablesChanged=none idem=false upperIdsInRow=0","dismissal.physical_handoff_confirmed: 409/RELEASE_COMMIT_MISMATCH auditRows+0 stateTablesChanged=none idem=false upperIdsInRow=0","guardian_invitation.created: 201/ok auditRows+1 stateTablesChanged=guardian_invitation(14->15) idem=true upperIdsInRow=0","guardian_invitation.approved: 200/ok auditRows+1 stateTablesChanged=guardian_invitation(16->16),guardian_student_relationship(13->14) idem=true upperIdsInRow=0","guardian_invitation.denied: 200/ok auditRows+1 stateTablesChanged=guardian_invitation(17->17) idem=true upperIdsInRow=0"]
+R2[pg/fixed] C UPPER ids on 6 AU-3 routes: audit ids canonical; exactly one audit row iff the state changed; 4xx writes nothing (0) => PASS 
+R2[pg/fixed] NF-26 UPPER id never yields a 5xx after a committed write (0) => PASS 
+  ✔ C canonical ids: UPPER path/body ids are refused without a row, or the row is canonical; audit row iff state changed (139.108629ms)
+R2[pg/fixed] X {"start":{"200/ok,409/VERSION_CONFLICT rows=1":1,"200/ok,409/STALE_VERSION rows=1":11},"confirm2":{"200/ok,409/INVALID_TRANSITION rows=1":12},"confirm-hold":{"409/INVALID_TRANSITION,200/ok state=held rows=0":12},"acc-deny":{"200/ok,409/VERSION_CONFLICT pending_school_approval a=1 d=0":10,"409/INVITATION_NOT_OPEN,200/ok denied a=0 d=1":2},"appr-deny":{"200/ok,409/INVITATION_NOT_OPEN active p=1 d=0 rels=1":12},"appr2":{"200/ok,409/INVITATION_NOT_OPEN p=1 rels=1":12}}
+R2[pg/fixed] X 12 rounds x 6 race families: exactly one AU-3 row for the winner, losers write none, 0 5xx (0) => PASS 
+R2[pg/fixed] BAD(0)=[]
+  ✔ X races: exactly one row for the winner, 0 5xx (904.028271ms)
+✔ P2-125s5 AU-3 recheck [pg/fixed] (1967.236196ms)
+ℹ tests 4
+ℹ suites 1
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2239.712465
+# EXIT 0 2026-11-23 22:48:07 CST
