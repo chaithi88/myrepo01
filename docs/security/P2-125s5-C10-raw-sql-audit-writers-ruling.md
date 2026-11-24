@@ -4,11 +4,11 @@ RG Security, Mon 2026-11-23 CT (America/Chicago, UTC-6). Target: local main `a68
 Product code is identical at `09f76c63`, which is test-only on top of `a6827d11`.
 
 ## Question (Coordinator)
-Backend applied the C10 runtime denylist only in `insertSuccessAuditEvent` (`services/cloud-api/src/util/auditEvent.ts:56-110`, AU-1/2/3). Backend left the raw-SQL emitters that snapshot table rows outside it, because `guardian_user_id` would trip it. Do they need a separate guard?
+Backend applied the C10 runtime denylist only in `insertSuccessAuditEvent` (`services/cloud-api/src/util/auditEvent.ts:54-109`, AU-1/2/3). Backend left the raw-SQL emitters that snapshot table rows outside it, because `guardian_user_id` would trip it. Do they need a separate guard?
 
 ## Ruling: ACCEPT with conditions (local synthetic demo). Production is still NO-GO.
 - **Do not put the 26-key runtime list on the legacy emitters as it stands.** `guardianUserId` and `guardian_user_id` are pseudonymous id references, and they carry custody-forensic value. They appear legitimately in `guardian_arrival_confirm`, `visit_party.qr_validate_record` and `visit_party.guardian_takeover` (W4 on 3 drivers). The P2-120f ban on them applies to the AU-1/2/3 payloads, which is Architect's catalog scope.
-- **Today, no raw emitter writes a token, hash, nonce, QR payload, claim id or contact value into a payload key.** This was checked live across 70 audit-dump files: every fixed leg on 3 drivers, 27 action/event types, and roughly 25k rows (`evidence/.../p2123k-b-recheck/static/raw-emitter-live-inventory.{md,json}`). A "core" denylist would refuse 0 of the rows written today (W4 PASS on 3 drivers). The core list is the 26 keys minus `guardianUserId`, `guardian_user_id` and `permissions`.
+- **Today, no raw emitter writes a token, hash, nonce, QR payload, claim id or contact value into a payload key.** This was checked live across 70 audit-dump files: every fixed leg on 3 drivers, 27 action/event types, and 21,258 rows (`evidence/.../p2123k-b-recheck/static/raw-emitter-live-inventory.{md,json}`). A "core" denylist would refuse 0 of the rows written today (W4 PASS on 3 drivers). The core list is the 26 keys minus `guardianUserId`, `guardian_user_id` and `permissions`.
 - **The real gap is shape, not key names.** One emitter snapshots `SELECT *`, so any column added later lands in audit automatically: **NF-27**. The denylist is exact-match only, so near-miss keys pass it. Examples are `guardianEmail`, `phoneNumber`, `token`, `qrToken` and `revokeReason`: 26 of 26 near-miss keys pass (C10 probe N, 3 drivers). An explicit per-emitter column allowlist is therefore the primary control, and a denylist is defence in depth.
 
 ### Conditions
@@ -20,7 +20,7 @@ Backend applied the C10 runtime denylist only in `insertSuccessAuditEvent` (`ser
 ## Emitter inventory at a6827d11 (every INSERT INTO audit_event / outbox_event in services/cloud-api/src)
 | # | file:line | action / event | snapshot shape | id-ref keys | free text | live (3 drv) |
 |---|---|---|---|---|---|---|
-| G | util/auditEvent.ts:89 (`insertSuccessAuditEvent`) | AU-1/2/3 (16 actions) | explicit objects, **C10 26-key runtime guard** | none (forbidden) | none | yes |
+| G | util/auditEvent.ts:89 (`insertSuccessAuditEvent`) | AU-1/2/3 (12 actions: delegation.created/expired/revoked, dismissal.release_authorized/physical_handoff_confirmed, session.started, guardian_invitation.created/accepted/approved/denied/expired/updated) | explicit objects, **C10 26-key runtime guard** | none (forbidden) | none | yes |
 | 1 | services/dismissalService.ts:150 (`insertDismissalAudit`, callers :827, :921) | hold_dismissal, retain_dismissal | no before/after | – | reason (operational hold/retain text) | yes |
 | 2 | services/dismissalService.ts:984 | dismissal_return_to_class | **before_state = JSON.stringify(SELECT * FROM student_dismissal)** (getDismissalScoped :219-222); after explicit | held/retain_responsible_staff_id | reason (client); row columns hold_reason, retain_safe_disposition | yes, **NF-27** |
 | 3 | services/visitService.ts:706 | visit_disassociate_observation | scalar state strings | – | – | static only |
