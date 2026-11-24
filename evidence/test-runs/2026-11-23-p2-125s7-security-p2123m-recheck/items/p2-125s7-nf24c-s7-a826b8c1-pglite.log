@@ -1,0 +1,56 @@
+# RUN 2026-11-23 22:43:30 CST probe=tests/security/p2-125s7/p2-125s7-nf24c.test.mts driver=pglite expect=fixed target=e419cb55 root=/workspace/rideguard-wt-security-p2125s7/services/cloud-api
+S7NF24C[pglite/fixed] opened pglite root=/workspace/rideguard-wt-security-p2125s7/services/cloud-api
+S7NF24C[pglite/fixed] driver in use: pglite PROBE_DRIVER=pglite
+S7NF24C[pglite/fixed] A tally {"201/ok+201/ok rows=1 idem=1 aud=1 sameId=true":8} latency {"n":16,"min":2,"med":8,"p95":23,"max":23}
+S7NF24C[pglite/fixed] A invitations same-key same-body x2 (8): domain409LeakRounds=0 5xxRounds=0 rows!=1=0 idem!=1=0 notBoth201SameId=0 createdAudit!=1=0 => PASS 
+▶ P2-125s7 NF-24c/NF-29 [pglite/fixed] N=8 M=6
+  ✔ A invitations same-key same-body x2 concurrent (138.905373ms)
+S7NF24C[pglite/fixed] B tally {"201/ok+201/ok visits=1 dis=1 idem=1 sameId=true":8} latency {"n":16,"min":2,"med":7,"p95":9,"max":9}
+S7NF24C[pglite/fixed] B visits same-key same-body x2 (8): domain409LeakRounds=0 5xxRounds=0 dupRounds=0 idem!=1=0 notBoth201SameId=0 => PASS 
+  ✔ B visits same-key same-body x2 concurrent (198.029376ms)
+S7NF24C[pglite/fixed] C tally {"inv 201/ok+409/IDEMPOTENCY_KEY_REUSE rows=1 idem=1":6,"vis 201/ok+409/IDEMPOTENCY_KEY_REUSE visits=1 dis=1 idem=1":6}
+S7NF24C[pglite/fixed] C invitations same-key different-body x6: notExactly201+KEY_REUSE=0 domain409=0 5xx=0 extraWrites=0 => PASS 
+S7NF24C[pglite/fixed] C visits same-key different-body x6: notExactly201+KEY_REUSE=0 domain409=0 5xx=0 extraWrites=0 (IDEMPOTENCY_CONFLICT seen=0) => PASS 
+  ✔ C same-key different-body x2 concurrent (invitations + visits) (215.51931ms)
+S7NF24C[pglite/fixed] D tally {"inv 201/ok+409/INVITATION_OPEN rows=1":8,"vis 201/ok+409/DISMISSAL_EXISTS dis=1 visits=1":8} loserLatency inv={"n":8,"min":40,"med":47,"p95":48,"max":48} vis={"n":8,"min":41,"med":41,"p95":43,"max":43} 5xxLatency={"n":0}
+S7NF24C[pglite/fixed] D invitations different-key x8: 5xx=0 masked=0 rows!=1=0 loserNot409INVITATION_OPEN=0 => PASS 
+S7NF24C[pglite/fixed] D visits different-key x8: 5xx=0 masked=0 rows!=1=0 loserNot409DISMISSAL_EXISTS=0 => PASS 
+S7NF24C[pglite/fixed] NF-29 different-key loser latency p95 < 400 ms (inv p95=48 vis p95=43; max inv=48 vis=43) => PASS 
+  ✔ D different-key x2 concurrent conflicts (invitations + visits) + latency (909.635398ms)
+S7NF24C[pglite/fixed] E seed invitation 201/ok => PASS 
+S7NF24C[pglite/fixed] E {"label":"FK violation (guardian_user_id -> missing app_user)","res":null,"errName":"N","errStatus":null,"errCode":"23503","errMsg":"insert or update on table \"guardian_invitation\" violates foreign key constraint \"guardian_invitation_guardian_user_id_fk","ms":2,"idem":0,"unchanged":true}
+S7NF24C[pglite/fixed] E FK violation rethrown raw (not 409/replay), 0 idem, row unchanged: N/null/23503 => PASS 
+S7NF24C[pglite/fixed] E {"label":"CHECK violation (state=bogus)","res":null,"errName":"N","errStatus":null,"errCode":"23514","errMsg":"new row for relation \"guardian_invitation\" violates check constraint \"guardian_invitation_state_check\"","ms":1,"idem":0,"unchanged":true}
+S7NF24C[pglite/fixed] E CHECK violation rethrown raw (not 409/replay), 0 idem, row unchanged: N/null/23514 => PASS 
+S7NF24C[pglite/fixed] E {"label":"NOT NULL violation (student_id=NULL)","res":null,"errName":"N","errStatus":null,"errCode":"23502","errMsg":"null value in column \"student_id\" of relation \"guardian_invitation\" violates not-null constraint","ms":1,"idem":0,"unchanged":true}
+S7NF24C[pglite/fixed] E NOT NULL violation rethrown raw (not 409/replay), 0 idem, row unchanged: N/null/23502 => PASS 
+S7NF24C[pglite/fixed] E {"label":"plain Error after a write","res":null,"errName":"Error","errStatus":null,"errCode":"","errMsg":"s7 unexpected","ms":1,"idem":0,"unchanged":true}
+S7NF24C[pglite/fixed] E plain Error rethrown as-is, write rolled back: Error/s7 unexpected => PASS 
+S7NF24C[pglite/fixed] E {"label":"ApiError 422","res":null,"errName":"ApiError","errStatus":422,"errCode":"VALIDATION_FAILED","errMsg":"s7","ms":1,"idem":0,"unchanged":true}
+S7NF24C[pglite/fixed] E ApiError 422 rethrown as-is: 422/VALIDATION_FAILED => PASS 
+S7NF24C[pglite/fixed] E {"label":"domain ApiError 409 with no same-key record","res":null,"errName":"ApiError","errStatus":409,"errCode":"S7_DOMAIN","errMsg":"s7","ms":39,"idem":0,"unchanged":true}
+S7NF24C[pglite/fixed] E domain 409 with no same-key record rethrown as the same domain 409 (not replay): 409/S7_DOMAIN 39ms => PASS 
+S7NF24C[pglite/fixed] E {"label":"seed same-key record","res":{"status":201,"replay":false},"errStatus":null,"errCode":"","errMsg":"","ms":1,"idem":1,"unchanged":true}
+S7NF24C[pglite/fixed] E seed record created => PASS 
+S7NF24C[pglite/fixed] E {"label":"domain 409 with same-key same-body record","res":{"status":201,"replay":true},"errStatus":null,"errCode":"","errMsg":"","ms":1,"idem":1,"unchanged":true}
+S7NF24C[pglite/fixed] E domain 409 + same-key same-body record -> replay of stored record (by design): {"status":201,"replay":true} => PASS 
+S7NF24C[pglite/fixed] E {"label":"domain 409 with same-key DIFFERENT-body record","res":null,"errName":"ApiError","errStatus":409,"errCode":"IDEMPOTENCY_KEY_REUSE","errMsg":"Idempotency-Key was reused with a different request body","ms":1,"idem":1,"unchanged":true}
+S7NF24C[pglite/fixed] E domain 409 + same-key different-body -> 409 IDEMPOTENCY_KEY_REUSE: 409/IDEMPOTENCY_KEY_REUSE => PASS 
+S7NF24C[pglite/fixed] E {"label":"non-domain unique (app_user PK collision)","res":null,"errName":"ApiError","errStatus":409,"errCode":"CONFLICT","errMsg":"A conflicting row already exists","ms":39,"idem":0,"unchanged":true}
+S7NF24C[pglite/fixed] E Info non-domain unique -> ApiError/409/CONFLICT (generic mapping; idem=0)
+S7NF24C[pglite/fixed] E non-domain unique never replayed / never 5xx, 0 idem: ApiError/409/CONFLICT => PASS 
+  ✔ E non-unique errors are not masked (direct createIdempotentInTx) (107.949252ms)
+S7NF24C[pglite/fixed] F sequential refusal latency inv={"n":12,"min":40,"med":41,"p95":50,"max":50} vis={"n":12,"min":41,"med":41,"p95":42,"max":42}
+S7NF24C[pglite/fixed] F sequential different-key refusals are exact 409 INVITATION_OPEN / DISMISSAL_EXISTS (bad=0) => PASS 
+S7NF24C[pglite/fixed] BAD(0)=[]
+  ✔ F sequential (non-race) domain refusal latency (Info) (1399.603882ms)
+✔ P2-125s7 NF-24c/NF-29 [pglite/fixed] N=8 M=6 (5621.393311ms)
+ℹ tests 6
+ℹ suites 1
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5876.079616
+# EXIT 0 2026-11-23 22:43:36 CST

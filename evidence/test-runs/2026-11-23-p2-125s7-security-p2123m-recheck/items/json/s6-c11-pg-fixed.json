@@ -1,0 +1,246 @@
+{
+ "driver": "pg",
+ "expect": "fixed",
+ "root": "/workspace/rideguard-wt-security-p2125s7/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "student UPPER / visit lower": {
+   "steps": [
+    {
+     "step": "reserve 200/ok want 200",
+     "verdict": "PASS",
+     "detail": "{\"reservationId\":\"7c7eeb2c-1cce-42f5-acdc-41d309e64bc6\",\"partyType\":\"guardian\",\"delegationId\":null,\"studentId\":\"abcdefab-cdef-4abc-8def-abcdefabcd06\",\"visitId\":\"262e4b4f-1122-491d-b8bd-fc25d925bee2\",\"",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release_reservation row canonical (student_id=abcdefab-cdef-4abc-8def-abcdefabcd06 visit_id=262e4b4f-1122-491d-b8bd-fc25d925bee2)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release.reserve audit after_state canonical (studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=262e4b4f-1122-491d-b8bd-fc25d925bee2); new audit rows with an UPPER uuid: 0",
+     "verdict": "PASS",
+     "detail": "[]",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "response ids canonical (studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=262e4b4f-1122-491d-b8bd-fc25d925bee2)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (same casing) -> 200/ok same reservationId, no domain/audit write (diff=none)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=idempotency_record(1->2))",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "C11-OBS-1": {
+   "steps": [
+    {
+     "step": "re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student UPPER / visit lower]",
+     "verdict": "FINDING",
+     "detail": "idempotency_record(1->2)"
+    },
+    {
+     "step": "re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student Mixed / visit lower]",
+     "verdict": "FINDING",
+     "detail": "idempotency_record(3->4)"
+    },
+    {
+     "step": "re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student lower / visit UPPER]",
+     "verdict": "FINDING",
+     "detail": "idempotency_record(5->6)"
+    },
+    {
+     "step": "re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student UPPER / visit UPPER]",
+     "verdict": "FINDING",
+     "detail": "idempotency_record(7->8)"
+    },
+    {
+     "step": "re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student Mixed / visit Mixed]",
+     "verdict": "FINDING",
+     "detail": "idempotency_record(9->10)"
+    }
+   ]
+  },
+  "student Mixed / visit lower": {
+   "steps": [
+    {
+     "step": "reserve 200/ok want 200",
+     "verdict": "PASS",
+     "detail": "{\"reservationId\":\"647da1cf-15c0-4aaa-9350-6beb15a124ca\",\"partyType\":\"guardian\",\"delegationId\":null,\"studentId\":\"abcdefab-cdef-4abc-8def-abcdefabcd06\",\"visitId\":\"e2c0df86-6209-4c15-a4e1-5765426d889f\",\"",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release_reservation row canonical (student_id=abcdefab-cdef-4abc-8def-abcdefabcd06 visit_id=e2c0df86-6209-4c15-a4e1-5765426d889f)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release.reserve audit after_state canonical (studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=e2c0df86-6209-4c15-a4e1-5765426d889f); new audit rows with an UPPER uuid: 0",
+     "verdict": "PASS",
+     "detail": "[]",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "response ids canonical (studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=e2c0df86-6209-4c15-a4e1-5765426d889f)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (same casing) -> 200/ok same reservationId, no domain/audit write (diff=none)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=idempotency_record(3->4))",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "student lower / visit UPPER": {
+   "steps": [
+    {
+     "step": "reserve 200/ok want 200",
+     "verdict": "PASS",
+     "detail": "{\"reservationId\":\"5b0ab4bf-5710-4d59-91a8-207e910b702f\",\"partyType\":\"guardian\",\"delegationId\":null,\"studentId\":\"abcdefab-cdef-4abc-8def-abcdefabcd06\",\"visitId\":\"60811ceb-8576-4aa0-9d69-544471b3a706\",\"",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release_reservation row canonical (student_id=abcdefab-cdef-4abc-8def-abcdefabcd06 visit_id=60811ceb-8576-4aa0-9d69-544471b3a706)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release.reserve audit after_state canonical (studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=60811ceb-8576-4aa0-9d69-544471b3a706); new audit rows with an UPPER uuid: 0",
+     "verdict": "PASS",
+     "detail": "[]",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "response ids canonical (studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=60811ceb-8576-4aa0-9d69-544471b3a706)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (same casing) -> 200/ok same reservationId, no domain/audit write (diff=none)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=idempotency_record(5->6))",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "student UPPER / visit UPPER": {
+   "steps": [
+    {
+     "step": "reserve 200/ok want 200",
+     "verdict": "PASS",
+     "detail": "{\"reservationId\":\"a1dd0ec1-8583-4ea1-a06f-0c89c1984b68\",\"partyType\":\"guardian\",\"delegationId\":null,\"studentId\":\"abcdefab-cdef-4abc-8def-abcdefabcd06\",\"visitId\":\"77d9734e-ccd7-43bf-a5d1-08a266003e2c\",\"",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release_reservation row canonical (student_id=abcdefab-cdef-4abc-8def-abcdefabcd06 visit_id=77d9734e-ccd7-43bf-a5d1-08a266003e2c)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release.reserve audit after_state canonical (studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=77d9734e-ccd7-43bf-a5d1-08a266003e2c); new audit rows with an UPPER uuid: 0",
+     "verdict": "PASS",
+     "detail": "[]",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "response ids canonical (studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=77d9734e-ccd7-43bf-a5d1-08a266003e2c)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (same casing) -> 200/ok same reservationId, no domain/audit write (diff=none)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=idempotency_record(7->8))",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "student Mixed / visit Mixed": {
+   "steps": [
+    {
+     "step": "reserve 200/ok want 200",
+     "verdict": "PASS",
+     "detail": "{\"reservationId\":\"ae4e2129-1d20-4706-8be5-b362de490a24\",\"partyType\":\"guardian\",\"delegationId\":null,\"studentId\":\"abcdefab-cdef-4abc-8def-abcdefabcd06\",\"visitId\":\"8b966271-2246-4ec5-862c-0de8c513cab9\",\"",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release_reservation row canonical (student_id=abcdefab-cdef-4abc-8def-abcdefabcd06 visit_id=8b966271-2246-4ec5-862c-0de8c513cab9)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release.reserve audit after_state canonical (studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=8b966271-2246-4ec5-862c-0de8c513cab9); new audit rows with an UPPER uuid: 0",
+     "verdict": "PASS",
+     "detail": "[]",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "response ids canonical (studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=8b966271-2246-4ec5-862c-0de8c513cab9)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (same casing) -> 200/ok same reservationId, no domain/audit write (diff=none)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=idempotency_record(9->10))",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "E7-OBS-9": {
+   "steps": [
+    {
+     "step": "commit-consumption with an UPPER reservation id returns 2xx with canonical audit (200/ok)",
+     "verdict": "PASS",
+     "detail": ""
+    }
+   ]
+  }
+ }
+}
