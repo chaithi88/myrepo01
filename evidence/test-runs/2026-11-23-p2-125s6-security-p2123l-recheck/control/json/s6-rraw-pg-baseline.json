@@ -1,0 +1,132 @@
+{
+ "driver": "pg",
+ "expect": "baseline",
+ "root": "/workspace/rideguard-wt-security-p2125s5-kb/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "static": {
+   "writers": [
+    "services/authorizationProtocolService.ts:388:audit_event",
+    "services/authorizationProtocolService.ts:1097:audit_event",
+    "services/batchService.ts:674:audit_event",
+    "services/dismissalService.ts:150:audit_event",
+    "services/dismissalService.ts:984:audit_event",
+    "services/exceptionsService.ts:1097:audit_event",
+    "services/exceptionsService.ts:1639:audit_event",
+    "services/exceptionsService.ts:1884:audit_event",
+    "services/exceptionsService.ts:2099:audit_event",
+    "services/exceptionsService.ts:2647:audit_event",
+    "services/exceptionsService.ts:2682:outbox_event",
+    "services/exceptionsService.ts:2700:outbox_event",
+    "services/guardianArrivalService.ts:204:audit_event",
+    "services/guardianArrivalService.ts:425:audit_event",
+    "services/pickupPlanService.ts:299:outbox_event",
+    "services/pickupPlanService.ts:316:outbox_event",
+    "services/sessionService.ts:87:audit_event",
+    "services/sessionService.ts:698:audit_event",
+    "services/sessionService.ts:878:audit_event",
+    "services/sessionService.ts:1011:outbox_event",
+    "services/sessionService.ts:1029:outbox_event",
+    "services/verificationService.ts:107:audit_event",
+    "services/visitService.ts:706:audit_event",
+    "util/auditEvent.ts:89:audit_event"
+   ],
+   "unguarded": [
+    "services/authorizationProtocolService.ts:388:audit_event",
+    "services/authorizationProtocolService.ts:1097:audit_event",
+    "services/batchService.ts:674:audit_event",
+    "services/dismissalService.ts:150:audit_event",
+    "services/dismissalService.ts:984:audit_event",
+    "services/exceptionsService.ts:1097:audit_event",
+    "services/exceptionsService.ts:1639:audit_event",
+    "services/exceptionsService.ts:1884:audit_event",
+    "services/exceptionsService.ts:2099:audit_event",
+    "services/exceptionsService.ts:2647:audit_event",
+    "services/exceptionsService.ts:2682:outbox_event",
+    "services/exceptionsService.ts:2700:outbox_event",
+    "services/guardianArrivalService.ts:204:audit_event",
+    "services/guardianArrivalService.ts:425:audit_event",
+    "services/pickupPlanService.ts:299:outbox_event",
+    "services/pickupPlanService.ts:316:outbox_event",
+    "services/sessionService.ts:87:audit_event",
+    "services/sessionService.ts:698:audit_event",
+    "services/sessionService.ts:878:audit_event",
+    "services/sessionService.ts:1011:outbox_event",
+    "services/sessionService.ts:1029:outbox_event",
+    "services/verificationService.ts:107:audit_event",
+    "services/visitService.ts:706:audit_event"
+   ],
+   "rawAuditCalls": 0,
+   "rawOutboxCalls": 0,
+   "callSites": []
+  },
+  "S": {
+   "steps": [
+    {
+     "step": "0 unguarded raw audit_event/outbox_event writers outside util/rawAudit.ts + util/auditEvent.ts (23: services/authorizationProtocolService.ts:388:audit_event services/authorizationProtocolService.ts:1097:audit_event services/batchService.ts:674:audit_event services/dismissalService.ts:150:audit_event services/dismissalService.ts:984:audit_event services/exceptionsService.ts:1097:audit_event services/exceptionsService.ts:1639:audit_event services/exceptionsService.ts:1884:audit_event services/exceptionsService.ts:2099:audit_event services/exceptionsService.ts:2647:audit_event services/exceptionsService.ts:2682:outbox_event services/exceptionsService.ts:2700:outbox_event services/guardianArrivalService.ts:204:audit_event services/guardianArrivalService.ts:425:audit_event services/pickupPlanService.ts:299:outbox_event services/pickupPlanService.ts:316:outbox_event services/sessionService.ts:87:audit_event services/sessionService.ts:698:audit_event services/sessionService.ts:878:audit_event services/sessionService.ts:1011:outbox_event services/sessionService.ts:1029:outbox_event services/verificationService.ts:107:audit_event services/visitService.ts:706:audit_event)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "17 insertRawAuditEvent + 3 insertRawOutboxEvent call sites (0 + 0)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "RTC audit uses snapshotReturnToClassBefore and no JSON.stringify(row) remains in dismissalService.ts",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "K": {
+   "steps": [
+    {
+     "step": "AU catalog 26 keys incl. guardianUserId/guardian_user_id/permissions (26)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "core = 26 minus exactly {guardianUserId, guardian_user_id, permissions} = 23 (0; exempt=acceptToken,acceptTokenHash,accept_token_hash,address,claimId,claimToken,claim_id,custodyDetail,delegateContact,delegateDisplayName,delegateName,delegate_contact,delegate_name,email,guardianUserId,guardian_user_id,nonceHash,nonce_hash,note,opaqueToken,permissions,phone,plate,qrPayload,tokenHash,token_hash)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "D": {
+   "steps": [
+    {
+     "step": "rawAudit.ts helper exists",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "A": {
+   "steps": [
+    {
+     "step": "assertNoForbiddenAuditPayload refuses guardianUserId, guardian_user_id, permissions (nested too)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "L": {
+   "steps": [
+    {
+     "step": "pin map exists",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  }
+ }
+}

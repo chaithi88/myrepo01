@@ -1,0 +1,228 @@
+{
+ "driver": "pglite",
+ "expect": "baseline",
+ "root": "/workspace/rideguard-wt-security-p2125s5-kb/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "student UPPER / visit lower": {
+   "steps": [
+    {
+     "step": "reserve 200/ok want 200",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "{\"reservationId\":\"125a04b9-f867-4a83-95e9-35d1dcc5e0fa\",\"partyType\":\"guardian\",\"delegationId\":null,\"studentId\":\"abcdefab-cdef-4abc-8def-abcdefabcd06\",\"visitId\":\"5fe86862-fb31-427d-bd44-2726d5ed225c\",\"",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release_reservation row canonical (student_id=abcdefab-cdef-4abc-8def-abcdefabcd06 visit_id=5fe86862-fb31-427d-bd44-2726d5ed225c)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release.reserve audit after_state canonical (studentId=ABCDEFAB-CDEF-4ABC-8DEF-ABCDEFABCD06 visitId=5fe86862-fb31-427d-bd44-2726d5ed225c); new audit rows with an UPPER uuid: 1",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "[{\"entity_id\":\"125a04b9-f867-4a83-95e9-35d1dcc5e0fa\",\"before_state\":null,\"after_state\":\"{\\\"reservationId\\\":\\\"125a04b9-f867-4a83-95e9-35d1dcc5e0fa\\\",\\\"partyType\\\":\\\"guardian\\\",\\\"visitPartyId\\\":\\\"71f527cb-baf6-49f3-b270-53c8d9c35678\\\",\\\"studentId\\\":\\\"ABCDEFAB-CDEF-4ABC-8DEF-ABCDEFABCD06\\\",\\\"visitId\\\":",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "response ids canonical (studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=5fe86862-fb31-427d-bd44-2726d5ed225c)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (same casing) -> 200/ok same reservationId, no domain/audit write (diff=none)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=audit_event(2->3),idempotency_record(1->2),release_reservation(1->2))",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "C11-OBS-1": {
+   "steps": [
+    {
+     "step": "re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student UPPER / visit lower]",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "audit_event(2->3),idempotency_record(1->2),release_reservation(1->2)"
+    },
+    {
+     "step": "re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student Mixed / visit lower]",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "audit_event(5->6),idempotency_record(3->4),release_reservation(1->2)"
+    },
+    {
+     "step": "re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student lower / visit UPPER]",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "audit_event(7->8),idempotency_record(4->5),release_reservation(0->1)"
+    },
+    {
+     "step": "re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student UPPER / visit UPPER]",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "audit_event(9->10),idempotency_record(5->6),release_reservation(0->1)"
+    },
+    {
+     "step": "re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student Mixed / visit Mixed]",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "audit_event(11->12),idempotency_record(6->7),release_reservation(0->1)"
+    }
+   ]
+  },
+  "student Mixed / visit lower": {
+   "steps": [
+    {
+     "step": "reserve 200/ok want 200",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "{\"reservationId\":\"efcdd837-c613-40e3-864f-ba175c20dcb6\",\"partyType\":\"guardian\",\"delegationId\":null,\"studentId\":\"abcdefab-cdef-4abc-8def-abcdefabcd06\",\"visitId\":\"f050a386-3b4d-43be-af95-a12ae42b2468\",\"",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release_reservation row canonical (student_id=abcdefab-cdef-4abc-8def-abcdefabcd06 visit_id=f050a386-3b4d-43be-af95-a12ae42b2468)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release.reserve audit after_state canonical (studentId=aBcDeFaB-CdEf-4AbC-8dEf-aBcDeFaBcD06 visitId=f050a386-3b4d-43be-af95-a12ae42b2468); new audit rows with an UPPER uuid: 1",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "[{\"entity_id\":\"efcdd837-c613-40e3-864f-ba175c20dcb6\",\"before_state\":null,\"after_state\":\"{\\\"reservationId\\\":\\\"efcdd837-c613-40e3-864f-ba175c20dcb6\\\",\\\"partyType\\\":\\\"guardian\\\",\\\"visitPartyId\\\":\\\"f886c6c9-87cc-4890-a956-c79a1f776af2\\\",\\\"studentId\\\":\\\"aBcDeFaB-CdEf-4AbC-8dEf-aBcDeFaBcD06\\\",\\\"visitId\\\":",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "response ids canonical (studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=f050a386-3b4d-43be-af95-a12ae42b2468)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (same casing) -> 200/ok same reservationId, no domain/audit write (diff=none)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=audit_event(5->6),idempotency_record(3->4),release_reservation(1->2))",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "student lower / visit UPPER": {
+   "steps": [
+    {
+     "step": "reserve 409/VISIT_MISMATCH want 200",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "{\"code\":\"VISIT_MISMATCH\",\"message\":\"Student dismissal is associated with a different visit\",\"requestId\":\"req_mwu5kgn8_69zffh\"}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release_reservation row canonical (student_id=undefined visit_id=undefined)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release.reserve audit after_state canonical (studentId=undefined visitId=undefined); new audit rows with an UPPER uuid: 0",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "[]",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (same casing) -> 409/VISIT_MISMATCH same reservationId, no domain/audit write (diff=none)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=audit_event(7->8),idempotency_record(4->5),release_reservation(0->1))",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "student UPPER / visit UPPER": {
+   "steps": [
+    {
+     "step": "reserve 409/VISIT_MISMATCH want 200",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "{\"code\":\"VISIT_MISMATCH\",\"message\":\"Student dismissal is associated with a different visit\",\"requestId\":\"req_mwu5kgr1_3gubkq\"}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release_reservation row canonical (student_id=undefined visit_id=undefined)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release.reserve audit after_state canonical (studentId=undefined visitId=undefined); new audit rows with an UPPER uuid: 0",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "[]",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (same casing) -> 409/VISIT_MISMATCH same reservationId, no domain/audit write (diff=none)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=audit_event(9->10),idempotency_record(5->6),release_reservation(0->1))",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "student Mixed / visit Mixed": {
+   "steps": [
+    {
+     "step": "reserve 409/VISIT_MISMATCH want 200",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "{\"code\":\"VISIT_MISMATCH\",\"message\":\"Student dismissal is associated with a different visit\",\"requestId\":\"req_mwu5kgul_ckx2a0\"}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release_reservation row canonical (student_id=undefined visit_id=undefined)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release.reserve audit after_state canonical (studentId=undefined visitId=undefined); new audit rows with an UPPER uuid: 0",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "[]",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (same casing) -> 409/VISIT_MISMATCH same reservationId, no domain/audit write (diff=none)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=audit_event(11->12),idempotency_record(6->7),release_reservation(0->1))",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "E7-OBS-9": {
+   "steps": [
+    {
+     "step": "commit-consumption with an UPPER reservation id returns 2xx with canonical audit (200/ok)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": ""
+    }
+   ]
+  }
+ }
+}

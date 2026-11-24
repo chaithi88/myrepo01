@@ -1,0 +1,191 @@
+{
+ "driver": "pg",
+ "expect": "baseline",
+ "root": "/workspace/rideguard-wt-security-p2125s5-kb/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "sumA": {
+   "t": {
+    "201/ok+201/ok rows=1 idem=1 aud=1 sameId=true": 7,
+    "201/ok+500/INTERNAL rows=1 idem=1 aud=1 sameId=false": 14,
+    "201/ok+409/INVITATION_OPEN rows=1 idem=1 aud=1 sameId=false": 3
+   },
+   "five": 14,
+   "dup": 0,
+   "idemBad": 0,
+   "mismatch": 17,
+   "audBad": 0,
+   "N": 24
+  },
+  "A": {
+   "steps": [
+    {
+     "step": "invitations same-key x2 (24): 5xxRounds=14 rows!=1=0 idem!=1=0 notBoth201SameId=17 createdAudit!=1=0",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "sumB": {
+   "t": {
+    "201/ok+409/DISMISSAL_EXISTS visits=1 dis=1 idem=1 sameId=false": 3,
+    "201/ok+500/INTERNAL visits=1 dis=1 idem=1 sameId=false": 17,
+    "201/ok+201/ok visits=1 dis=1 idem=1 sameId=true": 4
+   },
+   "five": 17,
+   "dup": 0,
+   "idemBad": 0,
+   "mismatch": 20,
+   "N": 24
+  },
+  "B": {
+   "steps": [
+    {
+     "step": "visits same-key x2 (24): 5xxRounds=17 dupRounds=0 idem!=1=0 notBoth201SameId=20",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "C": {
+   "steps": [
+    {
+     "step": "seed invitation 201/ok",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "invitations same key + different note -> 409 IDEMPOTENCY_KEY_REUSE, no write",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "409/IDEMPOTENCY_KEY_REUSE want 409/IDEMPOTENCY_KEY_REUSE",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "invitations same key + different guardian -> 409 IDEMPOTENCY_KEY_REUSE, no write",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "409/IDEMPOTENCY_KEY_REUSE want 409/IDEMPOTENCY_KEY_REUSE",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "seed visit 201/ok",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "visits same key + different laneId -> 409 IDEMPOTENCY_KEY_REUSE, no write",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "409/IDEMPOTENCY_KEY_REUSE want 409/IDEMPOTENCY_KEY_REUSE",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "concurrent same-key different-body x12 per route: exactly one 201 + one 409 key-reuse, 1 row, 0 5xx (bad=9)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "sumC": {
+   "t": {
+    "inv 201/ok+409/IDEMPOTENCY_KEY_REUSE rows=1": 12,
+    "vis 201/ok+500/INTERNAL rows=1": 6,
+    "vis 201/ok+409/IDEMPOTENCY_KEY_REUSE rows=1": 3,
+    "vis 201/ok+409/DISMISSAL_EXISTS rows=1": 3
+   },
+   "bad": 9,
+   "M": 12
+  },
+  "D": {
+   "steps": [
+    {
+     "step": "seed invitation 201/ok",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "second open invitation, different key -> 409 INVITATION_OPEN, no write",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "409/INVITATION_OPEN want 409/INVITATION_OPEN",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "seed visit 201/ok",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "second visit for the same student+session, different key -> 409 DISMISSAL_EXISTS, no write",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "409/DISMISSAL_EXISTS want 409/DISMISSAL_EXISTS",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "concurrent different-key x24 per route: never both 2xx (masked=0), exactly 1 domain row (bad=0)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "sumD": {
+   "t": {
+    "inv 201/ok+409/INVITATION_OPEN rows=1": 6,
+    "vis 201/ok+500/INTERNAL dis=1": 13,
+    "inv 201/ok+500/INTERNAL rows=1": 18,
+    "vis 201/ok+409/DISMISSAL_EXISTS dis=1": 11
+   },
+   "masked": 0,
+   "five": 31,
+   "rowsBad": 0,
+   "lat": [
+    3,
+    4,
+    3,
+    4,
+    2,
+    3,
+    3,
+    4,
+    3,
+    4,
+    5,
+    12,
+    4,
+    4,
+    3,
+    4,
+    3,
+    4,
+    3,
+    4,
+    4,
+    4,
+    3,
+    15,
+    3,
+    4,
+    3,
+    3,
+    4,
+    3,
+    4
+   ],
+   "N": 24
+  },
+  "NF-24b": {
+   "steps": [
+    {
+     "step": "concurrent DIFFERENT-key conflict on POST /v1/invitations|/v1/visits returns 4xx, not 5xx (5xxRounds=31/48)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "loser latency ms [3,4,3,4,2,3,3,4,3,4,5,12]"
+    }
+   ]
+  }
+ }
+}

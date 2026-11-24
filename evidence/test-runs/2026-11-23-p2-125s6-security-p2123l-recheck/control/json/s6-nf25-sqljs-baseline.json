@@ -1,0 +1,134 @@
+{
+ "driver": "sqljs",
+ "expect": "baseline",
+ "root": "/workspace/rideguard-wt-security-p2125s5-kb/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "S1": {
+   "steps": [
+    {
+     "step": "revoke 200/ok -> grant {\"state\":\"revoked\",\"rev\":2}",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "revoked grant, verify revision omitted: 403/AUTHORIZATION_INVALID want 403 AUTHORIZATION_INVALID, no write (diff=none)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "{\"code\":\"AUTHORIZATION_INVALID\",\"message\":\"No committed release authorization for this dismissal and visit\",\"requestId\":\"req_mwu5k409_4fw56r\"}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "revoked grant, verify revision 1: 403/AUTHORIZATION_INVALID want 403 AUTHORIZATION_INVALID, no write (diff=none)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "{\"code\":\"AUTHORIZATION_INVALID\",\"message\":\"No committed release authorization for this dismissal and visit\",\"requestId\":\"req_mwu5k40j_wyomca\"}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "revoked grant, verify revision 2: 403/AUTHORIZATION_INVALID want 403 AUTHORIZATION_INVALID, no write (diff=none)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "{\"code\":\"AUTHORIZATION_INVALID\",\"message\":\"No committed release authorization for this dismissal and visit\",\"requestId\":\"req_mwu5k40o_j20c8y\"}",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "S2": {
+   "steps": [
+    {
+     "step": "state=expired grant, verify revision omitted: 403/AUTHORIZATION_INVALID want 403 AUTHORIZATION_INVALID, no write (diff=none)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "{\"code\":\"AUTHORIZATION_INVALID\",\"message\":\"No committed release authorization for this dismissal and visit\",\"requestId\":\"req_mwu5k40x_q3ork0\"}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "state=expired grant, verify revision 1: 403/AUTHORIZATION_INVALID want 403 AUTHORIZATION_INVALID, no write (diff=none)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "{\"code\":\"AUTHORIZATION_INVALID\",\"message\":\"No committed release authorization for this dismissal and visit\",\"requestId\":\"req_mwu5k41d_yd8m7l\"}",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "S3": {
+   "steps": [
+    {
+     "step": "window-ended grant (lazy expiry) -> 4xx refusal, no driver_verification/audit row (403/AUTHORIZATION_INVALID; diff=none)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "{\"code\":\"AUTHORIZATION_INVALID\",\"message\":\"No committed release authorization for this dismissal and visit\",\"requestId\":\"req_mwu5k41l_xo4a27\"}",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "S4": {
+   "steps": [
+    {
+     "step": "consumed grant ({\"state\":\"consumed\",\"rev\":1}) verify omitted -> 201 stored/echo 1 (201/ok stored=1 echo=1)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "consumed grant verify sent 1 -> 201 (201/ok)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "consumed -> verify -> handoff 200/ok 200",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "S5": {
+   "steps": [
+    {
+     "step": "committed-then-revoke: verify is either 403 no-write (grant terminal) or 201 rev 1 (grant still consumed), never 5xx, never a stored revision > 1",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "S6": {
+   "steps": [
+    {
+     "step": "consumed-then-terminal (revoked, rev 2) grant, verify omitted: 403/AUTHORIZATION_INVALID want 403 AUTHORIZATION_INVALID, no write (diff=none)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "{\"code\":\"AUTHORIZATION_INVALID\",\"message\":\"No committed release authorization for this dismissal and visit\",\"requestId\":\"req_mwu5k42t_2o20ow\"}",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "RACE-revoke": {
+   "steps": [
+    {
+     "step": "verify vs revoke x8: 5xx=0; rows match response (bad=0); verify201=4 refused=4",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "NF-25: no 201 stores/echoes a revision other than the live grant's 1 (0/4)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": ""
+    }
+   ]
+  },
+  "RACE-expire": {
+   "steps": [
+    {
+     "step": "verify vs expire x8: 5xx=0; rows match response (bad=0); verify201=4 refused=4",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "NF-25: no 201 stores/echoes a revision other than the live grant's 1 (0/4)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": ""
+    }
+   ]
+  }
+ }
+}

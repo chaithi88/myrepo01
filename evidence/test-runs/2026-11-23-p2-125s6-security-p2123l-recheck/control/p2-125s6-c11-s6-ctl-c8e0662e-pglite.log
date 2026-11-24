@@ -1,0 +1,59 @@
+# RUN 2026-11-23 21:46:20 CST probe=tests/security/p2-125s6/p2-125s6-c11.test.mts driver=pglite expect=baseline target=c8e0662e root=/workspace/rideguard-wt-security-p2125s5-kb/services/cloud-api
+C11[pglite/baseline] opened pglite root=/workspace/rideguard-wt-security-p2125s5-kb/services/cloud-api
+C11[pglite/baseline] student UPPER / visit lower reserve 200/ok want 200 => HELD-AT-CONTROL {"reservationId":"125a04b9-f867-4a83-95e9-35d1dcc5e0fa","partyType":"guardian","delegationId":null,"studentId":"abcdefab-cdef-4abc-8def-abcdefabcd06","visitId":"5fe86862-fb31-427d-bd44-2726d5ed225c","
+C11[pglite/baseline] student UPPER / visit lower release_reservation row canonical (student_id=abcdefab-cdef-4abc-8def-abcdefabcd06 visit_id=5fe86862-fb31-427d-bd44-2726d5ed225c) => HELD-AT-CONTROL 
+C11[pglite/baseline] student UPPER / visit lower release.reserve audit after_state canonical (studentId=ABCDEFAB-CDEF-4ABC-8DEF-ABCDEFABCD06 visitId=5fe86862-fb31-427d-bd44-2726d5ed225c); new audit rows with an UPPER uuid: 1 => REPRODUCED-GAP [{"entity_id":"125a04b9-f867-4a83-95e9-35d1dcc5e0fa","before_state":null,"after_state":"{\"reservationId\":\"125a04b9-f867-4a83-95e9-35d1dcc5e0fa\",\"partyType\":\"guardian\",\"visitPartyId\":\"71f527cb-baf6-49f3-b270-53c8d9c35678\",\"studentId\":\"ABCDEFAB-CDEF-4ABC-8DEF-ABCDEFABCD06\",\"visitId\":
+C11[pglite/baseline] student UPPER / visit lower response keys=reservationId,partyType,delegationId,studentId,visitId,sessionId,edgeEpoch,expiresAt,releaseCommitId,replay studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=5fe86862-fb31-427d-bd44-2726d5ed225c
+C11[pglite/baseline] student UPPER / visit lower response ids canonical (studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=5fe86862-fb31-427d-bd44-2726d5ed225c) => HELD-AT-CONTROL 
+C11[pglite/baseline] student UPPER / visit lower replay same key (same casing) -> 200/ok same reservationId, no domain/audit write (diff=none) => HELD-AT-CONTROL 
+C11[pglite/baseline] student UPPER / visit lower replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=audit_event(2->3),idempotency_record(1->2),release_reservation(1->2)) => REPRODUCED-GAP 
+C11[pglite/baseline] C11-OBS-1 re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student UPPER / visit lower] => REPRODUCED-GAP audit_event(2->3),idempotency_record(1->2),release_reservation(1->2)
+▶ P2-125s6 C11 party route [pglite/baseline]
+  ✔ student UPPER / visit lower (237.341892ms)
+C11[pglite/baseline] student Mixed / visit lower reserve 200/ok want 200 => HELD-AT-CONTROL {"reservationId":"efcdd837-c613-40e3-864f-ba175c20dcb6","partyType":"guardian","delegationId":null,"studentId":"abcdefab-cdef-4abc-8def-abcdefabcd06","visitId":"f050a386-3b4d-43be-af95-a12ae42b2468","
+C11[pglite/baseline] student Mixed / visit lower release_reservation row canonical (student_id=abcdefab-cdef-4abc-8def-abcdefabcd06 visit_id=f050a386-3b4d-43be-af95-a12ae42b2468) => HELD-AT-CONTROL 
+C11[pglite/baseline] student Mixed / visit lower release.reserve audit after_state canonical (studentId=aBcDeFaB-CdEf-4AbC-8dEf-aBcDeFaBcD06 visitId=f050a386-3b4d-43be-af95-a12ae42b2468); new audit rows with an UPPER uuid: 1 => REPRODUCED-GAP [{"entity_id":"efcdd837-c613-40e3-864f-ba175c20dcb6","before_state":null,"after_state":"{\"reservationId\":\"efcdd837-c613-40e3-864f-ba175c20dcb6\",\"partyType\":\"guardian\",\"visitPartyId\":\"f886c6c9-87cc-4890-a956-c79a1f776af2\",\"studentId\":\"aBcDeFaB-CdEf-4AbC-8dEf-aBcDeFaBcD06\",\"visitId\":
+C11[pglite/baseline] student Mixed / visit lower response keys=reservationId,partyType,delegationId,studentId,visitId,sessionId,edgeEpoch,expiresAt,releaseCommitId,replay studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=f050a386-3b4d-43be-af95-a12ae42b2468
+C11[pglite/baseline] student Mixed / visit lower response ids canonical (studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=f050a386-3b4d-43be-af95-a12ae42b2468) => HELD-AT-CONTROL 
+C11[pglite/baseline] student Mixed / visit lower replay same key (same casing) -> 200/ok same reservationId, no domain/audit write (diff=none) => HELD-AT-CONTROL 
+C11[pglite/baseline] student Mixed / visit lower replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=audit_event(5->6),idempotency_record(3->4),release_reservation(1->2)) => REPRODUCED-GAP 
+C11[pglite/baseline] C11-OBS-1 re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student Mixed / visit lower] => REPRODUCED-GAP audit_event(5->6),idempotency_record(3->4),release_reservation(1->2)
+  ✔ student Mixed / visit lower (139.369582ms)
+C11[pglite/baseline] student lower / visit UPPER reserve 409/VISIT_MISMATCH want 200 => REPRODUCED-GAP {"code":"VISIT_MISMATCH","message":"Student dismissal is associated with a different visit","requestId":"req_mwu5kgn8_69zffh"}
+C11[pglite/baseline] student lower / visit UPPER release_reservation row canonical (student_id=undefined visit_id=undefined) => REPRODUCED-GAP 
+C11[pglite/baseline] student lower / visit UPPER release.reserve audit after_state canonical (studentId=undefined visitId=undefined); new audit rows with an UPPER uuid: 0 => REPRODUCED-GAP []
+C11[pglite/baseline] student lower / visit UPPER response keys=code,message,requestId studentId=undefined visitId=undefined
+C11[pglite/baseline] student lower / visit UPPER replay same key (same casing) -> 409/VISIT_MISMATCH same reservationId, no domain/audit write (diff=none) => REPRODUCED-GAP 
+C11[pglite/baseline] student lower / visit UPPER replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=audit_event(7->8),idempotency_record(4->5),release_reservation(0->1)) => REPRODUCED-GAP 
+C11[pglite/baseline] C11-OBS-1 re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student lower / visit UPPER] => REPRODUCED-GAP audit_event(7->8),idempotency_record(4->5),release_reservation(0->1)
+  ✔ student lower / visit UPPER (136.513727ms)
+C11[pglite/baseline] student UPPER / visit UPPER reserve 409/VISIT_MISMATCH want 200 => REPRODUCED-GAP {"code":"VISIT_MISMATCH","message":"Student dismissal is associated with a different visit","requestId":"req_mwu5kgr1_3gubkq"}
+C11[pglite/baseline] student UPPER / visit UPPER release_reservation row canonical (student_id=undefined visit_id=undefined) => REPRODUCED-GAP 
+C11[pglite/baseline] student UPPER / visit UPPER release.reserve audit after_state canonical (studentId=undefined visitId=undefined); new audit rows with an UPPER uuid: 0 => REPRODUCED-GAP []
+C11[pglite/baseline] student UPPER / visit UPPER response keys=code,message,requestId studentId=undefined visitId=undefined
+C11[pglite/baseline] student UPPER / visit UPPER replay same key (same casing) -> 409/VISIT_MISMATCH same reservationId, no domain/audit write (diff=none) => REPRODUCED-GAP 
+C11[pglite/baseline] student UPPER / visit UPPER replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=audit_event(9->10),idempotency_record(5->6),release_reservation(0->1)) => REPRODUCED-GAP 
+C11[pglite/baseline] C11-OBS-1 re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student UPPER / visit UPPER] => REPRODUCED-GAP audit_event(9->10),idempotency_record(5->6),release_reservation(0->1)
+  ✔ student UPPER / visit UPPER (129.394546ms)
+C11[pglite/baseline] student Mixed / visit Mixed reserve 409/VISIT_MISMATCH want 200 => REPRODUCED-GAP {"code":"VISIT_MISMATCH","message":"Student dismissal is associated with a different visit","requestId":"req_mwu5kgul_ckx2a0"}
+C11[pglite/baseline] student Mixed / visit Mixed release_reservation row canonical (student_id=undefined visit_id=undefined) => REPRODUCED-GAP 
+C11[pglite/baseline] student Mixed / visit Mixed release.reserve audit after_state canonical (studentId=undefined visitId=undefined); new audit rows with an UPPER uuid: 0 => REPRODUCED-GAP []
+C11[pglite/baseline] student Mixed / visit Mixed response keys=code,message,requestId studentId=undefined visitId=undefined
+C11[pglite/baseline] student Mixed / visit Mixed replay same key (same casing) -> 409/VISIT_MISMATCH same reservationId, no domain/audit write (diff=none) => REPRODUCED-GAP 
+C11[pglite/baseline] student Mixed / visit Mixed replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=audit_event(11->12),idempotency_record(6->7),release_reservation(0->1)) => REPRODUCED-GAP 
+C11[pglite/baseline] C11-OBS-1 re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student Mixed / visit Mixed] => REPRODUCED-GAP audit_event(11->12),idempotency_record(6->7),release_reservation(0->1)
+  ✔ student Mixed / visit Mixed (181.895887ms)
+C11[pglite/baseline] E7 OBS-9 info: commit UPPER rid -> 200/ok; release.commit audit row with canonical entity=true
+C11[pglite/baseline] E7-OBS-9 commit-consumption with an UPPER reservation id returns 2xx with canonical audit (200/ok) => HELD-AT-CONTROL 
+C11[pglite/baseline] BAD(0)=[]
+  ✔ info: commit with UPPER reservation id (E7 OBS-9, known open) (39.335897ms)
+✔ P2-125s6 C11 party route [pglite/baseline] (2859.269818ms)
+ℹ tests 6
+ℹ suites 1
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3180.991181
+# EXIT 0 2026-11-23 21:46:23 CST

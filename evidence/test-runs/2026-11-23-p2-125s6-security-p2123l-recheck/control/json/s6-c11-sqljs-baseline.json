@@ -1,0 +1,216 @@
+{
+ "driver": "sqljs",
+ "expect": "baseline",
+ "root": "/workspace/rideguard-wt-security-p2125s5-kb/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "student UPPER / visit lower": {
+   "steps": [
+    {
+     "step": "reserve 409/VISIT_MISMATCH want 200",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "{\"code\":\"VISIT_MISMATCH\",\"message\":\"Visit is not linked to the delegation student\",\"requestId\":\"req_mwu5k4ia_mynd7x\"}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release_reservation row canonical (student_id=undefined visit_id=undefined)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release.reserve audit after_state canonical (studentId=undefined visitId=undefined); new audit rows with an UPPER uuid: 0",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "[]",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (same casing) -> 409/VISIT_MISMATCH same reservationId, no domain/audit write (diff=none)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=audit_event(1->2),idempotency_record(0->1),release_reservation(0->1))",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "C11-OBS-1": {
+   "steps": [
+    {
+     "step": "re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student UPPER / visit lower]",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "audit_event(1->2),idempotency_record(0->1),release_reservation(0->1)"
+    },
+    {
+     "step": "re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student Mixed / visit lower]",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "audit_event(3->4),idempotency_record(1->2),release_reservation(0->1)"
+    },
+    {
+     "step": "re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student lower / visit UPPER]",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "audit_event(5->6),idempotency_record(2->3),release_reservation(0->1)"
+    },
+    {
+     "step": "re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student UPPER / visit UPPER]",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "audit_event(7->8),idempotency_record(3->4),release_reservation(0->1)"
+    },
+    {
+     "step": "re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student Mixed / visit Mixed]",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "audit_event(9->10),idempotency_record(4->5),release_reservation(0->1)"
+    }
+   ]
+  },
+  "student Mixed / visit lower": {
+   "steps": [
+    {
+     "step": "reserve 409/VISIT_MISMATCH want 200",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "{\"code\":\"VISIT_MISMATCH\",\"message\":\"Visit is not linked to the delegation student\",\"requestId\":\"req_mwu5k4j3_do9fgx\"}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release_reservation row canonical (student_id=undefined visit_id=undefined)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release.reserve audit after_state canonical (studentId=undefined visitId=undefined); new audit rows with an UPPER uuid: 0",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "[]",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (same casing) -> 409/VISIT_MISMATCH same reservationId, no domain/audit write (diff=none)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=audit_event(3->4),idempotency_record(1->2),release_reservation(0->1))",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "student lower / visit UPPER": {
+   "steps": [
+    {
+     "step": "reserve 404/NOT_FOUND want 200",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "{\"code\":\"NOT_FOUND\",\"message\":\"Visit not found\",\"requestId\":\"req_mwu5k4jl_pvyxps\"}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release_reservation row canonical (student_id=undefined visit_id=undefined)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release.reserve audit after_state canonical (studentId=undefined visitId=undefined); new audit rows with an UPPER uuid: 0",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "[]",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (same casing) -> 404/NOT_FOUND same reservationId, no domain/audit write (diff=none)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=audit_event(5->6),idempotency_record(2->3),release_reservation(0->1))",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "student UPPER / visit UPPER": {
+   "steps": [
+    {
+     "step": "reserve 404/NOT_FOUND want 200",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "{\"code\":\"NOT_FOUND\",\"message\":\"Visit not found\",\"requestId\":\"req_mwu5k4k3_04de17\"}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release_reservation row canonical (student_id=undefined visit_id=undefined)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release.reserve audit after_state canonical (studentId=undefined visitId=undefined); new audit rows with an UPPER uuid: 0",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "[]",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (same casing) -> 404/NOT_FOUND same reservationId, no domain/audit write (diff=none)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=audit_event(7->8),idempotency_record(3->4),release_reservation(0->1))",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "student Mixed / visit Mixed": {
+   "steps": [
+    {
+     "step": "reserve 404/NOT_FOUND want 200",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "{\"code\":\"NOT_FOUND\",\"message\":\"Visit not found\",\"requestId\":\"req_mwu5k4kk_jqrdfn\"}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release_reservation row canonical (student_id=undefined visit_id=undefined)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "release.reserve audit after_state canonical (studentId=undefined visitId=undefined); new audit rows with an UPPER uuid: 0",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "[]",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (same casing) -> 404/NOT_FOUND same reservationId, no domain/audit write (diff=none)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=audit_event(9->10),idempotency_record(4->5),release_reservation(0->1))",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "E7-OBS-9": {
+   "steps": [
+    {
+     "step": "commit-consumption with an UPPER reservation id returns 2xx with canonical audit (404/RESERVATION_UNKNOWN)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": ""
+    }
+   ]
+  }
+ }
+}

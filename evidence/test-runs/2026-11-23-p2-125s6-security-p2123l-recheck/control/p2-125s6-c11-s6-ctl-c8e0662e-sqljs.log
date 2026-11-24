@@ -1,0 +1,57 @@
+# RUN 2026-11-23 21:46:06 CST probe=tests/security/p2-125s6/p2-125s6-c11.test.mts driver=sqljs expect=baseline target=c8e0662e root=/workspace/rideguard-wt-security-p2125s5-kb/services/cloud-api
+C11[sqljs/baseline] opened sqljs root=/workspace/rideguard-wt-security-p2125s5-kb/services/cloud-api
+C11[sqljs/baseline] student UPPER / visit lower reserve 409/VISIT_MISMATCH want 200 => REPRODUCED-GAP {"code":"VISIT_MISMATCH","message":"Visit is not linked to the delegation student","requestId":"req_mwu5k4ia_mynd7x"}
+C11[sqljs/baseline] student UPPER / visit lower release_reservation row canonical (student_id=undefined visit_id=undefined) => REPRODUCED-GAP 
+C11[sqljs/baseline] student UPPER / visit lower release.reserve audit after_state canonical (studentId=undefined visitId=undefined); new audit rows with an UPPER uuid: 0 => REPRODUCED-GAP []
+C11[sqljs/baseline] student UPPER / visit lower response keys=code,message,requestId studentId=undefined visitId=undefined
+C11[sqljs/baseline] student UPPER / visit lower replay same key (same casing) -> 409/VISIT_MISMATCH same reservationId, no domain/audit write (diff=none) => REPRODUCED-GAP 
+C11[sqljs/baseline] student UPPER / visit lower replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=audit_event(1->2),idempotency_record(0->1),release_reservation(0->1)) => REPRODUCED-GAP 
+C11[sqljs/baseline] C11-OBS-1 re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student UPPER / visit lower] => REPRODUCED-GAP audit_event(1->2),idempotency_record(0->1),release_reservation(0->1)
+▶ P2-125s6 C11 party route [sqljs/baseline]
+  ✔ student UPPER / visit lower (40.707949ms)
+C11[sqljs/baseline] student Mixed / visit lower reserve 409/VISIT_MISMATCH want 200 => REPRODUCED-GAP {"code":"VISIT_MISMATCH","message":"Visit is not linked to the delegation student","requestId":"req_mwu5k4j3_do9fgx"}
+C11[sqljs/baseline] student Mixed / visit lower release_reservation row canonical (student_id=undefined visit_id=undefined) => REPRODUCED-GAP 
+C11[sqljs/baseline] student Mixed / visit lower release.reserve audit after_state canonical (studentId=undefined visitId=undefined); new audit rows with an UPPER uuid: 0 => REPRODUCED-GAP []
+C11[sqljs/baseline] student Mixed / visit lower response keys=code,message,requestId studentId=undefined visitId=undefined
+C11[sqljs/baseline] student Mixed / visit lower replay same key (same casing) -> 409/VISIT_MISMATCH same reservationId, no domain/audit write (diff=none) => REPRODUCED-GAP 
+C11[sqljs/baseline] student Mixed / visit lower replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=audit_event(3->4),idempotency_record(1->2),release_reservation(0->1)) => REPRODUCED-GAP 
+C11[sqljs/baseline] C11-OBS-1 re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student Mixed / visit lower] => REPRODUCED-GAP audit_event(3->4),idempotency_record(1->2),release_reservation(0->1)
+  ✔ student Mixed / visit lower (19.230558ms)
+C11[sqljs/baseline] student lower / visit UPPER reserve 404/NOT_FOUND want 200 => REPRODUCED-GAP {"code":"NOT_FOUND","message":"Visit not found","requestId":"req_mwu5k4jl_pvyxps"}
+C11[sqljs/baseline] student lower / visit UPPER release_reservation row canonical (student_id=undefined visit_id=undefined) => REPRODUCED-GAP 
+C11[sqljs/baseline] student lower / visit UPPER release.reserve audit after_state canonical (studentId=undefined visitId=undefined); new audit rows with an UPPER uuid: 0 => REPRODUCED-GAP []
+C11[sqljs/baseline] student lower / visit UPPER response keys=code,message,requestId studentId=undefined visitId=undefined
+C11[sqljs/baseline] student lower / visit UPPER replay same key (same casing) -> 404/NOT_FOUND same reservationId, no domain/audit write (diff=none) => REPRODUCED-GAP 
+C11[sqljs/baseline] student lower / visit UPPER replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=audit_event(5->6),idempotency_record(2->3),release_reservation(0->1)) => REPRODUCED-GAP 
+C11[sqljs/baseline] C11-OBS-1 re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student lower / visit UPPER] => REPRODUCED-GAP audit_event(5->6),idempotency_record(2->3),release_reservation(0->1)
+  ✔ student lower / visit UPPER (17.854382ms)
+C11[sqljs/baseline] student UPPER / visit UPPER reserve 404/NOT_FOUND want 200 => REPRODUCED-GAP {"code":"NOT_FOUND","message":"Visit not found","requestId":"req_mwu5k4k3_04de17"}
+C11[sqljs/baseline] student UPPER / visit UPPER release_reservation row canonical (student_id=undefined visit_id=undefined) => REPRODUCED-GAP 
+C11[sqljs/baseline] student UPPER / visit UPPER release.reserve audit after_state canonical (studentId=undefined visitId=undefined); new audit rows with an UPPER uuid: 0 => REPRODUCED-GAP []
+C11[sqljs/baseline] student UPPER / visit UPPER response keys=code,message,requestId studentId=undefined visitId=undefined
+C11[sqljs/baseline] student UPPER / visit UPPER replay same key (same casing) -> 404/NOT_FOUND same reservationId, no domain/audit write (diff=none) => REPRODUCED-GAP 
+C11[sqljs/baseline] student UPPER / visit UPPER replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=audit_event(7->8),idempotency_record(3->4),release_reservation(0->1)) => REPRODUCED-GAP 
+C11[sqljs/baseline] C11-OBS-1 re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student UPPER / visit UPPER] => REPRODUCED-GAP audit_event(7->8),idempotency_record(3->4),release_reservation(0->1)
+  ✔ student UPPER / visit UPPER (16.647786ms)
+C11[sqljs/baseline] student Mixed / visit Mixed reserve 404/NOT_FOUND want 200 => REPRODUCED-GAP {"code":"NOT_FOUND","message":"Visit not found","requestId":"req_mwu5k4kk_jqrdfn"}
+C11[sqljs/baseline] student Mixed / visit Mixed release_reservation row canonical (student_id=undefined visit_id=undefined) => REPRODUCED-GAP 
+C11[sqljs/baseline] student Mixed / visit Mixed release.reserve audit after_state canonical (studentId=undefined visitId=undefined); new audit rows with an UPPER uuid: 0 => REPRODUCED-GAP []
+C11[sqljs/baseline] student Mixed / visit Mixed response keys=code,message,requestId studentId=undefined visitId=undefined
+C11[sqljs/baseline] student Mixed / visit Mixed replay same key (same casing) -> 404/NOT_FOUND same reservationId, no domain/audit write (diff=none) => REPRODUCED-GAP 
+C11[sqljs/baseline] student Mixed / visit Mixed replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=audit_event(9->10),idempotency_record(4->5),release_reservation(0->1)) => REPRODUCED-GAP 
+C11[sqljs/baseline] C11-OBS-1 re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student Mixed / visit Mixed] => REPRODUCED-GAP audit_event(9->10),idempotency_record(4->5),release_reservation(0->1)
+  ✔ student Mixed / visit Mixed (16.892464ms)
+C11[sqljs/baseline] E7 OBS-9 info: commit UPPER rid -> 404/RESERVATION_UNKNOWN; release.commit audit row with canonical entity=false
+C11[sqljs/baseline] E7-OBS-9 commit-consumption with an UPPER reservation id returns 2xx with canonical audit (404/RESERVATION_UNKNOWN) => REPRODUCED-GAP 
+C11[sqljs/baseline] BAD(0)=[]
+  ✔ info: commit with UPPER reservation id (E7 OBS-9, known open) (6.157503ms)
+✔ P2-125s6 C11 party route [sqljs/baseline] (244.299406ms)
+ℹ tests 6
+ℹ suites 1
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 459.852709
+# EXIT 0 2026-11-23 21:46:07 CST

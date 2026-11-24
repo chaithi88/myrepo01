@@ -1,0 +1,29 @@
+# RUN 2026-11-23 21:46:23 CST probe=tests/security/p2-125s6/p2-125s6-rraw.test.mts driver=pglite expect=baseline target=c8e0662e root=/workspace/rideguard-wt-security-p2125s5-kb/services/cloud-api
+RRAW[pglite/baseline] opened pglite root=/workspace/rideguard-wt-security-p2125s5-kb/services/cloud-api
+RRAW[pglite/baseline] S writers=["services/authorizationProtocolService.ts:388:audit_event","services/authorizationProtocolService.ts:1097:audit_event","services/batchService.ts:674:audit_event","services/dismissalService.ts:150:audit_event","services/dismissalService.ts:984:audit_event","services/exceptionsService.ts:1097:audit_event","services/exceptionsService.ts:1639:audit_event","services/exceptionsService.ts:1884:audit_event","services/exceptionsService.ts:2099:audit_event","services/exceptionsService.ts:2647:audit_event","services/exceptionsService.ts:2682:outbox_event","services/exceptionsService.ts:2700:outbox_event","services/guardianArrivalService.ts:204:audit_event","services/guardianArrivalService.ts:425:audit_event","services/pickupPlanService.ts:299:outbox_event","services/pickupPlanService.ts:316:outbox_event","services/sessionService.ts:87:audit_event","services/sessionService.ts:698:audit_event","services/sessionService.ts:878:audit_event","services/sessionService.ts:1011:outbox_event","services/sessionService.ts:1029:outbox_event","services/verificationService.ts:107:audit_event","services/visitService.ts:706:audit_event","util/auditEvent.ts:89:audit_event"] rawAuditCalls=0 rawOutboxCalls=0 callSites=
+RRAW[pglite/baseline] S 0 unguarded raw audit_event/outbox_event writers outside util/rawAudit.ts + util/auditEvent.ts (23: services/authorizationProtocolService.ts:388:audit_event services/authorizationProtocolService.ts:1097:audit_event services/batchService.ts:674:audit_event services/dismissalService.ts:150:audit_event services/dismissalService.ts:984:audit_event services/exceptionsService.ts:1097:audit_event services/exceptionsService.ts:1639:audit_event services/exceptionsService.ts:1884:audit_event services/exceptionsService.ts:2099:audit_event services/exceptionsService.ts:2647:audit_event services/exceptionsService.ts:2682:outbox_event services/exceptionsService.ts:2700:outbox_event services/guardianArrivalService.ts:204:audit_event services/guardianArrivalService.ts:425:audit_event services/pickupPlanService.ts:299:outbox_event services/pickupPlanService.ts:316:outbox_event services/sessionService.ts:87:audit_event services/sessionService.ts:698:audit_event services/sessionService.ts:878:audit_event services/sessionService.ts:1011:outbox_event services/sessionService.ts:1029:outbox_event services/verificationService.ts:107:audit_event services/visitService.ts:706:audit_event) => REPRODUCED-GAP 
+RRAW[pglite/baseline] S 17 insertRawAuditEvent + 3 insertRawOutboxEvent call sites (0 + 0) => REPRODUCED-GAP 
+RRAW[pglite/baseline] S RTC audit uses snapshotReturnToClassBefore and no JSON.stringify(row) remains in dismissalService.ts => REPRODUCED-GAP 
+RRAW[pglite/baseline] K AU=26 core=0 exempt=acceptToken,acceptTokenHash,accept_token_hash,address,claimId,claimToken,claim_id,custodyDetail,delegateContact,delegateDisplayName,delegateName,delegate_contact,delegate_name,email,guardianUserId,guardian_user_id,nonceHash,nonce_hash,note,opaqueToken,permissions,phone,plate,qrPayload,tokenHash,token_hash
+RRAW[pglite/baseline] K AU catalog 26 keys incl. guardianUserId/guardian_user_id/permissions (26) => HELD-AT-CONTROL 
+RRAW[pglite/baseline] K core = 26 minus exactly {guardianUserId, guardian_user_id, permissions} = 23 (0; exempt=acceptToken,acceptTokenHash,accept_token_hash,address,claimId,claimToken,claim_id,custodyDetail,delegateContact,delegateDisplayName,delegateName,delegate_contact,delegate_name,email,guardianUserId,guardian_user_id,nonceHash,nonce_hash,note,opaqueToken,permissions,phone,plate,qrPayload,tokenHash,token_hash) => REPRODUCED-GAP 
+RRAW[pglite/baseline] D rawAudit.ts helper exists => REPRODUCED-GAP 
+RRAW[pglite/baseline] A assertNoForbiddenAuditPayload refuses guardianUserId, guardian_user_id, permissions (nested too) => HELD-AT-CONTROL 
+RRAW[pglite/baseline] L pin map exists => REPRODUCED-GAP 
+RRAW[pglite/baseline] BAD(0)=[]
+▶ P2-125s6 R-RAW-1/2 [pglite/baseline]
+  ✔ S static routing (7.874536ms)
+  ✔ K key sets (AU 26 vs core 23) (0.328481ms)
+  ✔ D dynamic denylist: 23 keys x 4 shapes (audit) + nested (outbox), fail closed, no echo (0.309127ms)
+  ✔ A AU-1/2/3 runtime guard keeps the full 26 (refuses guardianUserId / permissions) (0.263247ms)
+  ✔ L live emitter key sets vs the R-RAW-2 pin (0.277629ms)
+✔ P2-125s6 R-RAW-1/2 [pglite/baseline] (1962.523953ms)
+ℹ tests 5
+ℹ suites 1
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2237.030354
+# EXIT 0 2026-11-23 21:46:25 CST

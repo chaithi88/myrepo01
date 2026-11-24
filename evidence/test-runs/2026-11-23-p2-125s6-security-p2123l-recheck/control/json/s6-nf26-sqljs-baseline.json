@@ -1,0 +1,192 @@
+{
+ "driver": "sqljs",
+ "expect": "baseline",
+ "root": "/workspace/rideguard-wt-security-p2125s5-kb/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "approve/UPPER": {
+   "steps": [
+    {
+     "step": "404/INVITATION_NOT_FOUND want 200",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "{\"code\":\"INVITATION_NOT_FOUND\",\"message\":\"Invitation not found in school scope\",\"requestId\":\"req_mwu5k38i_j6wnlw\"}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "state pending_school_approval (want active), relationship rows 0 (want 1), guardian_invitation.approved audit +0 (want 1)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "idempotency record written once with canonical lower-case target ([])",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "response invitationId canonical (undefined)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (same casing) -> 404/INVITATION_NOT_FOUND same body, no write (diff=) BODYDIFF first={\"code\":\"INVITATION_NOT_FOUND\",\"message\":\"Invitation not found in school scope\",\"requestId\":\"req_mwu5k38i_j6wnlw\"} replay={\"code\":\"INVITATION_NOT_FOUND\",\"message\":\"Invitation not found in school scope\",\"requestId\":\"req_mwu5k38o_mjmt0c\"}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (lower-case path) -> 200/ok same body, no write (diff=audit_event(2->3),guardian_invitation(2->2),guardian_student_relationship(4->5),idempotency_record(2->3)) BODYDIFF first={\"code\":\"INVITATION_NOT_FOUND\",\"message\":\"Invitation not found in school scope\",\"requestId\":\"req_mwu5k38i_j6wnlw\"} replay={\"invitationId\":\"6dd903e1-8770-4a5f-b773-1cfad7369941\",\"schoolId\":\"22222222-2222-4222-8222-222222222201\",\"familyId\":null,\"guardianUserId\":\"c1b35795-75c4-4a46-a833-d1be65ac2e1f\",\"guardianDisplayName\":\"S6\",\"studentId\":\"44444444-4444-4444-8444-444444444401\",\"studentDisplayName\":\"Alice Synthetic\",\"state\":\"active\",\"permissions\":[\"view_today\"],\"note\":null,\"issuedByUserId\":\"33333333-3333-4333-8333-333333",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "fresh key after commit -> 4xx, never 5xx, no write (404/INVITATION_NOT_FOUND diff=)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "approve/Mixed": {
+   "steps": [
+    {
+     "step": "404/INVITATION_NOT_FOUND want 200",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "{\"code\":\"INVITATION_NOT_FOUND\",\"message\":\"Invitation not found in school scope\",\"requestId\":\"req_mwu5k39h_abadxb\"}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "state pending_school_approval (want active), relationship rows 0 (want 1), guardian_invitation.approved audit +0 (want 1)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "idempotency record written once with canonical lower-case target ([])",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "response invitationId canonical (undefined)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (same casing) -> 404/INVITATION_NOT_FOUND same body, no write (diff=) BODYDIFF first={\"code\":\"INVITATION_NOT_FOUND\",\"message\":\"Invitation not found in school scope\",\"requestId\":\"req_mwu5k39h_abadxb\"} replay={\"code\":\"INVITATION_NOT_FOUND\",\"message\":\"Invitation not found in school scope\",\"requestId\":\"req_mwu5k39l_6zklzo\"}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (lower-case path) -> 200/ok same body, no write (diff=audit_event(5->6),guardian_invitation(3->3),guardian_student_relationship(5->6),idempotency_record(5->6)) BODYDIFF first={\"code\":\"INVITATION_NOT_FOUND\",\"message\":\"Invitation not found in school scope\",\"requestId\":\"req_mwu5k39h_abadxb\"} replay={\"invitationId\":\"198c3b90-1d84-494b-a56a-e2de62a6164a\",\"schoolId\":\"22222222-2222-4222-8222-222222222201\",\"familyId\":null,\"guardianUserId\":\"2e008a58-38ce-4ea8-9f29-7db77dc52d9b\",\"guardianDisplayName\":\"S6\",\"studentId\":\"44444444-4444-4444-8444-444444444401\",\"studentDisplayName\":\"Alice Synthetic\",\"state\":\"active\",\"permissions\":[\"view_today\"],\"note\":null,\"issuedByUserId\":\"33333333-3333-4333-8333-333333",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "fresh key after commit -> 4xx, never 5xx, no write (404/INVITATION_NOT_FOUND diff=)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "deny/UPPER": {
+   "steps": [
+    {
+     "step": "404/INVITATION_NOT_FOUND want 200",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "{\"code\":\"INVITATION_NOT_FOUND\",\"message\":\"Invitation not found in school scope\",\"requestId\":\"req_mwu5k3a7_u8k6bs\"}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "state pending_school_approval (want denied), relationship rows 0 (want 0), guardian_invitation.denied audit +0 (want 1)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "idempotency record written once with canonical lower-case target ([])",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "response invitationId canonical (undefined)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (same casing) -> 404/INVITATION_NOT_FOUND same body, no write (diff=) BODYDIFF first={\"code\":\"INVITATION_NOT_FOUND\",\"message\":\"Invitation not found in school scope\",\"requestId\":\"req_mwu5k3a7_u8k6bs\"} replay={\"code\":\"INVITATION_NOT_FOUND\",\"message\":\"Invitation not found in school scope\",\"requestId\":\"req_mwu5k3aa_ohpfoh\"}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (lower-case path) -> 200/ok same body, no write (diff=audit_event(8->9),guardian_invitation(4->4),idempotency_record(8->9)) BODYDIFF first={\"code\":\"INVITATION_NOT_FOUND\",\"message\":\"Invitation not found in school scope\",\"requestId\":\"req_mwu5k3a7_u8k6bs\"} replay={\"invitationId\":\"dd5c0dd9-7649-4dea-ac7a-d8ad39450e6b\",\"schoolId\":\"22222222-2222-4222-8222-222222222201\",\"familyId\":null,\"guardianUserId\":\"c6bce45d-cf8c-4034-aa52-7f44afc4a265\",\"guardianDisplayName\":\"S6\",\"studentId\":\"44444444-4444-4444-8444-444444444401\",\"studentDisplayName\":\"Alice Synthetic\",\"state\":\"denied\",\"permissions\":[\"view_today\"],\"note\":null,\"issuedByUserId\":\"33333333-3333-4333-8333-333333",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "fresh key after commit -> 4xx, never 5xx, no write (404/INVITATION_NOT_FOUND diff=)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "deny/Mixed": {
+   "steps": [
+    {
+     "step": "404/INVITATION_NOT_FOUND want 200",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "{\"code\":\"INVITATION_NOT_FOUND\",\"message\":\"Invitation not found in school scope\",\"requestId\":\"req_mwu5k3au_uxt0dn\"}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "state pending_school_approval (want denied), relationship rows 0 (want 0), guardian_invitation.denied audit +0 (want 1)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "idempotency record written once with canonical lower-case target ([])",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "response invitationId canonical (undefined)",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (same casing) -> 404/INVITATION_NOT_FOUND same body, no write (diff=) BODYDIFF first={\"code\":\"INVITATION_NOT_FOUND\",\"message\":\"Invitation not found in school scope\",\"requestId\":\"req_mwu5k3au_uxt0dn\"} replay={\"code\":\"INVITATION_NOT_FOUND\",\"message\":\"Invitation not found in school scope\",\"requestId\":\"req_mwu5k3ax_8wlvn2\"}",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "replay same key (lower-case path) -> 200/ok same body, no write (diff=audit_event(11->12),guardian_invitation(5->5),idempotency_record(11->12)) BODYDIFF first={\"code\":\"INVITATION_NOT_FOUND\",\"message\":\"Invitation not found in school scope\",\"requestId\":\"req_mwu5k3au_uxt0dn\"} replay={\"invitationId\":\"eb10a719-0430-4a9e-b23a-efdf8c3c03d8\",\"schoolId\":\"22222222-2222-4222-8222-222222222201\",\"familyId\":null,\"guardianUserId\":\"9597c802-2e16-40c6-9329-f4e9ae4127b0\",\"guardianDisplayName\":\"S6\",\"studentId\":\"44444444-4444-4444-8444-444444444401\",\"studentDisplayName\":\"Alice Synthetic\",\"state\":\"denied\",\"permissions\":[\"view_today\"],\"note\":null,\"issuedByUserId\":\"33333333-3333-4333-8333-333333",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "fresh key after commit -> 4xx, never 5xx, no write (404/INVITATION_NOT_FOUND diff=)",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  }
+ }
+}
