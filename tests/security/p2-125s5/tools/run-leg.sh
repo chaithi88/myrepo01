@@ -7,11 +7,12 @@ set -uo pipefail
 unset RG_QA_PG_DB_PREFIX RG_QA_TASK RG_TEST_TCP_PG CLOUD_DATABASE_URL
 W=/workspace/rideguard-wt-security-p2125s5
 PROBE="$1"; DRV="$2"; OUT="$3"; EXPECT="${4:-fixed}"; TARGET="${5:-$W}"
-EV=$W/evidence/test-runs/2026-11-20-p2-125s5-security-p2123k-a-recheck
+EV=${EV_GUARD_DIR:-$W/evidence/test-runs/2026-11-20-p2-125s5-security-p2123k-a-recheck}
+PGB=${PG_BASE:-/tmp/pg-p2125s5-r}
 export PROBE_DRIVER="$DRV" PROBE_EXPECT="$EXPECT" PROBE_ROOT="$TARGET/services/cloud-api" CLOUD_DB_DRIVER=$([ "$DRV" = pg ] && echo pg || echo sqljs)
 if [ "$DRV" = pg ]; then
-  [ -f /tmp/pg-p2125s5-r/env ] || { echo "FAIL-LOUD: pg env missing, pg leg refused (no fallback)" | tee "$OUT"; exit 97; }
-  set -a; . /tmp/pg-p2125s5-r/env; set +a; export RG_QA_PG_GUARD_LOG="$EV/pg-guard.jsonl"
+  [ -f $PGB/env ] || { echo "FAIL-LOUD: pg env missing, pg leg refused (no fallback)" | tee "$OUT"; exit 97; }
+  set -a; . $PGB/env; set +a; export RG_QA_PG_GUARD_LOG="$EV/pg-guard.jsonl"
   PORT_IN_URL="$(echo "$RG_QA_PG_ADMIN_URL" | sed -E 's#.*:([0-9]+)/.*#\1#')"
   ss -ltn | grep -q ":$PORT_IN_URL " || { echo "FAIL-LOUD: pg not listening on $PORT_IN_URL" | tee "$OUT"; exit 97; }
 fi

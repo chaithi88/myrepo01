@@ -65,9 +65,9 @@ async function importOnce(ext: string, gext: string, email: string, perms: strin
   return String(js(c).importId);
 }
 async function importedOpen() {
-  const ext = `syn-s5-${randomUUID().slice(0, 8)}`, gext = `g-s5-${randomUUID().slice(0, 8)}`, email = `${gext}.${MARK}@synthetic.invalid`; markers.push(email, '+15555550142', `${MARK} Gdn`);
+  const ext = `syn-s5-${randomUUID().slice(0, 8)}`, gext = `g-s5-${randomUUID().slice(0, 8)}`, email = `${gext}.${MARK}@synthetic.invalid`.toLowerCase(); markers.push(email, '+15555550142', `${MARK} Gdn`);
   const id1 = await importOnce(ext, gext, email, 'view_today'); const c1 = await post(`/v1/imports/${id1}/commit`, ADM, {}); if (c1.statusCode !== 200) throw new Error(`import commit1 ${cm(c1)} ${String(c1.body).slice(0, 200)}`);
-  const g = await db().get(`SELECT id FROM app_user WHERE email=?`, [email]); const inv = await db().get(`SELECT id FROM guardian_invitation WHERE guardian_user_id=? AND school_id=?`, [g.id, OAK]);
+  const g = await db().get(`SELECT id FROM app_user WHERE lower(email)=?`, [email]); if (!g) throw new Error(`import guardian not found ${email}`); const inv = await db().get(`SELECT id FROM guardian_invitation WHERE guardian_user_id=? AND school_id=?`, [g.id, OAK]); if (!inv) throw new Error('import invitation not found');
   const id2 = await importOnce(ext, gext, email, 'view_today|request_plan_change');
   return { inv: String(inv.id), id2 };
 }
@@ -159,19 +159,22 @@ describe(`P2-125s5 AU-3 recheck [${DRIVER}/${process.env.PROBE_EXPECT ?? 'fixed'
     check('P', `no forbidden key (runtime 26 + widened), no token/hash/note/email/phone/name/deny-reason value (${badP.length})`, badP.length === 0, badP.slice(0, 8).join(' | '));
   });
 
-  it('C canonical ids: UPPER path/body ids are refused without a row or stored canonical', async () => {
-    const bad: string[] = []; const res: string[] = [];
+  it('C canonical ids: UPPER path/body ids are refused without a row, or the row is canonical; audit row iff state changed', async () => {
+    const bad: string[] = []; const res: string[] = []; const fx: string[] = [];
     for (const sc of SC.filter((x) => x.upper)) {
       const s = await sc.setup(); const n0 = await audN(sc.action); const b = await snap(); const r = await sc.upper!(s); const a = await snap(); const n1 = await audN(sc.action);
-      const newRows = n1 - n0;
-      if (r.statusCode >= 500) bad.push(`${sc.action} UPPER 5xx ${cm(r)}`);
-      if (r.statusCode >= 400) { if (newRows || diff(b, a).length) bad.push(`${sc.action} UPPER refused ${cm(r)} but wrote ${diff(b, a)}`); res.push(`${sc.action}: refused ${cm(r)}, nothing written`); continue; }
-      const rows = await db().all(`SELECT entity_id, before_state, after_state, session_id FROM audit_event WHERE action=? ORDER BY recorded_at DESC LIMIT 1`, [sc.action]);
+      const newRows = n1 - n0; const ch = diff(b, a).filter((t) => !t.startsWith('audit_event') && !t.startsWith('idempotency_record'));
+      const rows = newRows ? await db().all(`SELECT entity_id, before_state, after_state, session_id FROM audit_event WHERE action=? ORDER BY recorded_at DESC LIMIT 1`, [sc.action]) : [];
       const blob = JSON.stringify(rows[0] ?? {}); const up = blob.match(/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/g)?.filter((u) => /[A-F]/.test(u)) ?? [];
-      res.push(`${sc.action}: ${cm(r)} rows+${newRows} upperIdsInRow=${up.length}`); if (newRows !== 1 || up.length) bad.push(res.at(-1)!);
+      const line = `${sc.action}: ${cm(r)} auditRows+${newRows} stateTablesChanged=${ch.join(',') || 'none'} idem=${diff(b, a).some((t) => t.startsWith('idempotency_record'))} upperIdsInRow=${up.length}`; res.push(line);
+      if (up.length) bad.push(line);
+      if ((newRows === 1) !== (ch.length > 0) || newRows > 1) bad.push(`audit/state mismatch ${line}`);
+      if (r.statusCode >= 500) fx.push(line);
+      if (r.statusCode >= 400 && r.statusCode < 500 && (newRows || ch.length)) bad.push(`refused but wrote ${line}`);
     }
-    note(`C ${JSON.stringify(res)}`);
-    check('C', `UPPER ids on 6 AU-3 routes: refused with no write, or one row with canonical lower-case ids (${bad.length})`, bad.length === 0, bad.join(' | '));
+    note(`C ${JSON.stringify(res)}`); (REC.C ??= { steps: [] }).results = res;
+    check('C', `UPPER ids on 6 AU-3 routes: audit ids canonical; exactly one audit row iff the state changed; 4xx writes nothing (${bad.length})`, bad.length === 0, bad.join(' | '));
+    finding('NF-26', `UPPER id never yields a 5xx after a committed write (${fx.length})`, fx.length === 0, fx.join(' | '));
   });
 
   it('X races: exactly one row for the winner, 0 5xx', async () => {

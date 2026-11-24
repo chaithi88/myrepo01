@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # usage: run-batch.sh <subdir> <label> <target-root> <expect fixed|baseline> "<drivers>" "<probe basenames (tests/security/<n>.test.mts)>"
 # Sequential. One summary line per leg in <subdir>/BATCH-SUMMARY.txt. Never aborts on a failing leg (exit codes recorded).
-W=/workspace/rideguard-wt-security-p2125s5; EVD=evidence/test-runs/2026-11-20-p2-125s5-security-p2123k-a-recheck
+W=/workspace/rideguard-wt-security-p2125s5; EVD=${EVD:-evidence/test-runs/2026-11-20-p2-125s5-security-p2123k-a-recheck}
 SUB="$1"; LABEL="$2"; TARGET="$3"; EXPECT="$4"; DRVS="$5"; PROBES="$6"; cd $W
 OUT=$EVD/$SUB; mkdir -p $OUT; export PROBE_JSON_DIR=$W/$OUT/json; mkdir -p $PROBE_JSON_DIR
 SUM=$OUT/BATCH-SUMMARY.txt; echo "# batch $(date '+%F %T %Z') label=$LABEL target=$(git -C $TARGET rev-parse --short HEAD) expect=$EXPECT" >> $SUM
