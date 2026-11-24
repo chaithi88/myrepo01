@@ -1,0 +1,21 @@
+migrations before 0019: 18 files; 0019 sha=fda1e2f1712d
+--- A clean data: throwaway db rg_sec_p2125s_mig_215d7114 @ postgresql://rgsec:***@127.0.0.1:55896/rg_sec_p2125s_mig_215d7114 (port 55896)
+PASS  A pre-apply query: 0 duplicate operational (school,date) groups (closed+active on one date is NOT a duplicate)
+PASS  A before: no index, no invalidated_* columns
+PASS  A apply 0019 OK: CREATE UNIQUE INDEX dismissal_session_one_operational_date ON public.dismissal_session USING btree (school_id, school_date) WHERE (status = ANY (ARRAY['active'::text, 'reopened'::text]))
+PASS  A two nullable columns added: [{"column_name":"invalidated_at","data_type":"timestamp with time zone","is_nullable":"YES"},{"column_name":"invalidated_release_commit_id","data_type":"uuid","is_nullable":"YES"}]
+PASS  A re-apply (idempotent) OK
+PASS  A DB refuses a 2nd operational session on a date even bypassing the API (reopened + active) -> SQLSTATE 23505
+PASS  A a further CLOSED session on that date is allowed
+PASS  A rollback (DROP INDEX + 2x DROP COLUMN) restores the pre-0019 schema; no data row lost
+--- A clean data: dropped rg_sec_p2125s_mig_215d7114
+--- B duplicate operational data: throwaway db rg_sec_p2125s_mig_9a388bc2 @ postgresql://rgsec:***@127.0.0.1:55896/rg_sec_p2125s_mig_9a388bc2 (port 55896)
+PASS  B pre-apply query finds the 2 duplicate groups (active+reopened, active+active): [{"d":"Thu Mar 01 2040","n":"2","st":["active","reopened"]},{"d":"Fri Mar 02 2040","n":"2","st":["active","active"]}]
+PASS  B apply 0019 FAILS loudly: 23505 could not create unique index "dismissal_session_one_operational_date"
+PASS  B failure is ATOMIC (multi-statement simple query = one implicit tx): no index AND no invalidated_* columns were added
+PASS  B no row changed or auto-closed
+PASS  B after manual remediation pre-apply query is empty
+PASS  B apply succeeds after remediation
+--- B duplicate operational data: dropped rg_sec_p2125s_mig_9a388bc2
+RESULT: all migration 0019 expectations hold
+exit=0

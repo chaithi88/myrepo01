@@ -1,0 +1,18 @@
+# RUN 2026-11-20 04:09:29 CST probe=tests/security/p2-125s5/p2-125s5-c11.test.mts driver=pglite expect=baseline target=23f16cb2 root=/workspace/rideguard-wt-security-p2125s5-control/services/cloud-api
+R2[pglite/baseline] opened pglite root=/workspace/rideguard-wt-security-p2125s5-control/services/cloud-api
+R2[pglite/baseline] C11 actions: resP UPPER 200/ok | commitP UPPER rid 200/ok | resD lower 200/ok | commitD UPPER del+rid 422/VALIDATION | commitD lower 200/ok | resD UPPER body 409/STUDENT_MISMATCH | resD UPPER path del + UPPER visit 409/VISIT_MISMATCH; new audit rows=8 release.*=4 [release.reserve/guardian,release.commit/guardian,release.reserve/delegate,release.commit/delegate]
+R2[pglite/baseline] C11 no UPPER-case UUID in any new audit row (entity_id/before/after) (1) => REPRODUCED-GAP [{"action":"release.reserve","entity_id":"730027bd-cf3b-4a82-90fc-d70bb4042d54","before_state":null,"after_state":"{\"reservationId\":\"730027bd-cf3b-4a82-90fc-d70bb4042d54\",\"partyType\":\"guardian\",\"visitPartyId\":\"8493c806-cfe7-4304-8af9-0c80f14ffd8c\",\"studentId\":\"ABCDEFAB-CDEF-4ABC-8DEF-ABCDEFABCD05\",\"visitId\":\"7793c422-71f1-4d08-9e2f-225093531e32\"}"}]
+R2[pglite/baseline] C11 release.* audit rows carry the canonical lower-case student id (3/4) => REPRODUCED-GAP [{"action":"release.reserve","entity_id":"730027bd-cf3b-4a82-90fc-d70bb4042d54","before_state":null,"after_state":"{\"reservationId\":\"730027bd-cf3b-4a82-90fc-d70bb4042d54\",\"partyType\":\"guardian\",\"visitPartyId\":\"8493c806-cfe7-4304-8af9-0c80f14ffd8c\",\"studentId\":\"ABCDEFAB-CDEF-4ABC-8DEF-ABCDEFABCD05\",\"visitId\":\"7793c422-71f1-4d08-9e2f-225093531e32\"}"},{"action":"release.commit","entity_id":"730027bd-cf3b-4a82-90fc-d70bb4042d54","before_state":null,"after_state":"{\"reservationId\":\"730027bd-cf3b-4a82-90fc-d70bb4042d54\",\"releaseCommitId\":\"9ba8d629-5349-4c95-a05c-36bea39677
+R2[pglite/baseline] BAD(0)=[]
+▶ P2-125s5 C11 canonical audit ids [pglite/baseline]
+  ✔ C11: UPPER-case client ids (path/body) never land in audit_event; every reserve/commit audit uses canonical ids (154.890164ms)
+✔ P2-125s5 C11 canonical audit ids [pglite/baseline] (2029.845971ms)
+ℹ tests 1
+ℹ suites 1
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2256.16463
+# EXIT 0 2026-11-20 04:09:31 CST

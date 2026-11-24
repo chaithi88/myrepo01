@@ -1,0 +1,69 @@
+{
+ "driver": "sqljs",
+ "expect": "fixed",
+ "root": "/workspace/rideguard-wt-security-p2125s5/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "stress": {
+   "rounds": 180,
+   "hangs": 0,
+   "violations": 0,
+   "fiveXxRounds": 0,
+   "first": []
+  },
+  "NF20": {
+   "steps": [
+    {
+     "step": "s3 stress 180 rounds incl reserve/takeover: 0 5xx / 0 40P01 (rounds=0)",
+     "verdict": "PASS",
+     "detail": ""
+    },
+    {
+     "step": "lock-key UPPER races 24: 0 5xx/40P01 (rounds=0)",
+     "verdict": "PASS",
+     "detail": ""
+    }
+   ]
+  },
+  "STRESS": {
+   "steps": [
+    {
+     "step": "s3 stress invariants rounds=180 (>=160) hangs=0",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "keySeq": {
+   "rtc": "200/ok",
+   "upper": "409/VISIT_MISMATCH",
+   "lower": "200/ok"
+  },
+  "KEY": {
+   "steps": [
+    {
+     "step": "lock-key UPPER races invariants (0 violations)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "tally": {
+   "k0": {
+    "confirm final=handed_over rN=409 rNU=409 tk=404": 30,
+    "hold final=held rN=409 rNU=409 tk=404": 32,
+    "rtc final=expected rN=200 rNU=409 tk=404": 22,
+    "rtc final=expected rN=409 rNU=409 tk=404": 6
+   },
+   "k1": {
+    "hold=200 qr=200 reserveD=200 reserveDUPPER=200 reserveN=200 takeover=409 verify=201": 90
+   },
+   "key": {
+    "reserveNUPPER rtc=200/ok other=409/VISIT_MISMATCH final=expected reservations=1": 12,
+    "takeoverUPPER rtc=200/ok other=404/NOT_FOUND final=expected reservations=1": 12
+   }
+  }
+ }
+}

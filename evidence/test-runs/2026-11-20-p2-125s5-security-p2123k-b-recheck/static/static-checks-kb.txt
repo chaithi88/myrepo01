@@ -1,0 +1,55 @@
+# P2-125s5 k-b static checks 2026-11-20 04:31:31 CST target=a6827d11
+## NF-24: completeIdempotent( call sites (bare)
+services/cloud-api/src/services/idempotency.ts:53:export async function completeIdempotent(
+## completeIdempotentOrReplay / createIdempotentInTx call sites
+services/cloud-api/src/routes/register.ts:40
+services/cloud-api/src/services/idempotency.ts:1
+services/cloud-api/src/services/guardianArrivalService.ts:1
+services/cloud-api/src/services/dismissalService.ts:1
+## product files changed 6de37649..a6827d11
+ services/cloud-api/src/routes/register.ts          | 236 ++++----
+ .../src/services/authorizationProtocolService.ts   |  15 +-
+ services/cloud-api/src/services/batchService.ts    |   6 +
+ .../cloud-api/src/services/dismissalService.ts     | 100 +++-
+ .../cloud-api/src/services/exceptionsService.ts    |   4 +
+ .../src/services/guardianArrivalService.ts         |  30 +-
+ services/cloud-api/src/services/guardianService.ts | 191 +++++--
+ services/cloud-api/src/services/importService.ts   |  75 ++-
+ services/cloud-api/src/services/sessionService.ts  |  64 ++-
+ services/cloud-api/src/util/auditEvent.ts          |  67 ++-
+ services/cloud-api/test/au3-audit-p2-123k.test.ts  | 606 +++++++++++++++++++++
+ .../test/c10-forbidden-payload-p2-123k.test.ts     | 115 ++++
+ .../cloud-api/test/nf19-residual-p2-123k.test.ts   | 129 +++++
+ .../cloud-api/test/nf24-idempotent-p2-123k.test.ts | 167 ++++++
+ 14 files changed, 1572 insertions(+), 233 deletions(-)
+## migrations: database/ diff (empty = unchanged)
+0018_p2_088_release_reservation_party.sql
+0019_p2_123d_session_release_recovery.sql
+## raw audit/outbox emitters (not via insertSuccessAuditEvent)
+services/cloud-api/src/util/auditEvent.ts:89:    `INSERT INTO audit_event
+services/cloud-api/src/services/visitService.ts:706:        `INSERT INTO audit_event
+services/cloud-api/src/services/sessionService.ts:87:      `INSERT INTO audit_event
+services/cloud-api/src/services/sessionService.ts:698:      `INSERT INTO audit_event
+services/cloud-api/src/services/sessionService.ts:878:      `INSERT INTO audit_event
+services/cloud-api/src/services/sessionService.ts:1011:      `INSERT INTO outbox_event
+services/cloud-api/src/services/sessionService.ts:1029:    `INSERT INTO outbox_event
+services/cloud-api/src/services/pickupPlanService.ts:299:      `INSERT INTO outbox_event
+services/cloud-api/src/services/pickupPlanService.ts:316:    `INSERT INTO outbox_event
+services/cloud-api/src/services/batchService.ts:674:      `INSERT INTO audit_event
+services/cloud-api/src/services/verificationService.ts:107:    `INSERT INTO audit_event
+services/cloud-api/src/services/dismissalService.ts:150:    `INSERT INTO audit_event
+services/cloud-api/src/services/dismissalService.ts:984:  await db.run(`INSERT INTO audit_event (id,tenant_id,school_id,actor_id,action,entity_type,entity_id,reason,outcome,state_version,before_state,after_state,session_id,recorded_at) VALUES (?,?,?,?,'dismissal_return_to_class','student_dismissal',?,?,'success',?,?,?,?,?)`,[uuidv4(),actor.tenantId,actor.schoolId,actor.actorId,row.id,b.reason!,tr.version,JSON.stringify(row),JSON.stringify({state:tr.to,releaseCommitId:null,responsibleStaffId:b.responsibleStaffId,invalidatedVerificationIds}),row.session_id,now]);
+services/cloud-api/src/services/authorizationProtocolService.ts:388:    `INSERT INTO audit_event
+services/cloud-api/src/services/authorizationProtocolService.ts:1097:    `INSERT INTO audit_event
+services/cloud-api/src/services/guardianArrivalService.ts:204:        `INSERT INTO audit_event
+services/cloud-api/src/services/guardianArrivalService.ts:425:    await db.run(`INSERT INTO audit_event
+services/cloud-api/src/services/exceptionsService.ts:1097:      `INSERT INTO audit_event
+services/cloud-api/src/services/exceptionsService.ts:1639:      `INSERT INTO audit_event
+services/cloud-api/src/services/exceptionsService.ts:1884:      `INSERT INTO audit_event
+services/cloud-api/src/services/exceptionsService.ts:2099:      `INSERT INTO audit_event
+services/cloud-api/src/services/exceptionsService.ts:2647:    `INSERT INTO audit_event
+services/cloud-api/src/services/exceptionsService.ts:2682:      `INSERT INTO outbox_event
+services/cloud-api/src/services/exceptionsService.ts:2700:    `INSERT INTO outbox_event
+## whole-row snapshots (JSON.stringify(row)/written) into audit
+services/cloud-api/src/services/dismissalService.ts:984:  await db.run(`INSERT INTO audit_event (id,tenant_id,school_id,actor_id,action,entity_type,entity_id,reason,outcome,state_version,before_state,after_state,session_id,recorded_at) VALUES (?,?,?,?,'dismissal_return_to_class','student_dismissal',?,?,'success',?,?,?,?,?)`,[uuidv4(),actor.tenantId,actor.schoolId,actor.actorId,row.id,b.reason!,tr.version,JSON.stringify(row),JSON.stringify({state:tr.to,releaseCommitId:null,responsibleStaffId:b.responsibleStaffId,invalidatedVerificationIds}),row.session_id,now]);
+services/cloud-api/src/services/guardianArrivalService.ts:430:       JSON.stringify(row),JSON.stringify(written),visit.session_id,recordedAt]);

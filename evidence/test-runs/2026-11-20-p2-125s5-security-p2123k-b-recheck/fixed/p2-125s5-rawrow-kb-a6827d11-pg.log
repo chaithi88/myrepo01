@@ -1,0 +1,38 @@
+# RUN 2026-11-23 20:38:24 CST probe=tests/security/p2-125s5/p2-125s5-rawrow.test.mts driver=pg expect=fixed target=a6827d11 root=/workspace/rideguard-wt-security-p2125s5-kb/services/cloud-api
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s","file":"/workspace/rideguard-wt-security-p2125s5/tests/security/p2-125s5/p2-125s5-rawrow.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55896,"urlHost":"127.0.0.1","urlPort":55896,"url":"postgresql://rgsec:***@127.0.0.1:55896/rg_sec_p2125s_5b76e3c06fd54de0","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55896,"current_database":"rg_sec_p2125s_5b76e3c06fd54de0","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-24T02:38:24.684Z"}
+RAW[pg/fixed] opened pg root=/workspace/rideguard-wt-security-p2125s5-kb/services/cloud-api
+RAW[pg/fixed] W1 today before_state keys=held_responsible_staff_id,hold_disposition,hold_reason,id,release_commit_id,retain_responsible_staff_id,retain_safe_disposition,school_id,session_id,state,student_id,tenant_id,version,visit_id after_state keys=invalidatedVerificationIds,releaseCommitId,responsibleStaffId,state
+RAW[pg/fixed] W1 return-to-class before_state today: ids/states/versions/nulls only, no contact/token value or core-denylist key (keys=14; free-text columns present in schema: hold_reason, retain_safe_disposition, hold_disposition; non-null today: none) => PASS {"id":"<uuid>","tenant_id":"<uuid>","school_id":"<uuid>","session_id":"<uuid>","student_id":"<uuid>","visit_id":"<uuid>","state":"release_authorized","release_commit_id":"<uuid>","version":2,"held_responsible_staff_id":null,"hold_disposition":null,"hold_reason":null,"retain_safe_disposition":null,"r
+RAW[pg/fixed] W1 audit.reason carries client free text verbatim: true (C9 class, policy)
+RAW[pg/fixed] W1 drift: rtc 200/ok; new column copied=true; hold_reason free text copied=true; retain_safe_disposition copied=true
+RAW[pg/fixed] NF-27 return-to-class audit before_state is SELECT * (dismissalService.ts:984): a column added later, or a free-text column on the row, is copied into audit (newColumn=true, hold_reason=true) => FINDING would C10 runtime guard catch s5_guardian_email? no
+RAW[pg/fixed] W3 driver_verification.recorded audit.reason = client evidenceReference verbatim: true (len 67; contains email-like true, phone-like true)
+RAW[pg/fixed] NF-28 driver verification evidenceReference (free text, no format/length/contact guard) is stored verbatim in audit_event.reason (verificationService.ts:107-121): true => FINDING 
+▶ P2-125s5 raw-SQL whole-row audit emitters [pg/fixed]
+  ✔ W1/W3 return-to-class whole-row snapshot + verification evidenceReference (265.221747ms)
+RAW[pg/fixed] W2 takeover 200/ok keys=actor_id,actor_role,delegation_id,guardian_user_id,id,recorded_at,source,student_id,visit_id driftColumnCopied=false guard26WouldRefuse=true
+RAW[pg/fixed] W2 takeover: 200, explicit column list (no drift column, no contact/token value, no core-denylist key) keys=actor_id,actor_role,delegation_id,guardian_user_id,id,recorded_at,source,student_id,visit_id => PASS {"visitId":"2a04a4e1-24f5-4d64-a45e-8b4eb3ba3f06","studentId":"44444444-4444-4444-8444-444444444404","partyType":"guardian","source":"guardian_takeover","grantRevived":false,"visitPartyId":"777c1384-6
+  ✔ W2 guardian takeover snapshot (explicit columns) (56.313261ms)
+RAW[pg/fixed] W4 rows=19 26-guard would refuse: guardian_arrival_confirm:guardianUserId ; visit_party.qr_validate_record:guardianUserId ; visit_party.guardian_takeover:guardian_user_id
+RAW[pg/fixed] W4 core guard would refuse: none
+RAW[pg/fixed] W4 core guard (26 minus guardianUserId/guardian_user_id/permissions) refuses no audit row written today (0) => PASS 
+RAW[pg/fixed] BAD(0)=[]
+RAW[pg/fixed] FINDINGS(2) exit 3 = known open finding(s), not a regression: ["NF-27 return-to-class audit before_state is SELECT * (dismissalService.ts:984): a column added later, or a free-text column on the row, is copied into audit (newColumn=true, hold_reason=true): would C10 runtime guard catch s5_guardian_email? no","NF-28 driver verification evidenceReference (free text, no format/length/contact guard) is stored verbatim in audit_event.reason (verificationService.ts:107-121): true: "]
+  ✔ W4 all audit_event rows in this db vs runtime-26 and core guard (2.59629ms)
+✔ P2-125s5 raw-SQL whole-row audit emitters [pg/fixed] (708.786683ms)
+✖ tests/security/p2-125s5/p2-125s5-rawrow.test.mts (951.78909ms)
+ℹ tests 4
+ℹ suites 1
+ℹ pass 3
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 958.394425
+
+✖ failing tests:
+
+test at tests/security/p2-125s5/p2-125s5-rawrow.test.mts:1:1
+✖ tests/security/p2-125s5/p2-125s5-rawrow.test.mts (951.78909ms)
+  'test failed'
+# EXIT 1 2026-11-23 20:38:25 CST

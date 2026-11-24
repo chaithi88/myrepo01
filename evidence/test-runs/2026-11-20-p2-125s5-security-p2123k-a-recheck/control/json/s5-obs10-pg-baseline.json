@@ -1,0 +1,46 @@
+{
+ "driver": "pg",
+ "expect": "baseline",
+ "root": "/workspace/rideguard-wt-security-p2125s5-control/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "K": {
+   "steps": [
+    {
+     "step": "party reserve path UPPER: blocked while LOWER key held (false), completed 200/ok in 902ms",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "blocked=false 200/ok {\"reservationId\":\"89f1bdc9-46cf-46ac-a555-f470347fcb2e\",\"partyType\":\"guardian\",\"delegationId\":null,\"studentId\":\"abcdefab",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "party reserve path lower (positive control): blocked while LOWER key held (true), completed 200/ok in 908ms",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "blocked=true 200/ok {\"reservationId\":\"0d4c889c-1bda-41ae-8d8f-7d901233c11e\",\"partyType\":\"guardian\",\"delegationId\":null,\"studentId\":\"abcdefab",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "delegation reserve body UPPER: refused STUDENT_MISMATCH before any lock/write, completed 409/STUDENT_MISMATCH in 901ms",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "blocked=false 409/STUDENT_MISMATCH {\"code\":\"STUDENT_MISMATCH\",\"message\":\"studentId does not match delegation\",\"requestId\":\"req_mwotgldu_e933j5\"}",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "guardian-takeover body UPPER: blocked while LOWER key held (false), completed 409/TAKEOVER_NOT_ELIGIBLE in 902ms",
+     "verdict": "REPRODUCED-GAP",
+     "detail": "blocked=false 409/TAKEOVER_NOT_ELIGIBLE {\"code\":\"TAKEOVER_NOT_ELIGIBLE\",\"message\":\"Delegate pass or release can still complete\",\"requestId\":\"req_mwotgm3c_h7jez7",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "R": {
+   "steps": [
+    {
+     "step": "UPPER/lower reserve races x36: double release rounds=0",
+     "verdict": "HELD-AT-CONTROL",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  }
+ }
+}

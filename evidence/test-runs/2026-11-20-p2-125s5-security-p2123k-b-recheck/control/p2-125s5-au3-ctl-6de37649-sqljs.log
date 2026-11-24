@@ -1,0 +1,37 @@
+# RUN 2026-11-23 20:46:29 CST probe=tests/security/p2-125s5/p2-125s5-au3.test.mts driver=sqljs expect=baseline target=2b11aca5 root=/workspace/rideguard-wt-security-p2125s5/services/cloud-api
+R2[sqljs/baseline] opened sqljs root=/workspace/rideguard-wt-security-p2125s5/services/cloud-api
+R2[sqljs/baseline] F commit-time => N/A sql.js has no deferred constraint triggers
+R2[sqljs/baseline] F ["session.started/insert: 200/ok changed=dismissal_session(2->2),idempotency_record(1->2)","dismissal.release_authorized/insert: 200/ok changed=idempotency_record(4->5),student_dismissal(2->2)","dismissal.physical_handoff_confirmed/insert: 200/ok changed=idempotency_record(8->9),student_dismissal(3->3)","guardian_invitation.created/insert: 201/ok changed=guardian_invitation(1->2),idempotency_record(9->10)","guardian_invitation.accepted/insert: 200/ok changed=guardian_invitation(3->3),idempotency_record(11->12)","guardian_invitation.approved/insert: 200/ok changed=guardian_invitation(4->4),guardian_student_relationship(6->7),idempotency_record(14->15)","guardian_invitation.denied/insert: 200/ok changed=guardian_invitation(5->5),idempotency_record(16->17)","guardian_invitation.updated/insert: 200/ok changed=guardian_invitation(6->6),idempotency_record(20->21),import_job(2->2),import_row(2->2)"]
+R2[sqljs/baseline] F forced audit failure on 8 AU-3 events x insert: 5xx, no state/idempotency/other-table change (8 violations) => REPRODUCED-GAP session.started/insert: 200/ok changed=dismissal_session(2->2),idempotency_record(1->2) | dismissal.release_authorized/insert: 200/ok changed=idempotency_record(4->5),student_dismissal(2->2) | dismissal.physical_handoff_confirmed/insert: 200/ok changed=idempotency_record(8->9),student_dismissal(3->3) | guardian_invitation.created/insert: 201/ok changed=guardian_invitation(1->2),idempotency_record(9->10) | guardian_invitation.accepted/insert: 200/ok changed=guardian_invitation(3->3),idempotency_record(11->12) | guardian_invitation.approved/insert: 200/ok changed=guardian_invitation(4->4),guardian_student_relationship(6->7),idempotency_record(14->15)
+▶ P2-125s5 AU-3 recheck [sqljs/baseline]
+  ✔ F same transaction: forced audit failure (insert, and commit on pg/PGlite) leaves every table unchanged; control writes exactly 1 row (114.642713ms)
+R2[sqljs/baseline] R session.started refusal 409/VERSION_CONFLICT wrote=none
+R2[sqljs/baseline] R dismissal.release_authorized refusal 404/VISIT_NOT_FOUND wrote=none
+R2[sqljs/baseline] R dismissal.physical_handoff_confirmed refusal 409/RELEASE_COMMIT_MISMATCH wrote=none
+R2[sqljs/baseline] R guardian_invitation.created refusal 404/STUDENT_NOT_FOUND wrote=none
+R2[sqljs/baseline] R guardian_invitation.accepted refusal 404/INVITATION_NOT_FOUND wrote=none
+R2[sqljs/baseline] R guardian_invitation.approved refusal 409/VERSION_CONFLICT wrote=none
+R2[sqljs/baseline] R guardian_invitation.denied refusal 409/VERSION_CONFLICT wrote=none
+R2[sqljs/baseline] R guardian_invitation.updated refusal 404/IMPORT_NOT_FOUND wrote=none
+R2[sqljs/baseline] K 8 AU-3 events: exactly 1 row, exact p2-120g key sets, catalog reason, real actor, session_id (8) => REPRODUCED-GAP session.started rows=0 | dismissal.release_authorized rows=0 | dismissal.physical_handoff_confirmed rows=0 | guardian_invitation.created rows=0 | guardian_invitation.accepted rows=0 | guardian_invitation.approved rows=0 | guardian_invitation.denied rows=0 | guardian_invitation.updated rows=0 seen={"session.started":0,"dismissal.release_authorized":0,"dismissal.physical_handoff_confirmed":0,"guardian_invitation.created":0,"guardian_invitation.accepted":0,"guardian_invitation.approved":0,"guardian_invitation.denied":0,"guardian_invitation.updated":0}
+R2[sqljs/baseline] R refusals write nothing (full-DB snapshot) and same-key replays add no row (0) => HELD-AT-CONTROL 
+R2[sqljs/baseline] P no forbidden key (runtime 26 + widened), no token/hash/note/email/phone/name/deny-reason value (0) => HELD-AT-CONTROL 
+  ✔ K/R/P: one row per success with catalog keys, reason, actor, session_id; refusals write nothing; replay writes no second row (84.889287ms)
+R2[sqljs/baseline] C ["session.started: 404/SESSION_NOT_FOUND auditRows+0 stateTablesChanged=none idem=false upperIdsInRow=0","dismissal.release_authorized: 404/DISMISSAL_NOT_FOUND auditRows+0 stateTablesChanged=none idem=false upperIdsInRow=0","dismissal.physical_handoff_confirmed: 404/DISMISSAL_NOT_FOUND auditRows+0 stateTablesChanged=none idem=false upperIdsInRow=0","guardian_invitation.created: 404/GUARDIAN_NOT_FOUND auditRows+0 stateTablesChanged=none idem=false upperIdsInRow=0","guardian_invitation.approved: 404/INVITATION_NOT_FOUND auditRows+0 stateTablesChanged=none idem=false upperIdsInRow=0","guardian_invitation.denied: 404/INVITATION_NOT_FOUND auditRows+0 stateTablesChanged=none idem=false upperIdsInRow=0"]
+R2[sqljs/baseline] C UPPER ids on 6 AU-3 routes: audit ids canonical; exactly one audit row iff the state changed; 4xx writes nothing (0) => HELD-AT-CONTROL 
+R2[sqljs/baseline] NF-26 UPPER id never yields a 5xx after a committed write (0) => HELD-AT-CONTROL 
+  ✔ C canonical ids: UPPER path/body ids are refused without a row, or the row is canonical; audit row iff state changed (65.437669ms)
+R2[sqljs/baseline] X {"start":{"200/ok,409/VERSION_CONFLICT rows=0":4},"confirm2":{"200/ok,409/VERSION_CONFLICT rows=0":4},"confirm-hold":{"200/ok,409/VERSION_CONFLICT state=handed_over rows=0":4},"acc-deny":{"200/ok,409/VERSION_CONFLICT pending_school_approval a=0 d=0":4},"appr-deny":{"200/ok,409/INVITATION_NOT_OPEN active p=0 d=0 rels=1":4},"appr2":{"200/ok,409/INVITATION_NOT_OPEN p=0 rels=1":4}}
+R2[sqljs/baseline] X 4 rounds x 6 race families: exactly one AU-3 row for the winner, losers write none, 0 5xx (24) => REPRODUCED-GAP start#0 rows=0 wins=1 | confirm#0 rows=0 wins=1 | confirm-hold#0 state=handed_over rows=0 200/ok,409/VERSION_CONFLICT | acc-deny#0 pending_school_approval a=0 d=0 200/ok,409/VERSION_CONFLICT | appr-deny#0 active p=0 d=0 rels=1 200/ok,409/INVITATION_NOT_OPEN | appr2#0 p=0 rels=1 | start#1 rows=0 wins=1 | confirm#1 rows=0 wins=1
+R2[sqljs/baseline] BAD(0)=[]
+  ✔ X races: exactly one row for the winner, 0 5xx (140.224626ms)
+✔ P2-125s5 AU-3 recheck [sqljs/baseline] (526.435817ms)
+ℹ tests 4
+ℹ suites 1
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 731.910484
+# EXIT 0 2026-11-23 20:46:30 CST

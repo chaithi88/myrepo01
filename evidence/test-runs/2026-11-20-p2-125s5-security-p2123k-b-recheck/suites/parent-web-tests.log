@@ -1,0 +1,129 @@
+
+> @rideguard/parent-web@0.1.0 test
+> node --import tsx --test test/*.test.ts
+
+✔ contract me.with-timezone → membership timezone used (12.326577ms)
+✔ contract me.with-timezone with a non-Chicago zone (America/New_York) formats in NY (0.553806ms)
+✔ contract me.null-timezone.response.json → Time zone unavailable (no Chicago / device fallback) (0.252868ms)
+✔ contract me.legacy-no-timezone.response.json → Time zone unavailable (no Chicago / device fallback) (0.189095ms)
+✔ contract me.empty-timezone.invalid.json → Time zone unavailable (no Chicago / device fallback) (0.211019ms)
+✔ formats UTC instant in school timezone (America/Chicago, CDT) (12.914672ms)
+✔ different school tz gives different wall clock (not browser guess) (0.487715ms)
+✔ never emits raw Date.toString / ISO dumps (0.37888ms)
+✔ invalid/missing instants render an em dash (0.090498ms)
+✔ school day is calendar-only, no tz shift (0.40205ms)
+✔ resolveSchoolTimeZone prefers first valid API tz, flags unavailable (0.776211ms)
+✔ P2-095: no device-time fallback — missing/invalid tz renders explicit unavailable state (2.805995ms)
+✔ P2-095: invalid instant still wins over tz state (em dash) (0.124637ms)
+✔ P2-095: window formats in school tz, independent of process TZ (1.969653ms)
+✔ P2-095: null / empty / malformed school day and instants never yield Invalid Date (0.357028ms)
+▶ delegationChip (parentStatus vs state)
+  ✔ shows Active when state=active even if parentStatus=completed (0.598671ms)
+  ✔ shows Completed (used) when state=consumed (0.133401ms)
+  ✔ maps revoked/expired/pending (0.131153ms)
+  ✔ builds opaque delegate path (0.089382ms)
+✔ delegationChip (parentStatus vs state) (1.85312ms)
+▶ claimLinkFromCreate
+  ✔ first 201 with claimToken → issued opaque /d/ path (1.018422ms)
+  ✔ replay without claimToken (absent / null / "" / whitespace) → not-returned, never an empty /d/ path (0.248023ms)
+  ✔ not-returned guidance is honest: no seeded-claim suggestion, tells the guardian to revoke + recreate (0.304623ms)
+✔ claimLinkFromCreate (2.476514ms)
+▶ CloudGuardianApi.createDelegation first 201 vs replay
+  ✔ takes claimToken only from the first 201; the replay (same key) has none and nothing is fabricated (21.802061ms)
+  ✔ an empty-string claimToken is not turned into a token (0.570568ms)
+✔ CloudGuardianApi.createDelegation first 201 vs replay (22.62558ms)
+▶ DelegationPanel source wiring
+  ✔ create path uses claimLinkFromCreate only — no demoClaimToken/seed fallback, explicit unavailable state (0.702221ms)
+✔ DelegationPanel source wiring (0.975493ms)
+▶ denied (wrong guardian / no relationship)
+  ✔ Pine→Oak throws CROSS_SCHOOL_DENIED in synthetic fallback (1.220181ms)
+  ✔ wrong role ROLE_DENIED (0.213187ms)
+✔ denied (wrong guardian / no relationship) (2.416128ms)
+▶ empty / pending-link
+  ✔ Casey synthetic shows Riley pending-school-approval (12.197065ms)
+  ✔ non-seed schoolDate yields empty-day for Avery (0.378388ms)
+✔ empty / pending-link (12.773262ms)
+▶ mapParentTodayToSnapshot (live DTO)
+  ✔ maps Avery-shaped cloud payload (0.614667ms)
+  ✔ maps empty children to pending-link (0.193176ms)
+✔ mapParentTodayToSnapshot (live DTO) (1.148724ms)
+▶ parentViewDismissalLabel
+  ✔ maps Enhanced chain labels for Parent/RCC parity (0.514174ms)
+  ✔ flags Enhanced-relevant states (0.129496ms)
+✔ parentViewDismissalLabel (1.700943ms)
+✔ guardian Enhanced pickup: Today status, dismissal label and content agree (0.816459ms)
+✔ guardian pickup with no pickup plan row is not shown as "No pickup planned" (0.173718ms)
+✔ no delegation: party is not-delegate and no delegate/pass outcome anywhere (0.269752ms)
+✔ active same-day delegation left unused: chip stays Active, note explains it was not used (0.279565ms)
+✔ contrast: delegate pickup (consumed) is the only case attributed to a delegate (0.126297ms)
+✔ in-progress Enhanced states map consistently (Ready for pickup / Release authorized) (0.560623ms)
+✔ multi-day window shows the end day and both zone abbreviations (Chicago, across DST end) (13.932292ms)
+✔ multi-day window follows a non-Chicago school zone (Pacific/Kiritimati) (0.833987ms)
+✔ window that crosses school-zone midnight is multi-day even if < 24h (0.831767ms)
+✔ same-day DST transition shows both abbreviations (0.929659ms)
+✔ same-day window unchanged: "3:00 PM – 3:30 PM CDT" (0.631359ms)
+✔ legacy deps reproduce unbounded GET loop (documents the bug) (1.934164ms)
+✔ fixed PickupPlanPanel load does exactly 1 plans GET + 1 requests GET (0.279694ms)
+✔ gate: same key is not refetched; force and key change do refetch (0.151388ms)
+✔ source guard: loadPlans deps stay stable; cancel path forces API reload, no client plan mutation (0.315374ms)
+▶ guardian cancel eligibility
+  ✔ offers cancel only for the guardian own pending_school_review request (0.593564ms)
+  ✔ builds a cancel body with no pickup-plan fields (0.665648ms)
+✔ guardian cancel eligibility (2.096139ms)
+▶ CloudGuardianApi.cancelPlanChangeRequest
+  ✔ posts to the cancel route and does not write plan fields locally (28.867838ms)
+  ✔ redacts bearer secrets in cancel errors (1.291318ms)
+✔ CloudGuardianApi.cancelPlanChangeRequest (30.384977ms)
+▶ plan change history
+  ✔ sorts newest createdAt first (1.031252ms)
+  ✔ summarizes dispositions without dropping rows (0.188918ms)
+✔ plan change history (2.027374ms)
+▶ SEC-015 sanitizeErrorMessage
+  ✔ redacts Bearer tokens from error text (0.921705ms)
+✔ SEC-015 sanitizeErrorMessage (1.736592ms)
+▶ schoolDateInTimeZone (fixed clock 2026-10-25T04:30Z)
+  ✔ Chicago → 2026-10-24, New York → 2026-10-25, Los Angeles → 2026-10-24 (14.17563ms)
+  ✔ missing / invalid zone → null (no device-zone guess) (0.32947ms)
+  ✔ isValidSchoolDate (0.237398ms)
+✔ schoolDateInTimeZone (fixed clock 2026-10-25T04:30Z) (15.567939ms)
+▶ resolveSchoolDate
+  ✔ guardian-picked date wins (0.631299ms)
+  ✔ first valid school zone, else unavailable — never 2026-09-17 (0.376704ms)
+✔ resolveSchoolDate (1.183161ms)
+▶ loadTodayForSchoolDate
+  ✔ /v1/me tz known (New York): requests today in NY directly, 1 request (0.727828ms)
+  ✔ /v1/me has no tz (main today): asks server without a date, confirms with Today tz (Chicago → Oct 24) (0.51268ms)
+  ✔ server answered a different day than the client clock in the school tz → one corrective request (0.465337ms)
+  ✔ no tz anywhere → schoolDate null / unavailable (no guess, no seed date) (0.352754ms)
+  ✔ picked date is sent as-is (0.212291ms)
+✔ loadTodayForSchoolDate (2.598921ms)
+▶ no fixed default date in Parent-owned code
+  ✔ SEED_IDS has no seedSchoolDate; cloud env config has schoolDate null (0.579357ms)
+  ✔ src contains no 2026-09-17 literal and the hook does not read NEXT_PUBLIC_SCHOOL_DATE (0.291638ms)
+  ✔ cloud getToday without a date omits ?schoolDate (server resolves school-tz today) (19.495192ms)
+  ✔ synthetic mock "today" follows its injectable clock (Chicago school), not a fixed date (0.443408ms)
+✔ no fixed default date in Parent-owned code (21.020176ms)
+✔ P2-095: /v1/me without a timezone → null (no hard-coded America/Chicago) (0.787843ms)
+✔ P2-095: /v1/me server timezone is used when present; invalid → null (11.695197ms)
+✔ P2-095: non-Chicago school (America/Los_Angeles, America/New_York) formats in that zone (1.402314ms)
+✔ P2-095: both dateDisplay copies have no device-time fallback and stay in sync (20.117208ms)
+✔ P2-095: /v1/me binds the SELECTED membership timezone (New York formats in NY; tz-less membership → unavailable) (0.724251ms)
+✔ P2-095: cloudClient /v1/me source has no hard-coded America/Chicago (0.20012ms)
+▶ resolveScreenState
+  ✔ prefers forced state (0.46298ms)
+  ✔ orders loading > offline > denied > error > stale > normal (0.114837ms)
+✔ resolveScreenState (1.334542ms)
+▶ stale banner behavior
+  ✔ matches design-doc stale copy and soft-disables actions (0.194738ms)
+✔ stale banner behavior (0.29887ms)
+▶ forcedStateFromSearch
+  ✔ parses forceState (0.160022ms)
+✔ forcedStateFromSearch (0.249511ms)
+ℹ tests 79
+ℹ suites 19
+ℹ pass 79
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 683.166426
