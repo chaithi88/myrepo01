@@ -156,6 +156,7 @@ for (const driver of TEST_DRIVERS) {
       assert.equal(domain409, 0, `invitations domain 409 INVITATION_OPEN rounds=${domain409}/${rounds} (must replay)`);
       assert.equal(dups, 0, `invitations dup-effect rounds=${dups}/${rounds}`);
       assert.equal(mismatch, 0, `invitations not both 201 with same id rounds=${mismatch}/${rounds}`);
+      console.error(`P2-123m TALLY ${driver} NF-24c invitations: 5xx=${fiveXx}/${rounds} domain409=${domain409} dups=${dups} mismatch=${mismatch}`);
     });
 
     it('NF-24c: same-key same-body visits overlap replays (0 5xx, 0 domain 409, 1 row)', async () => {
@@ -182,6 +183,7 @@ for (const driver of TEST_DRIVERS) {
       assert.equal(domain409, 0, `visits domain 409 DISMISSAL_EXISTS rounds=${domain409}/${rounds} (must replay)`);
       assert.equal(dups, 0, `visits dup-effect rounds=${dups}/${rounds}`);
       assert.equal(mismatch, 0, `visits not both 201 with same id rounds=${mismatch}/${rounds}`);
+      console.error(`P2-123m TALLY ${driver} NF-24c visits: 5xx=${fiveXx}/${rounds} domain409=${domain409} dups=${dups} mismatch=${mismatch}`);
     });
 
     it('NF-24c: same-key different-body is 409 IDEMPOTENCY_KEY_REUSE (not INVITATION_OPEN / DISMISSAL_EXISTS), 1 row', async () => {
@@ -218,6 +220,7 @@ for (const driver of TEST_DRIVERS) {
         }
       }
       assert.equal(bad, 0, `same-key different-body bad=${bad}/${rounds * 2}: ${tallies.slice(0, 8).join(' ; ')}`);
+      console.error(`P2-123m TALLY ${driver} NF-24c same-key-diff-body: bad=${bad}/${rounds * 2} (inv+vis)`);
     });
 
     it('NF-29: different-key conflicts are 409 INVITATION_OPEN / DISMISSAL_EXISTS quickly, 0 5xx, 1 row', async () => {
@@ -267,6 +270,9 @@ for (const driver of TEST_DRIVERS) {
       if (driver === 'pg') {
         assert.ok(maxMs < 400, `NF-29 pg loser max ${maxMs}ms p95 ${p95}ms (must be well under ~800ms poll)`);
       }
+      const sorted = [...loserMs].sort((x, y) => x - y);
+      const med = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
+      console.error(`P2-123m TALLY ${driver} NF-29 different-key: 5xx=${fiveXx}/${rounds * 2} masked=${masked} dups=${dups} wrongCode=${wrongCode} nLosers=${loserMs.length} maxMs=${maxMs} p95=${p95} medMs=${med} minMs=${sorted.length ? sorted[0] : 0}`);
     });
 
     it('R-RAW-2: pin map, live emission, static routing, and denylist shapes (RA/RC/RD/RG/RH/RI)', async () => {
