@@ -27,6 +27,12 @@ import { buildApp } from '../src/app.js';
 import { sha256 } from '../src/util/hash.js';
 import { contractErrors } from './helpers/contractSchema.js';
 
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
 type Driver = 'sqljs' | 'pglite' | 'pg';
 const drivers: Driver[] = (process.env.RG_P2094_DRIVERS ?? 'sqljs,pglite')
   .split(',').map((d) => d.trim()).filter((d): d is Driver => d === 'sqljs' || d === 'pglite' || d === 'pg');
@@ -122,7 +128,7 @@ for (const [driverIdx, driver] of drivers.entries()) {
 
     it('denied snapshot (claim school != grant school): null schoolDate/windows/timezone, no other school leaked', async () => {
       await setTz(IDS.schoolOak, 'Pacific/Honolulu');
-      const { token, delegationId } = await newDelegationClaim({ schoolId: IDS.schoolOak, studentId: IDS.studentJordan, schoolDate: '2026-10-15', start: '2026-10-15T22:00:00.000Z', end: '2026-10-15T22:40:00.000Z' });
+      const { token, delegationId } = await newDelegationClaim({ schoolId: IDS.schoolOak, studentId: IDS.studentJordan, schoolDate: schoolDateOffset(1), start: `${schoolDateOffset(1)}T22:00:00.000Z`, end: `${schoolDateOffset(1)}T22:40:00.000Z` });
       await db.run(`UPDATE delegation_claim SET school_id = ? WHERE delegation_id = ?`, [IDS.schoolPine, delegationId]);
       const b = (await claim('GET', `/v1/claims/${encodeURIComponent(token)}`, ip())).json() as Record<string, unknown>;
       assert.equal(b.outcome, 'denied');

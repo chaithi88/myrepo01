@@ -2,11 +2,17 @@ import {standardPartyFixture} from './helpers/standardPartyFixture.js';
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { openCloudDb, type DbClient } from '../src/db/client.js';
-import { seedSyntheticFixture } from '../src/db/seed.js';
+import {seedSyntheticFixture, SEED_SCHOOL_DATE} from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import type { FastifyInstance } from 'fastify';
 import { authHeaders } from './helpers/authHeaders.js';
+
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
 
 let db: DbClient;
 let app: FastifyInstance;
@@ -78,7 +84,7 @@ describe('cloud-api M1 persistence slice', () => {
       idem: 'sess-create-1',
       body: {
         schoolId: IDS.schoolOak,
-        schoolDate: '2026-09-17',
+        schoolDate: schoolDateOffset(1),
         mode: 'STANDARD',
         policyRevision: 1,
       },
@@ -210,7 +216,7 @@ describe('cloud-api M1 persistence slice', () => {
   it('duplicate Idempotency-Key replays same response', async () => {
     const body = {
       schoolId: IDS.schoolOak,
-      schoolDate: '2026-09-18',
+      schoolDate: schoolDateOffset(2),
       mode: 'STANDARD',
       policyRevision: 1,
     };
@@ -238,7 +244,7 @@ describe('cloud-api M1 persistence slice', () => {
       idem: 'stale-sess',
       body: {
         schoolId: IDS.schoolOak,
-        schoolDate: '2026-09-19',
+        schoolDate: schoolDateOffset(3),
         mode: 'STANDARD',
         policyRevision: 1,
       },
@@ -267,7 +273,7 @@ describe('cloud-api M1 persistence slice', () => {
       idem: 'xschool-sess',
       body: {
         schoolId: IDS.schoolOak,
-        schoolDate: '2026-09-20',
+        schoolDate: schoolDateOffset(4),
         mode: 'STANDARD',
         policyRevision: 1,
       },
@@ -301,7 +307,7 @@ describe('cloud-api M1 persistence slice', () => {
       idem: 'enh-sess',
       body: {
         schoolId: IDS.schoolOak,
-        schoolDate: '2026-09-21',
+        schoolDate: schoolDateOffset(5),
         mode: 'ENHANCED_SECURITY',
         policyRevision: 1,
       },
@@ -375,7 +381,7 @@ describe('cloud-api M1 persistence slice', () => {
       idem: 'bay-forbidden',
       body: {
         schoolId: IDS.schoolOak,
-        schoolDate: '2026-09-22',
+        schoolDate: schoolDateOffset(6),
         mode: 'STANDARD',
         policyRevision: 1,
         bayId: 'bay-9',
@@ -392,7 +398,7 @@ describe('cloud-api M1 persistence slice', () => {
       idem: 'obs-sess',
       body: {
         schoolId: IDS.schoolOak,
-        schoolDate: '2026-09-23',
+        schoolDate: schoolDateOffset(7),
         mode: 'STANDARD',
         policyRevision: 1,
       },
@@ -408,7 +414,7 @@ describe('cloud-api M1 persistence slice', () => {
       sessionId,
       deviceId: 'gate-lpr-1',
       deviceSequence: 42,
-      observedAt: '2026-09-23T21:00:00.000Z',
+      observedAt: `${schoolDateOffset(7)}T21:00:00.000Z`,
       laneId: 'lane-1',
       observationType: 'lpr',
       plateNormalized: 'SYN001',

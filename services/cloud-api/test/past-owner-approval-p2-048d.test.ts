@@ -13,13 +13,19 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { openCloudDb, type DbClient } from '../src/db/client.js';
-import { seedSyntheticFixture } from '../src/db/seed.js';
+import {seedSyntheticFixture, SEED_SCHOOL_DATE} from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
 import type { ActorContext } from '../src/auth/actor.js';
 import { assertSecondaryApprovalGate } from '../src/services/exceptionsService.js';
 import { ApiError } from '../src/util/errors.js';
+
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
 
 const CREATOR = '33333333-3333-4333-8333-3333334d4801'; // exception_operator, creates cases
 const O1 = '33333333-3333-4333-8333-3333334d4802'; // exception_operator, owner
@@ -142,7 +148,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       await app.ready();
       const create = await inject('POST', '/v1/sessions', ADMIN, {
         schoolId: IDS.schoolOak,
-        schoolDate: '2026-11-30',
+        schoolDate: schoolDateOffset(1),
         mode: 'STANDARD',
         policyRevision: 1,
       });

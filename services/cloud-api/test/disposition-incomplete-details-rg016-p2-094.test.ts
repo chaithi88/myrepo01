@@ -16,10 +16,16 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import { openCloudDb, type DbClient } from '../src/db/client.js';
-import { seedSyntheticFixture } from '../src/db/seed.js';
+import {seedSyntheticFixture, SEED_SCHOOL_DATE} from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
+
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
 
 type Driver = 'sqljs' | 'pglite' | 'pg';
 const drivers: Driver[] = (process.env.RG_P2094_DRIVERS ?? 'sqljs,pglite')
@@ -121,7 +127,7 @@ for (const driver of drivers) {
       await db.run(`INSERT INTO app_user (id, display_name, email) VALUES (?, ?, ?)`, [PINE_ADMIN, 'P2094 Pine Admin', 'p2094-pine-admin@synthetic.invalid']);
       await db.run(`INSERT INTO membership (id, tenant_id, school_id, user_id, roles_json, version) VALUES (?, ?, ?, ?, ?, 1)`,
         [randomUUID(), IDS.tenant, IDS.schoolPine, PINE_ADMIN, JSON.stringify(['school_admin'])]);
-      const create = await inject('POST', '/v1/sessions', IDS.userOakAdmin, { schoolId: IDS.schoolOak, schoolDate: '2026-11-09', mode: 'STANDARD', policyRevision: 1 });
+      const create = await inject('POST', '/v1/sessions', IDS.userOakAdmin, { schoolId: IDS.schoolOak, schoolDate: schoolDateOffset(1), mode: 'STANDARD', policyRevision: 1 });
       assert.equal(create.statusCode, 201, create.body);
       sessionId = create.json().sessionId as string;
       const start = await inject('POST', `/v1/sessions/${sessionId}/start`, IDS.userOakAdmin, { expectedVersion: 1 });

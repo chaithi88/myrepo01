@@ -8,12 +8,18 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { openCloudDb, type DbClient } from '../src/db/client.js';
-import { seedSyntheticFixture } from '../src/db/seed.js';
+import {seedSyntheticFixture, SEED_SCHOOL_DATE} from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import type { FastifyInstance } from 'fastify';
 import { authHeaders } from './helpers/authHeaders.js';
 import { tableColumns, existingTables } from './helpers/dbNeutral.js';
+
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
 
 let db: DbClient;
 let app: FastifyInstance;
@@ -116,13 +122,13 @@ describe('TASK-P2-027 / SEC-010 media URL absence', () => {
   });
 
   it('guardian today, plans, and staff snapshot contain no media URLs', async () => {
-    const sessionId = await startStandardSession('2026-10-02', 'p2027-snap');
+    const sessionId = await startStandardSession(schoolDateOffset(1), 'p2027-snap');
     const reads = [
-      await inject('GET', '/v1/parent/today?schoolDate=2026-10-02', {
+      await inject('GET', `/v1/parent/today?schoolDate=${schoolDateOffset(1)}`, {
         actorId: IDS.userOakGuardianAvery,
         schoolId: IDS.schoolOak,
       }),
-      await inject('GET', '/v1/pickup-plans?schoolDate=2026-10-02', {
+      await inject('GET', `/v1/pickup-plans?schoolDate=${schoolDateOffset(1)}`, {
         actorId: IDS.userOakGuardianAvery,
         schoolId: IDS.schoolOak,
       }),
@@ -140,7 +146,7 @@ describe('TASK-P2-027 / SEC-010 media URL absence', () => {
   });
 
   it('fetchable evidencePointer is rejected and not stored', async () => {
-    const sessionId = await startStandardSession('2026-10-03', 'p2027-url');
+    const sessionId = await startStandardSession(schoolDateOffset(2), 'p2027-url');
     const forbidden = [
       'https://cdn.example/schools/oak/students/avery.jpg?sig=raw',
       'http://127.0.0.1/photo.png',
@@ -157,7 +163,7 @@ describe('TASK-P2-027 / SEC-010 media URL absence', () => {
         body: {
           deviceId: 'sim-lpr-p1p2',
           deviceSequence: 900 + index,
-          observedAt: '2026-10-03T21:00:00.000Z',
+          observedAt: `${schoolDateOffset(2)}T21:00:00.000Z`,
           laneId: 'L1',
           observationType: 'lpr',
           plateNormalized: 'SYN001',
@@ -176,7 +182,7 @@ describe('TASK-P2-027 / SEC-010 media URL absence', () => {
   });
 
   it('opaque sim:// evidencePointer is still accepted and not echoed', async () => {
-    const sessionId = await startStandardSession('2026-10-04', 'p2027-sim');
+    const sessionId = await startStandardSession(schoolDateOffset(3), 'p2027-sim');
     const res = await inject('POST', '/v1/observations', {
       actorId: IDS.userOakRcc,
       schoolId: IDS.schoolOak,
@@ -185,7 +191,7 @@ describe('TASK-P2-027 / SEC-010 media URL absence', () => {
       body: {
         deviceId: 'sim-lpr-p1p2',
         deviceSequence: 42,
-        observedAt: '2026-10-04T21:00:00.000Z',
+        observedAt: `${schoolDateOffset(3)}T21:00:00.000Z`,
         laneId: 'L1',
         observationType: 'lpr',
         plateNormalized: 'SYN001',

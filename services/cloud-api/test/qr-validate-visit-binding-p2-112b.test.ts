@@ -26,6 +26,12 @@ import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
 import { TEST_DRIVERS, openTestDb } from './helpers/testDrivers.js';
 
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
 if (process.env.RG_TEST_TCP_PG === '1' && !TEST_DRIVERS.includes('pg')) {
   throw new Error('P2-112b: RG_TEST_TCP_PG=1 but pg is not in TEST_DRIVERS (no silent fallback)');
 }
@@ -89,7 +95,7 @@ for (const driver of TEST_DRIVERS) {
         [id, IDS.tenant, IDS.schoolOak, sessionId, student, visitId]);
       return id;
     }
-    async function pass(student = A, state = 'active', expires = '2099-01-01T00:00:00.000Z') {
+    async function pass(student = A, state = 'active', expires = '2099-01-01T00:00:00.000Z' /* KEEP: far-future QR expiry, not a session schoolDate */) {
       const del = randomUUID();
       const now = Date.now();
       await db.run(
@@ -167,13 +173,13 @@ for (const driver of TEST_DRIVERS) {
     });
 
     it('(c) vi: session date != delegation date, student on the visit, dismissal bound to it -> WRONG_SCOPE', async () => {
-      const S2 = await session('2027-03-04'); const v = await visit([A], S2); await bind(A, v, S2);
+      const S2 = await session(schoolDateOffset(1)); const v = await visit([A], S2); await bind(A, v, S2);
       const { token } = await pass();
       await refused('c-vi', token, v);
     });
 
     it('(c) vi-b: date mismatch and dismissal bound elsewhere -> WRONG_SCOPE', async () => {
-      const S2 = await session('2027-03-05'); const v = await visit([A], S2); const vO = await visit([A], S2); await bind(A, vO, S2);
+      const S2 = await session(schoolDateOffset(2)); const v = await visit([A], S2); const vO = await visit([A], S2); await bind(A, vO, S2);
       const { token } = await pass();
       await refused('c-vi-b', token, v);
     });
@@ -186,7 +192,7 @@ for (const driver of TEST_DRIVERS) {
 
     it('OBS-8 O2: expired presentation on a visit NOT carrying the student -> WRONG_SCOPE, no delegationId echo', async () => {
       const vB = await visit([B]);
-      const { token } = await pass(A, 'active', '2001-01-01T00:00:00.000Z');
+      const { token } = await pass(A, 'active', '2001-01-01T00:00:00.000Z' /* KEEP: expired QR sentinel, not a session schoolDate */);
       await refused('O2-expired-wrong-visit', token, vB);
     });
 
@@ -209,7 +215,7 @@ for (const driver of TEST_DRIVERS) {
 
     it('control: expired presentation on the bound visit -> QR_EXPIRED as before', async () => {
       const v = await visit([A]); await bind(A, v);
-      const { token } = await pass(A, 'active', '2001-01-01T00:00:00.000Z');
+      const { token } = await pass(A, 'active', '2001-01-01T00:00:00.000Z' /* KEEP: expired QR sentinel, not a session schoolDate */);
       const r = await validate(token, v);
       stats.expiredCorrectVisit = { status: r.status, reasonCode: r.body.reasonCode };
       assert.equal(r.status, 200, JSON.stringify(r));

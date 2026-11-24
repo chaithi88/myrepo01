@@ -1,12 +1,18 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { openCloudDb, type DbClient } from '../src/db/client.js';
-import { seedSyntheticFixture } from '../src/db/seed.js';
+import {seedSyntheticFixture, SEED_SCHOOL_DATE} from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { RECOMMENDED_STALE_AFTER_MS } from '../src/services/snapshotService.js';
 import type { FastifyInstance } from 'fastify';
 import { authHeaders, mintTestToken } from './helpers/authHeaders.js';
+
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
 
 let db: DbClient;
 let app: FastifyInstance;
@@ -105,7 +111,7 @@ after(async () => {
 
 describe('TASK-W1-017 live freshness (snapshot fields + SSE)', () => {
   it('GET snapshot includes freshness contract fields', async () => {
-    const sessionId = await openSession('2026-09-28', 'w017-snap');
+    const sessionId = await openSession(schoolDateOffset(1), 'w017-snap');
     const snap = await inject('GET', `/v1/sessions/${sessionId}/snapshot`, {
       actorId: IDS.userOakRcc,
       schoolId: IDS.schoolOak,
@@ -125,7 +131,7 @@ describe('TASK-W1-017 live freshness (snapshot fields + SSE)', () => {
   });
 
   it('SSE: open → hello + initial snapshot → ping heartbeat, then close', async () => {
-    const sessionId = await openSession('2026-09-29', 'w017-sse');
+    const sessionId = await openSession(schoolDateOffset(2), 'w017-sse');
     const res = await app.inject({
       method: 'GET',
       url: `/v1/sessions/${sessionId}/events?heartbeatMs=80&pollMs=200&maxDurationMs=350`,
@@ -157,7 +163,7 @@ describe('TASK-W1-017 live freshness (snapshot fields + SSE)', () => {
   });
 
   it('SSE: emits another snapshot when etag changes after mutation', async () => {
-    const sessionId = await openSession('2026-09-30', 'w017-change');
+    const sessionId = await openSession(schoolDateOffset(3), 'w017-change');
 
     const ssePromise = app.inject({
       method: 'GET',
@@ -192,7 +198,7 @@ describe('TASK-W1-017 live freshness (snapshot fields + SSE)', () => {
   });
 
   it('SSE denies cross-school session', async () => {
-    const sessionId = await openSession('2026-10-01', 'w017-xschool');
+    const sessionId = await openSession(schoolDateOffset(4), 'w017-xschool');
     const res = await app.inject({
       method: 'GET',
       url: `/v1/sessions/${sessionId}/events?maxDurationMs=100`,

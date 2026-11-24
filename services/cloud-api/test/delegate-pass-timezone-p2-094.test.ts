@@ -32,6 +32,7 @@ const newUserId = () => `33333333-3333-4333-8333-3333330940${(gSeq++).toString(1
 const FIXED: Array<{ name: string; tz: string; schoolDate: string; start: string; end: string; label: string }> = [
   {
     name: 'Los Angeles, PDT afternoon (Chicago would say 5:00 PM CT)',
+    // KEEP: timezone- and DST-fixed instants (incl. 2027-03-14 spring-forward). Do not derive from SEED_SCHOOL_DATE.
     tz: 'America/Los_Angeles', schoolDate: '2026-10-15',
     start: '2026-10-15T22:00:00.000Z', end: '2026-10-15T22:40:00.000Z',
     label: 'Thu, Oct 15, 2026, 3:00 PM – Thu, Oct 15, 2026, 3:40 PM PT',
@@ -102,7 +103,7 @@ for (const [driverIdx, driver] of drivers.entries()) {
       const perms = ['view_today', 'create_delegation'];
       await db.run(
         `INSERT INTO guardian_student_relationship (id, tenant_id, school_id, guardian_user_id, student_id, source, ${isSqlite() ? 'permissions_json' : 'permissions'}, effective_from, effective_to, restriction_ref)
-         VALUES (?, ?, ?, ?, ?, 'school_roster', ?, '2026-01-01T00:00:00.000Z', NULL, NULL)`,
+         VALUES (?, ?, ?, ?, ?, 'school_roster', ?, '2026-01-01T00:00:00.000Z' /* KEEP: relationship effective_from, not a session schoolDate */, NULL, NULL)`,
         [randomUUID(), IDS.tenant, schoolId, id, studentId, isSqlite() ? JSON.stringify(perms) : perms],
       );
       return id;

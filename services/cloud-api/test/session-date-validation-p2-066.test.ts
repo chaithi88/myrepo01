@@ -16,6 +16,7 @@ import { authHeaders } from './helpers/authHeaders.js';
 import { TEST_DRIVERS, openTestDb } from './helpers/testDrivers.js';
 import { isValidSchoolDate } from '../src/util/schoolDate.js';
 
+/** KEEP: intentional invalid/format/boundary dates, not live session dates that must avoid SEED_SCHOOL_DATE. */
 const BAD_DATES = ['2026-02-30', '2026-13-01', '2026-00-10', '2026-04-31', '2027-09-32', '2025-02-29', 'not-a-date', '2026-2-3', '2026-02-03T00:00:00Z', '', '20260203'];
 
 export function dateCases(open: () => Promise<DbClient>, label: string) {
@@ -54,7 +55,7 @@ export function dateCases(open: () => Promise<DbClient>, label: string) {
       });
     }
     it('POST /v1/sessions leap day 2028-02-29 → 201 (control)', async () => {
-      const r = await inject('POST', '/v1/sessions', IDS.userOakAdmin, { schoolId: IDS.schoolOak, schoolDate: '2028-02-29', mode: 'STANDARD', policyRevision: 1 });
+      const r = await inject('POST', '/v1/sessions', IDS.userOakAdmin, { schoolId: IDS.schoolOak, schoolDate: '2028-02-29', /* KEEP: leap-day calendar control; not derived from SEED_SCHOOL_DATE */ mode: 'STANDARD', policyRevision: 1 });
       assert.equal(r.statusCode, 201, r.body);
     });
     for (const bad of ['2026-02-30', '2026-13-01', 'garbage']) {
@@ -90,7 +91,8 @@ export function dateCases(open: () => Promise<DbClient>, label: string) {
 
 describe('P2-066 isValidSchoolDate unit', () => {
   it('accepts real dates, rejects impossible/malformed', () => {
-    for (const ok of ['2026-01-31', '2028-02-29', '2026-12-31', SEED_SCHOOL_DATE]) assert.equal(isValidSchoolDate(ok), true, ok);
+    /* KEEP: calendar-boundary validity (month-end, leap day), not session creates that must avoid the seed */
+      for (const ok of ['2026-01-31', '2028-02-29', '2026-12-31', SEED_SCHOOL_DATE]) assert.equal(isValidSchoolDate(ok), true, ok);
     for (const bad of [...BAD_DATES, 12, null, undefined]) assert.equal(isValidSchoolDate(bad), false, String(bad));
   });
 });

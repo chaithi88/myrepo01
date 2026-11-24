@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { openCloudDb, type DbClient } from '../src/db/client.js';
-import { seedSyntheticFixture } from '../src/db/seed.js';
+import {seedSyntheticFixture, SEED_SCHOOL_DATE} from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
@@ -25,6 +25,12 @@ import { TEST_DRIVERS, openTestDb } from './helpers/testDrivers.js';
 import type { ActorContext } from '../src/auth/actor.js';
 import { approveExceptionSecondary, assertSecondaryApprovalGate } from '../src/services/exceptionsService.js';
 import { ApiError } from '../src/util/errors.js';
+
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
 
 const CREATOR = '33333333-3333-4333-8333-333333500e01'; // exception_operator, creates cases
 const OWNER_ACTIVE = '33333333-3333-4333-8333-333333500e02'; // exception_operator (P2-059a eligible)
@@ -37,6 +43,7 @@ const RESOLVER = '33333333-3333-4333-8333-333333500e08'; // exception_operator
 const ADMIN = '33333333-3333-4333-8333-333333500e09'; // school_admin (sessions)
 const REVIEWER_DEACT_ADMIN = '33333333-3333-4333-8333-333333500e0a'; // school_admin, app_user deactivated
 
+/** KEEP: historical deactivation timestamp, not a session/schoolDate. */
 const DEACTIVATED_AT = '2026-10-09T12:00:00.000Z';
 
 function ctx(actorId: string, roles = ['exception_operator']): ActorContext {
@@ -164,7 +171,7 @@ for (const driver of TEST_DRIVERS) {
       await app.ready();
       const create = await inject('POST', '/v1/sessions', ADMIN, {
         schoolId: IDS.schoolOak,
-        schoolDate: '2026-12-01',
+        schoolDate: schoolDateOffset(1),
         mode: 'STANDARD',
         policyRevision: 1,
       });

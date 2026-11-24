@@ -75,7 +75,7 @@ for (const driver of TEST_DRIVERS) {
       await emit(db, id, { status: 'draft', version: 1 }, {
         status: 'active',
         version: 2,
-        schoolDate: '2028-07-01',
+        schoolDate: '2028-07-01', // KEEP: legal audit payload field, not a POST /v1/sessions schoolDate
         mode: 'STANDARD',
         policyRevision: 1,
         actorRole: 'school_admin',

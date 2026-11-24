@@ -23,6 +23,12 @@ import { authHeaders } from './helpers/authHeaders.js';
 import { TEST_DRIVERS, openTestDb } from './helpers/testDrivers.js';
 import { contractErrors } from './helpers/contractSchema.js';
 
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_KEY = /(At|^windowStart|^windowEnd)$/;
@@ -75,10 +81,10 @@ for (const driver of TEST_DRIVERS) {
     });
 
     it('delegations: create, list, by-id and revoke', async () => {
-      const windowStart = '2026-12-01T21:00:00.000Z';
-      const windowEnd = '2099-12-01T21:40:00.000Z';
+      const windowStart = `${schoolDateOffset(1)}T21:00:00.000Z`;
+      const windowEnd = '2099-12-01T21:40:00.000Z'; // KEEP: far-future window end, not a session schoolDate
       const created = await call('POST', '/v1/delegations', IDS.userOakGuardianAvery, {
-        studentId: IDS.studentJordan, schoolDate: '2026-12-01', windowStart, windowEnd,
+        studentId: IDS.studentJordan, schoolDate: schoolDateOffset(1), windowStart, windowEnd,
         delegateName: 'P2103 Delegate', delegateContact: '+15555551031', consentAcknowledged: true,
       });
       assert.equal(created.statusCode, 201, created.body);

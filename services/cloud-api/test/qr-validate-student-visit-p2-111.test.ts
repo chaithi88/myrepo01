@@ -86,7 +86,7 @@ for (const driver of TEST_DRIVERS) {
       );
       const token = `tok-p2111-${randomUUID()}`;
       await db.run(
-        `INSERT INTO qr_presentation (id, delegation_id, nonce_hash, expires_at, key_version) VALUES (?, ?, ?, '2099-01-01T00:00:00.000Z', 1)`,
+        `INSERT INTO qr_presentation (id, delegation_id, nonce_hash, expires_at, key_version) VALUES (?, ?, ?, '2099-01-01T00:00:00.000Z' /* KEEP: far-future QR expiry, not a session schoolDate */, 1)`,
         [randomUUID(), del, hash(token)],
       );
       return { del, token };

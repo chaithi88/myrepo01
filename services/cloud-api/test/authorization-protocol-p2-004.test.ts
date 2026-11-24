@@ -13,6 +13,12 @@ import type { FastifyInstance } from 'fastify';
 import { authHeaders } from './helpers/authHeaders.js';
 import { SEED_SCHOOL_DATE } from '../src/db/seed.js';
 
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
 /** Relative pickup window — avoids fixed Sep-17 rot (P2-015 / P2-020a). */
 function relativeWindow(hoursPast = 1, hoursFuture = 24) {
   const now = Date.now();
@@ -96,7 +102,7 @@ async function ensureVisitBinding(opts: {
           String(del.creator_user_id),
           opts.studentId,
           JSON.stringify(['view_today', 'create_delegation']),
-          '2026-01-01T00:00:00.000Z',
+          '2026-01-01T00:00:00.000Z' /* KEEP: relationship effective_from, not a session schoolDate */,
         ],
       );
     }
@@ -269,7 +275,7 @@ describe('P2-004 validate does not consume', () => {
     await db.run(
       `INSERT INTO qr_presentation (id, delegation_id, nonce_hash, expires_at, key_version)
        VALUES (?, ?, ?, ?, ?)`,
-      [qrId, delId, sha256(token), '2099-01-01T00:00:00.000Z', 1],
+      [qrId, delId, sha256(token), '2099-01-01T00:00:00.000Z' /* KEEP: far-future QR/window end, not a session schoolDate */, 1],
     );
     // P2-111: validate now requires the pass's student on the visit (visitOakEnhanced carries only Jordan),
     // so this Riley pass is validated on a visit that carries Riley. The assertions are unchanged.
@@ -344,7 +350,7 @@ describe('P2-004 expire reservation', () => {
     assert.equal(r.statusCode, 200, r.body);
     // Force past expiry for deterministic race with clock
     await db.run(`UPDATE release_reservation SET expires_at = ? WHERE id = ?`, [
-      '2000-01-01T00:00:00.000Z',
+      '2000-01-01T00:00:00.000Z' /* KEEP: expired/invalid sentinel, not a session schoolDate */,
       r.json().reservationId,
     ]);
 
@@ -676,7 +682,7 @@ describe('P2-004 stale revision/epoch and role/school denial', () => {
       `INSERT INTO dismissal_session
         (id, tenant_id, school_id, school_date, mode, policy_revision, status, version)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [stdSession, IDS.tenant, IDS.schoolOak, '2026-12-03', 'STANDARD', 1, 'active', 1],
+      [stdSession, IDS.tenant, IDS.schoolOak, schoolDateOffset(1), 'STANDARD', 1, 'active', 1],
     );
     const delId = 'cccc3333-3333-4333-8333-333333333310';
     await db.run(

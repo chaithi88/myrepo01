@@ -5,11 +5,17 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { openCloudDb, type DbClient } from '../src/db/client.js';
-import { seedSyntheticFixture } from '../src/db/seed.js';
+import {seedSyntheticFixture, SEED_SCHOOL_DATE} from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import type { FastifyInstance } from 'fastify';
 import { mintTestToken } from './helpers/authHeaders.js';
+
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
 
 let db: DbClient;
 let app: FastifyInstance;
@@ -74,7 +80,7 @@ after(async () => {
 
 describe('TASK-P2-021b / SEC-008 live-read role gates', () => {
   it('guardian (Avery) denied ROLE_DENIED on snapshot — no schoolwide body', async () => {
-    const sessionId = await openSession('2026-10-10', 'p2021b-g-snap');
+    const sessionId = await openSession(schoolDateOffset(1), 'p2021b-g-snap');
     const res = await inject('GET', `/v1/sessions/${sessionId}/snapshot`, {
       actorId: IDS.userOakGuardianAvery,
       schoolId: IDS.schoolOak,
@@ -86,7 +92,7 @@ describe('TASK-P2-021b / SEC-008 live-read role gates', () => {
   });
 
   it('guardian (Avery) denied ROLE_DENIED on SSE events — no stream body', async () => {
-    const sessionId = await openSession('2026-10-11', 'p2021b-g-sse');
+    const sessionId = await openSession(schoolDateOffset(2), 'p2021b-g-sse');
     const res = await app.inject({
       method: 'GET',
       url: `/v1/sessions/${sessionId}/events?maxDurationMs=100`,
@@ -101,7 +107,7 @@ describe('TASK-P2-021b / SEC-008 live-read role gates', () => {
   });
 
   it('staff (Oak RCC) snapshot 200 with aggregate', async () => {
-    const sessionId = await openSession('2026-10-12', 'p2021b-rcc-snap');
+    const sessionId = await openSession(schoolDateOffset(3), 'p2021b-rcc-snap');
     const res = await inject('GET', `/v1/sessions/${sessionId}/snapshot`, {
       actorId: IDS.userOakRcc,
       schoolId: IDS.schoolOak,
@@ -114,7 +120,7 @@ describe('TASK-P2-021b / SEC-008 live-read role gates', () => {
   });
 
   it('staff (Oak RCC) SSE stream opens (hello + snapshot)', async () => {
-    const sessionId = await openSession('2026-10-13', 'p2021b-rcc-sse');
+    const sessionId = await openSession(schoolDateOffset(4), 'p2021b-rcc-sse');
     const res = await app.inject({
       method: 'GET',
       url: `/v1/sessions/${sessionId}/events?heartbeatMs=80&pollMs=200&maxDurationMs=250`,
@@ -127,7 +133,7 @@ describe('TASK-P2-021b / SEC-008 live-read role gates', () => {
   });
 
   it('cross-school staff still SESSION_NOT_FOUND on SSE (regression)', async () => {
-    const sessionId = await openSession('2026-10-14', 'p2021b-xschool-sse');
+    const sessionId = await openSession(schoolDateOffset(5), 'p2021b-xschool-sse');
     const res = await app.inject({
       method: 'GET',
       url: `/v1/sessions/${sessionId}/events?maxDurationMs=100`,
@@ -138,7 +144,7 @@ describe('TASK-P2-021b / SEC-008 live-read role gates', () => {
   });
 
   it('cross-school staff still SESSION_NOT_FOUND on snapshot (regression)', async () => {
-    const sessionId = await openSession('2026-10-15', 'p2021b-xschool-snap');
+    const sessionId = await openSession(schoolDateOffset(6), 'p2021b-xschool-snap');
     const res = await inject('GET', `/v1/sessions/${sessionId}/snapshot`, {
       actorId: IDS.userPineRcc,
       schoolId: IDS.schoolPine,

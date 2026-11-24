@@ -6,12 +6,18 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { openCloudDb, type DbClient } from '../src/db/client.js';
-import { seedSyntheticFixture } from '../src/db/seed.js';
+import {seedSyntheticFixture, SEED_SCHOOL_DATE} from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import type { FastifyInstance } from 'fastify';
 import { v4 as uuidv4 } from 'uuid';
 import { authHeaders } from './helpers/authHeaders.js';
+
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
 
 let db: DbClient;
 let app: FastifyInstance;
@@ -80,7 +86,7 @@ describe('W1-022 PGlite store', () => {
       idem: `pglite-sess-${Date.now()}`,
       body: {
         schoolId: IDS.schoolOak,
-        schoolDate: '2026-09-19',
+        schoolDate: schoolDateOffset(1),
         mode: 'STANDARD',
         policyRevision: 1,
       },
@@ -114,7 +120,7 @@ describe('W1-022 PGlite store', () => {
       idem: `pglite-inv-sess-${Date.now()}`,
       body: {
         schoolId: IDS.schoolOak,
-        schoolDate: '2026-09-20',
+        schoolDate: schoolDateOffset(2),
         mode: 'STANDARD',
         policyRevision: 1,
       },
@@ -155,7 +161,7 @@ describe('W1-022 PGlite store', () => {
       idem: `pglite-race-sess-${Date.now()}`,
       body: {
         schoolId: IDS.schoolOak,
-        schoolDate: '2026-09-21',
+        schoolDate: schoolDateOffset(3),
         mode: 'STANDARD',
         policyRevision: 1,
       },

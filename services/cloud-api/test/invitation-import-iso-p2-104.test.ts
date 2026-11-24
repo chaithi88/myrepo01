@@ -18,6 +18,13 @@ import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
 import { TEST_DRIVERS, openTestDb } from './helpers/testDrivers.js';
+import { SEED_SCHOOL_DATE } from '../src/db/seed.js';
+
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -98,7 +105,7 @@ for (const driver of TEST_DRIVERS) {
       const admin = '33333333-3333-4333-8333-33333334f104';
       await db.run(`INSERT INTO app_user (id, display_name, email) VALUES (?, 'P2-104 admin', ?)`, [admin, `${admin.slice(-12)}@synthetic.invalid`]);
       await db.run(`INSERT INTO membership (id, tenant_id, school_id, user_id, roles_json, version) VALUES (?, ?, ?, ?, ?, 1)`, [randomUUID(), IDS.tenant, IDS.schoolOak, admin, JSON.stringify(['school_admin'])]);
-      const schoolDate = '2027-05-17';
+      const schoolDate = schoolDateOffset(1);
       const c = await post('/v1/sessions', admin, { schoolId: IDS.schoolOak, schoolDate, mode: 'STANDARD', policyRevision: 1 });
       assert.equal(c.statusCode, 201, c.body);
       assert.equal(c.json().schoolDate, schoolDate, c.body);

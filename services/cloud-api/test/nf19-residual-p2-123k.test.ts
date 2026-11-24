@@ -12,6 +12,7 @@ import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
 import { TEST_DRIVERS, openTestDb } from './helpers/testDrivers.js';
+import { SEED_SCHOOL_DATE } from '../src/db/seed.js';
 
 const OAK = IDS.schoolOak;
 const ADMIN = IDS.userOakAdmin;
@@ -76,7 +77,7 @@ for (const driver of TEST_DRIVERS) {
         await expect4xx(`plan-get ${bad}`, 'GET', `/v1/pickup-plans/${bad}`, G, 403, 'RELATIONSHIP_REQUIRED');
         await expect4xx(`cr-get ${bad}`, 'GET', `/v1/pickup-plans/${bad}/change-requests`, G, 403, 'RELATIONSHIP_REQUIRED');
         await expect4xx(`cr-post ${bad}`, 'POST', `/v1/pickup-plans/${bad}/change-requests`, G, 403, 'RELATIONSHIP_REQUIRED', {
-          schoolDate: '2026-11-20',
+          schoolDate: SEED_SCHOOL_DATE,
           toMethod: 'bus',
           reason: 'synthetic nf19',
         });

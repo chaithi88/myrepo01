@@ -29,6 +29,12 @@ import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
 import { TEST_DRIVERS, openTestDb } from './helpers/testDrivers.js';
 
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
 if (process.env.RG_TEST_TCP_PG === '1' && !TEST_DRIVERS.includes('pg')) {
   throw new Error('P2-112c: RG_TEST_TCP_PG=1 but pg is not in TEST_DRIVERS (no silent fallback)');
 }
@@ -98,7 +104,7 @@ for (const driver of TEST_DRIVERS) {
          VALUES (?, ?, ?, ?, 'P2112c Delegate', '+15555551114', ?, ?, ?, ?, 1, 'active', 1)`,
         [del, IDS.tenant, IDS.schoolOak, student, SEED_SCHOOL_DATE, new Date(now - 3600_000).toISOString(), new Date(now + 86400_000).toISOString(), IDS.userOakGuardianAvery]);
       const token = `tok-p2112c-${randomUUID()}`;
-      await db.run(`INSERT INTO qr_presentation (id, delegation_id, nonce_hash, expires_at, key_version) VALUES (?, ?, ?, '2099-01-01T00:00:00.000Z', 1)`, [randomUUID(), del, hash(token)]);
+      await db.run(`INSERT INTO qr_presentation (id, delegation_id, nonce_hash, expires_at, key_version) VALUES (?, ?, ?, '2099-01-01T00:00:00.000Z' /* KEEP: far-future QR expiry, not a session schoolDate */, 1)`, [randomUUID(), del, hash(token)]);
       return { del, token };
     }
     async function snap() {
@@ -168,7 +174,7 @@ for (const driver of TEST_DRIVERS) {
           [randomUUID(), IDS.tenant, IDS.schoolOak, IDS.sessionOakEnhanced, v, IDS.userOakRcc]);
         return { visitId: v };
       }],
-      ['c-wrong-date', 'refused', async () => { const S2 = await session('2027-03-06'); const v = await visit([A], S2); await bind(A, v, S2); return { visitId: v }; }],
+      ['c-wrong-date', 'refused', async () => { const S2 = await session(schoolDateOffset(1)); const v = await visit([A], S2); await bind(A, v, S2); return { visitId: v }; }],
     ];
 
     for (const [cname, expect, fixture] of CASES) {

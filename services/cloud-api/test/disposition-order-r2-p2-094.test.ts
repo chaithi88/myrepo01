@@ -14,6 +14,13 @@ import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
 import { openTestDb, type TestDriver } from './helpers/testDrivers.js';
+import { SEED_SCHOOL_DATE } from '../src/db/seed.js';
+
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
 
 const drivers: TestDriver[] = (process.env.RG_P2094_DRIVERS ?? 'sqljs,pglite')
   .split(',').map((d) => d.trim()).filter((d): d is TestDriver => d === 'sqljs' || d === 'pglite' || d === 'pg');
@@ -43,7 +50,7 @@ for (const driver of drivers) {
       db = await openTestDb(driver);
       app = await buildApp(db);
       await app.ready();
-      const create = await inject('POST', '/v1/sessions', { schoolId: IDS.schoolOak, schoolDate: '2026-11-10', mode: 'STANDARD', policyRevision: 1 });
+      const create = await inject('POST', '/v1/sessions', { schoolId: IDS.schoolOak, schoolDate: schoolDateOffset(1), mode: 'STANDARD', policyRevision: 1 });
       assert.equal(create.statusCode, 201, create.body);
       sessionId = create.json().sessionId as string;
       assert.equal((await inject('POST', `/v1/sessions/${sessionId}/start`, { expectedVersion: 1 })).statusCode, 200);

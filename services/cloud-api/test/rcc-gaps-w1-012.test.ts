@@ -1,11 +1,17 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { openCloudDb, type DbClient } from '../src/db/client.js';
-import { seedSyntheticFixture } from '../src/db/seed.js';
+import {seedSyntheticFixture, SEED_SCHOOL_DATE} from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import type { FastifyInstance } from 'fastify';
 import { authHeaders, mintTestToken } from './helpers/authHeaders.js';
+
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
 
 let db: DbClient;
 let app: FastifyInstance;
@@ -113,7 +119,7 @@ after(async () => {
 
 describe('TASK-W1-012 RCC API gaps (hold/retain, list batches, snapshot)', () => {
   it('GET /v1/batches?sessionId= lists school-scoped batches', async () => {
-    const sessionId = await openSession('2026-09-22', 'w012-list');
+    const sessionId = await openSession(schoolDateOffset(1), 'w012-list');
     const visit = await queueVisit(sessionId, IDS.studentAlice, 'w012-list-visit');
     const batch = await createLockedBatch(sessionId, visit.visitId, 'w012-list');
 
@@ -134,7 +140,7 @@ describe('TASK-W1-012 RCC API gaps (hold/retain, list batches, snapshot)', () =>
   });
 
   it('POST dismissal hold → held; stale version 409; idempotent replay', async () => {
-    const sessionId = await openSession('2026-09-23', 'w012-hold');
+    const sessionId = await openSession(schoolDateOffset(2), 'w012-hold');
     const visit = await queueVisit(sessionId, IDS.studentBob, 'w012-hold-visit');
     const batch = await createLockedBatch(sessionId, visit.visitId, 'w012-hold');
     const stage = await inject('POST', `/v1/batches/${batch.batchId}/stage`, {
@@ -179,7 +185,7 @@ describe('TASK-W1-012 RCC API gaps (hold/retain, list batches, snapshot)', () =>
   });
 
   it('POST dismissal retain → dismissed_other_method; wrong-school staff denied', async () => {
-    const sessionId = await openSession('2026-09-24', 'w012-retain');
+    const sessionId = await openSession(schoolDateOffset(3), 'w012-retain');
     const visit = await queueVisit(sessionId, IDS.studentAlice, 'w012-retain-visit');
     const batch = await createLockedBatch(sessionId, visit.visitId, 'w012-retain');
     const stage = await inject('POST', `/v1/batches/${batch.batchId}/stage`, {
@@ -224,7 +230,7 @@ describe('TASK-W1-012 RCC API gaps (hold/retain, list batches, snapshot)', () =>
   });
 
   it('POST batch hold → held; cross-school denial on foreign batch', async () => {
-    const sessionId = await openSession('2026-09-25', 'w012-bhold');
+    const sessionId = await openSession(schoolDateOffset(4), 'w012-bhold');
     const visit = await queueVisit(sessionId, IDS.studentBob, 'w012-bhold-visit');
     const batch = await createLockedBatch(sessionId, visit.visitId, 'w012-bhold');
 
@@ -248,7 +254,7 @@ describe('TASK-W1-012 RCC API gaps (hold/retain, list batches, snapshot)', () =>
   });
 
   it('GET session snapshot is poll-friendly with etag / 304', async () => {
-    const sessionId = await openSession('2026-09-26', 'w012-snap');
+    const sessionId = await openSession(schoolDateOffset(5), 'w012-snap');
     const visit = await queueVisit(sessionId, IDS.studentAlice, 'w012-snap-visit');
     await createLockedBatch(sessionId, visit.visitId, 'w012-snap');
 
