@@ -12,7 +12,7 @@ America/Chicago (UTC-6). Synthetic data only. Demo ports 4000/4100/3002/3003/517
 | Repro (failing tests first) | `ae7ed72ac95aeb1c913d5af73873725cc91e50d2` | 2026-11-23 22:15:25 |
 | Fix (product + live-fixture so the pin is exercised) | `3fb266de31a557b5b82a017f5fdab302d7a08f04` | 2026-11-23 22:17:27 |
 | Tally diagnostics (test log lines only) | `53a0e957aa08d7fcefa5f5d75eab0ccd4cdbfbc8` | 2026-11-23 22:18:22 |
-| Evidence / tip | `7d04af09e8f7d43746ea8fe08d1e28ab1a865edf` | 2026-11-23 22:33 (this commit) |
+| Evidence / tip | `08e727cf50968cd1dd4c03d38d35a844335b9fb1` | 2026-11-23 22:33 (this commit) |
 
 Product files changed: `services/cloud-api/src/services/idempotency.ts`, `services/cloud-api/src/util/rawAudit.ts`, plus new `services/cloud-api/test/p2-123m-s6-followup.test.ts`. Security tests were only read.
 
