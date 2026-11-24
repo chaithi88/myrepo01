@@ -1,0 +1,40 @@
+▶ P2-105 invitation acceptToken not stored or replayed via idempotency (sqljs)
+  ✔ (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring (20.084426ms)
+  ✔ (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used (8.286029ms)
+  ✔ (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged (8.647337ms)
+✔ P2-105 invitation acceptToken not stored or replayed via idempotency (sqljs) (156.575271ms)
+▶ P2-105 invitation acceptToken not stored or replayed via idempotency (pglite)
+  ✔ (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring (31.240427ms)
+  ✔ (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used (20.47736ms)
+  ✔ (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged (15.33658ms)
+✔ P2-105 invitation acceptToken not stored or replayed via idempotency (pglite) (1949.032119ms)
+▶ P2-084 list reads scoped by eligibility (sqljs)
+  ✔ unrestricted control: both children listed; ?studentId 200 (16.974337ms)
+  ✔ multi-student: restricted Jordan hidden, Riley still listed; ?studentId=Jordan → 403 opaque; nothing written (6.290041ms)
+  ✔ restricted via a second active row (active unrestricted + active restricted) → hidden (2.688402ms)
+  ✔ expired-only → no plans; ?studentId → 403; expired + active → listed (6.497769ms)
+  ✔ delegations list: restricted child omitted, other child kept; nothing voided/changed; GET-by-id and revoke now fail closed per P2-123c (11.476031ms)
+  ✔ delegations list: expired-only → empty; expired + active → visible (3.537948ms)
+✔ P2-084 list reads scoped by eligibility (sqljs) (175.040905ms)
+▶ P2-084 list reads scoped by eligibility (pglite)
+  ✔ unrestricted control: both children listed; ?studentId 200 (16.559299ms)
+  ✔ multi-student: restricted Jordan hidden, Riley still listed; ?studentId=Jordan → 403 opaque; nothing written (27.059656ms)
+  ✔ restricted via a second active row (active unrestricted + active restricted) → hidden (8.354939ms)
+  ✔ expired-only → no plans; ?studentId → 403; expired + active → listed (16.526618ms)
+  ✔ delegations list: restricted child omitted, other child kept; nothing voided/changed; GET-by-id and revoke now fail closed per P2-123c (34.956155ms)
+  ✔ delegations list: expired-only → empty; expired + active → visible (9.906216ms)
+✔ P2-084 list reads scoped by eligibility (pglite) (2013.54093ms)
+▶ TASK-W1-017 live freshness (snapshot fields + SSE)
+  ✔ GET snapshot includes freshness contract fields (21.868142ms)
+  ✔ SSE: open → hello + initial snapshot → ping heartbeat, then close (356.67743ms)
+  ✔ SSE: emits another snapshot when etag changes after mutation (708.882104ms)
+  ✔ SSE denies cross-school session (18.04719ms)
+✔ TASK-W1-017 live freshness (snapshot fields + SSE) (1221.247469ms)
+ℹ tests 22
+ℹ suites 5
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2507.668071

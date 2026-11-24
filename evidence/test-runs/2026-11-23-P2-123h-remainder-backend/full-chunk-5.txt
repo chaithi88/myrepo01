@@ -1,0 +1,44 @@
+▶ P2-105b cleanup strips legacy claimToken from idempotency rows (sqljs)
+  ✔ dry run counts, apply strips only claimToken, re-run changes 0, replay and claim still work (32.848479ms)
+✔ P2-105b cleanup strips legacy claimToken from idempotency rows (sqljs) (191.928522ms)
+▶ P2-105b cleanup strips legacy claimToken from idempotency rows (pglite)
+  ✔ dry run counts, apply strips only claimToken, re-run changes 0, replay and claim still work (51.666389ms)
+✔ P2-105b cleanup strips legacy claimToken from idempotency rows (pglite) (2336.870638ms)
+▶ P2-105b delegation claimToken not stored or replayed via idempotency (sqljs)
+  ✔ (3)+(1) first 201 returns a working claimToken; the stored idempotency row has no claimToken and no token substring (26.469728ms)
+  ✔ (2) same-key replay returns the same delegation (201, no new row) without claimToken, before and after the claim is used (7.770846ms)
+  ✔ (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged (5.898945ms)
+✔ P2-105b delegation claimToken not stored or replayed via idempotency (sqljs) (179.916043ms)
+▶ P2-105b delegation claimToken not stored or replayed via idempotency (pglite)
+  ✔ (3)+(1) first 201 returns a working claimToken; the stored idempotency row has no claimToken and no token substring (23.808946ms)
+  ✔ (2) same-key replay returns the same delegation (201, no new row) without claimToken, before and after the claim is used (28.263508ms)
+  ✔ (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged (16.429043ms)
+✔ P2-105b delegation claimToken not stored or replayed via idempotency (pglite) (2295.930215ms)
+▶ P2-110 createDelegation same-key atomicity + P2-107 follow-ups (sqljs)
+  ✔ X1 same key, same body: a second create runs between the first create's idempotency check and its write -> one delegation + claim, replay or clean 409, never 5xx (25.783611ms)
+  ✔ X2 same key, different body: a second create with another body runs inside the first create's window -> exactly one delegation, other 409 IDEMPOTENCY_KEY_REUSE (5.970586ms)
+  ✔ C1 real concurrency: 12 rounds of two same-key, same-body creates (54.475286ms)
+  ✔ C2 real concurrency: 6 rounds of three same-key creates (two same body, one different) (17.485512ms)
+  ✔ B1 injected failure between the delegation insert and the claim insert -> no orphan delegation, no idempotency record; a same-key retry then creates exactly one (3.950769ms)
+  ✔ P-C (P2-107 follow-up) a unique violation on the approve winner's own relationship insert -> clean 409, not 5xx and not "expected N ... at N" (10.237012ms)
+P2-110[sqljs] STATS {"X1":{"inner":"201/ok","innerToken":true,"outer":"201/ok","outerToken":false,"outerBody":"{\"delegationId\":\"1a4f9621-3357-42be-8854-d3adc40abc15\",\"studentId\":\"44444444-4444-4444-8444-444444444404\",\"schoolId\":\"22222222-2222-4222-8222-222222222201\",\"ten","delegations":1,"claims":1,"orphans":0,"idem":1,"bad":[]},"X2":{"inner":"201/ok","outer":"409/IDEMPOTENCY_KEY_REUSE","outerBody":"{\"code\":\"IDEMPOTENCY_KEY_REUSE\",\"message\":\"Idempotency-Key was reused with a different request body\",\"requestId\":\"req_mwu38ma0_ul1c8i\"}","d1":0,"d2":1,"claims":1,"idem":1},"C1":{"rounds":12,"histogram":{"201/ok":24},"fiveXX":0,"multiDelegationRounds":0,"orphanRows":0,"roundsWithTwoTokens":0,"bad":[],"badRounds":0},"C2":{"rounds":6,"histogram":{"201/ok":12,"409/IDEMPOTENCY_KEY_REUSE":6},"bad":[],"badRounds":0},"B1":{"first":"500/INTERNAL","afterFail":{"delegations":0,"claims":0,"orphans":0,"idem":0},"retry":"201/ok","retryToken":true,"afterRetry":{"delegations":1,"claims":1,"orphans":0,"idem":1}},"PC":{"injected":"inside the request transaction","result":"409/VERSION_CONFLICT","message":"A relationship for this guardian and student was written concurrently; re-read the invitation and retry","state":"pending_school_approval","version":1,"rels":0},"PD":{"result":"409/INVITATION_TOKEN_CONSUMED","message":"Invitation accept token already used","state":"pending_school_approval","version":2,"accepted":true}}
+  ✔ P-D (INFO, report only) accept after a version-only bump (roster import refresh) between its check and its write (4.293574ms)
+✔ P2-110 createDelegation same-key atomicity + P2-107 follow-ups (sqljs) (264.907069ms)
+▶ P2-110 createDelegation same-key atomicity + P2-107 follow-ups (pglite)
+  ✔ X1 same key, same body: a second create runs between the first create's idempotency check and its write -> one delegation + claim, replay or clean 409, never 5xx (35.097151ms)
+  ✔ X2 same key, different body: a second create with another body runs inside the first create's window -> exactly one delegation, other 409 IDEMPOTENCY_KEY_REUSE (26.302279ms)
+  ✔ C1 real concurrency: 12 rounds of two same-key, same-body creates (177.60958ms)
+  ✔ C2 real concurrency: 6 rounds of three same-key creates (two same body, one different) (92.008558ms)
+  ✔ B1 injected failure between the delegation insert and the claim insert -> no orphan delegation, no idempotency record; a same-key retry then creates exactly one (19.386417ms)
+  ✔ P-C (P2-107 follow-up) a unique violation on the approve winner's own relationship insert -> clean 409, not 5xx and not "expected N ... at N" (19.200164ms)
+P2-110[pglite] STATS {"X1":{"inner":"201/ok","innerToken":true,"outer":"201/ok","outerToken":false,"outerBody":"{\"state\":\"active\",\"version\":1,\"schoolId\":\"22222222-2222-4222-8222-222222222201\",\"tenantId\":\"11111111-1111-4111-8111-111111111111\",\"createdAt\":\"2026-11-24T02:41:","delegations":1,"claims":1,"orphans":0,"idem":1,"bad":[]},"X2":{"inner":"201/ok","outer":"409/IDEMPOTENCY_KEY_REUSE","outerBody":"{\"code\":\"IDEMPOTENCY_KEY_REUSE\",\"message\":\"Idempotency-Key was reused with a different request body\",\"requestId\":\"req_mwu38o53_coovh1\"}","d1":0,"d2":1,"claims":1,"idem":1},"C1":{"rounds":12,"histogram":{"201/ok":24},"fiveXX":0,"multiDelegationRounds":0,"orphanRows":0,"roundsWithTwoTokens":0,"bad":[],"badRounds":0},"C2":{"rounds":6,"histogram":{"201/ok":12,"409/IDEMPOTENCY_KEY_REUSE":6},"bad":[],"badRounds":0},"B1":{"first":"500/INTERNAL","afterFail":{"delegations":0,"claims":0,"orphans":0,"idem":0},"retry":"201/ok","retryToken":true,"afterRetry":{"delegations":1,"claims":1,"orphans":0,"idem":1}},"PC":{"injected":"inside the request transaction","result":"409/VERSION_CONFLICT","message":"A relationship for this guardian and student was written concurrently; re-read the invitation and retry","state":"pending_school_approval","version":1,"rels":0},"PD":{"result":"409/INVITATION_TOKEN_CONSUMED","message":"Invitation accept token already used","state":"pending_school_approval","version":2,"accepted":true}}
+  ✔ P-D (INFO, report only) accept after a version-only bump (roster import refresh) between its check and its write (12.698396ms)
+✔ P2-110 createDelegation same-key atomicity + P2-107 follow-ups (pglite) (2669.128655ms)
+ℹ tests 22
+ℹ suites 6
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3226.600134

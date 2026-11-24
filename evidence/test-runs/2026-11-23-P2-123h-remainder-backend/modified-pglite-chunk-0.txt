@@ -1,0 +1,50 @@
+▶ cloud-api M1 persistence slice
+  ✔ GET /health (9.675137ms)
+  ✔ GET /v1/me returns membership for school scope (5.81085ms)
+  ✔ cross-school denial: Oak actor cannot use Pine school header (2.3335ms)
+  ✔ happy path: session → visit → batch stage → handoff → authorize exit (147.538822ms)
+  ✔ duplicate Idempotency-Key replays same response (8.284604ms)
+  ✔ stale expectedVersion is denied with VERSION_CONFLICT (13.188674ms)
+  ✔ cannot attach Pine student to Oak visit (cross-school) (16.20404ms)
+  ✔ Enhanced Security denies release without driver verification (73.837681ms)
+  ✔ bay fields are rejected (PRD-004) (2.500371ms)
+  ✔ observation duplicate device sequence returns duplicate:true (20.935797ms)
+  ✔ list sessions is school-scoped (4.195365ms)
+✔ cloud-api M1 persistence slice (2521.065616ms)
+▶ P2-004 success reserve→commit
+  ✔ pickup_staff reserves and commits; grant consumed once (70.746059ms)
+✔ P2-004 success reserve→commit (2299.843221ms)
+▶ P2-004 validate does not consume
+  ✔ validate leaves grant active when not yet committed (fresh delegation) (24.685467ms)
+✔ P2-004 validate does not consume (24.936172ms)
+▶ P2-004 expire reservation
+  ✔ expired reservation cannot commit (36.294692ms)
+✔ P2-004 expire reservation (36.564412ms)
+▶ P2-004 revoke vs commit races
+  ✔ revoke-before-commit denies release (35.498853ms)
+  ✔ commit-before-revoke returns already_committed + staff alert (43.291383ms)
+✔ P2-004 revoke vs commit races (79.184389ms)
+▶ P2-004 idempotent replay
+  ✔ same idempotency key returns one releaseCommitId (41.875187ms)
+✔ P2-004 idempotent replay (42.119819ms)
+▶ P2-004 stale revision/epoch and role/school denial
+  ✔ stale authorization revision denied at reserve (11.107214ms)
+  ✔ stale edge epoch denied (11.219258ms)
+  ✔ classroom_staff denied reserve; guardian denied commit; wrong school denied (14.968104ms)
+  ✔ Standard session cannot reserve (Enhanced-only) (4.786141ms)
+✔ P2-004 stale revision/epoch and role/school denial (42.513122ms)
+▶ TASK-P2-030a classroom assignment
+  ✔ GET /v1/me publishes only the actor school assignments (Oak teacher → room-101) (27.444791ms)
+  ✔ classroom staff dismissal list and snapshot stay on the one assigned room (70.522067ms)
+  ✔ switch and reconnect do not union rooms (284.054524ms)
+  ✔ unauthorized classroom and cross-school fail closed (60.301597ms)
+  ✔ broader role still receives school dismissals, each with classroomId (37.27823ms)
+✔ TASK-P2-030a classroom assignment (2684.865408ms)
+ℹ tests 26
+ℹ suites 8
+ℹ pass 26
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3078.803878
