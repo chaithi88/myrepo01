@@ -1,0 +1,88 @@
+▶ P2-123k-a AR/AU/OBS (sqljs)
+  ✔ C5: present-but-invalid authorizationRevision is 422 VALIDATION (fixed message, no echo), nothing written (42.193438ms)
+  ✔ C5: JSON 1.0 is accepted; omitted derives the grant revision; stored/echoed value is the grant's, never the client's (10.493849ms)
+  ✔ C1: sent matching revision is 201 and stores the grant value; sent mismatch is 409 STALE_AUTHORIZATION after binding, nothing written (20.938836ms)
+  ✔ C1: guardian stores 0 and ignores a sent valid revision; person_ref is the guardian (5.018925ms)
+  ✔ C1: 404 / ENHANCED_ONLY / binding 403 precede 422 and 409; revoked grant is 403 not STALE_AUTHORIZATION (14.06451ms)
+  ✔ C3 / INV-AR-TERMINAL: every production UPDATE of delegation.authorization_revision also sets a terminal state; revoke is the sole bump (14.325599ms)
+  ✔ C8: 422/409 verification refusals and already_committed revoke write no audit, no idempotency, no verification row (13.983728ms)
+  ✔ C11: delegation-route release.reserve audit studentId is the grant row value, not a client alias (8.809869ms)
+  ✔ C13: expireOpenInvitations SELECT is ordered by id; two sweeps write one expiry audit and do not deadlock (3.03328ms)
+  ✔ OBS-10: lockStudentRelease advisory key lower-cases studentId (stable across case variants; NF-20 order unchanged) (0.567583ms)
+✔ P2-123k-a AR/AU/OBS (sqljs) (253.11492ms)
+▶ P2-123k-a AR/AU/OBS (pglite)
+  ✔ C5: present-but-invalid authorizationRevision is 422 VALIDATION (fixed message, no echo), nothing written (81.745251ms)
+  ✔ C5: JSON 1.0 is accepted; omitted derives the grant revision; stored/echoed value is the grant's, never the client's (53.702599ms)
+  ✔ C1: sent matching revision is 201 and stores the grant value; sent mismatch is 409 STALE_AUTHORIZATION after binding, nothing written (60.619492ms)
+  ✔ C1: guardian stores 0 and ignores a sent valid revision; person_ref is the guardian (19.856026ms)
+  ✔ C1: 404 / ENHANCED_ONLY / binding 403 precede 422 and 409; revoked grant is 403 not STALE_AUTHORIZATION (60.628849ms)
+  ✔ C3 / INV-AR-TERMINAL: every production UPDATE of delegation.authorization_revision also sets a terminal state; revoke is the sole bump (40.884283ms)
+  ✔ C8: 422/409 verification refusals and already_committed revoke write no audit, no idempotency, no verification row (49.171739ms)
+  ✔ C11: delegation-route release.reserve audit studentId is the grant row value, not a client alias (27.018847ms)
+  ✔ C13: expireOpenInvitations SELECT is ordered by id; two sweeps write one expiry audit and do not deadlock (7.749422ms)
+  ✔ OBS-10: lockStudentRelease advisory key lower-cases studentId (stable across case variants; NF-20 order unchanged) (0.476085ms)
+✔ P2-123k-a AR/AU/OBS (pglite) (2394.804251ms)
+▶ P2-123l s5 hardening (sqljs)
+  ✔ NF-24 residual: POST /v1/invitations same-key overlap: 0 5xx, one row, replay body (43.356459ms)
+  ✔ NF-24 residual: POST /v1/visits same-key overlap: 0 5xx, one row, replay body (47.231652ms)
+  ✔ NF-26: UPPER-case invitation id on approve/deny returns 2xx, stores idempotency, replay works (12.060223ms)
+  ✔ C11: party-route release.reserve audit studentId is the server-canonical id, not client-cased input (8.020117ms)
+  ✔ NF-25: a 201 verification never stores a post-revoke (terminal) revision; handoff stays refused (96.557053ms)
+  ✖ NF-27: return-to-class before_state is the explicit allowlist (no hold_reason / retain_safe_disposition / extra columns) (12.231185ms)
+  ✔ R-RAW-1/2: one core-denylist helper for raw audit/outbox writers; forbidden keys rejected with no write and no secret echo (1.954855ms)
+✖ P2-123l s5 hardening (sqljs) (344.978147ms)
+▶ P2-123l s5 hardening (pglite)
+  ✔ NF-24 residual: POST /v1/invitations same-key overlap: 0 5xx, one row, replay body (100.415499ms)
+  ✔ NF-24 residual: POST /v1/visits same-key overlap: 0 5xx, one row, replay body (173.446769ms)
+  ✔ NF-26: UPPER-case invitation id on approve/deny returns 2xx, stores idempotency, replay works (35.084227ms)
+  ✔ C11: party-route release.reserve audit studentId is the server-canonical id, not client-cased input (29.493762ms)
+  ✔ NF-25: a 201 verification never stores a post-revoke (terminal) revision; handoff stays refused (426.560753ms)
+  ✖ NF-27: return-to-class before_state is the explicit allowlist (no hold_reason / retain_safe_disposition / extra columns) (54.323912ms)
+  ✔ R-RAW-1/2: one core-denylist helper for raw audit/outbox writers; forbidden keys rejected with no write and no secret echo (2.47445ms)
+✖ P2-123l s5 hardening (pglite) (2842.490059ms)
+ℹ tests 34
+ℹ suites 4
+ℹ pass 32
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3545.23792
+
+✖ failing tests:
+
+test at test/p2-123l-s5-hardening.test.ts:1:12064
+✖ NF-27: return-to-class before_state is the explicit allowlist (no hold_reason / retain_safe_disposition / extra columns) (12.231185ms)
+  AssertionError [ERR_ASSERTION]: {"code":"AUTHORIZATION_INVALID","message":"Authorization is not valid for this visit","requestId":"req_mwu4ddzs_mhltjf"}
+  
+  403 !== 201
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123l/services/cloud-api/test/p2-123l-s5-hardening.test.ts:283:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 403,
+    expected: 201,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/p2-123l-s5-hardening.test.ts:1:12064
+✖ NF-27: return-to-class before_state is the explicit allowlist (no hold_reason / retain_safe_disposition / extra columns) (54.323912ms)
+  AssertionError [ERR_ASSERTION]: {"code":"AUTHORIZATION_INVALID","message":"Authorization is not valid for this visit","requestId":"req_mwu4dg6i_3jo5rv"}
+  
+  403 !== 201
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123l/services/cloud-api/test/p2-123l-s5-hardening.test.ts:283:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 403,
+    expected: 201,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

@@ -22,6 +22,7 @@ import { beginIdempotent, createIdempotentInTx } from './idempotency.js';
 import { lockStudentRelease } from './studentDateRelease.js';
 import { lockVisitParty, assertVisitStudentLink } from './authorizationProtocolService.js';
 import { assertVisitNotDisassociated } from './visitService.js';
+import { insertRawAuditEvent } from '../util/rawAudit.js';
 
 const UUID_TEXT_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BODY_KEYS = new Set(['studentId', 'guardianUserId']);
@@ -200,23 +201,20 @@ export async function confirmGuardianArrival(
          VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, 'checkpoint_confirm')`,
         [id, actor.tenantId, actor.schoolId, visitId, studentId, guardianUserId, recordedAt, actor.actorId, role],
       );
-      await db.run(
-        `INSERT INTO audit_event
-          (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason, outcome, state_version,
-           before_state, after_state, session_id, recorded_at)
-         VALUES (?, ?, ?, ?, 'guardian_arrival_confirm', 'visit_party', ?, ?, 'success', 1, NULL, ?, ?, ?)`,
-        [
-          auditId,
-          actor.tenantId,
-          actor.schoolId,
-          actor.actorId,
-          id,
-          `actor_role=${role}`,
-          JSON.stringify({ visitId, studentId, guardianUserId, actorRole: role, source: 'checkpoint_confirm' }),
-          String(visit.session_id),
+      await insertRawAuditEvent(db, {
+          id: auditId,
+          tenantId: actor.tenantId,
+          schoolId: actor.schoolId,
+          actorId: actor.actorId,
+          action: 'guardian_arrival_confirm',
+          entityType: 'visit_party',
+          entityId: id,
+          reason: `actor_role=${role}`,
+          stateVersion: 1,
+          afterState: { visitId, studentId, guardianUserId, actorRole: role, source: 'checkpoint_confirm' },
+          sessionId: String(visit.session_id),
           recordedAt,
-        ],
-      );
+        });
     });
   } catch (err) {
     if (err instanceof IdempotentHit) return toResponse(err.row, false, role);
@@ -422,12 +420,20 @@ export async function takeoverGuardianArrival(
     await db.run(`UPDATE visit_party SET guardian_user_id = ?, delegation_id = NULL, recorded_at = ?, actor_id = ?, actor_role = ?, source = 'guardian_takeover' WHERE id = ?`,
       [guardianUserId,recordedAt,actor.actorId,role,String(row.id)]);
     const written = (await loadParty(db, visitId, studentId))!;
-    await db.run(`INSERT INTO audit_event
-      (id,tenant_id,school_id,actor_id,action,entity_type,entity_id,reason,outcome,state_version,before_state,after_state,session_id,recorded_at)
-      VALUES (?,?,?,?,'visit_party.guardian_takeover','visit_party',?,?,'success',1,?,?,?,?)`,
-      [randomUUID(),actor.tenantId,actor.schoolId,actor.actorId,String(row.id),
-       'explicit guardian takeover; delegate pass dead; reservations expired; no release permission or physical handoff',
-       JSON.stringify(row),JSON.stringify(written),visit.session_id,recordedAt]);
+    await insertRawAuditEvent(db, {
+      tenantId: actor.tenantId,
+      schoolId: actor.schoolId,
+      actorId: actor.actorId,
+      action: 'visit_party.guardian_takeover',
+      entityType: 'visit_party',
+      entityId: String(row.id),
+      reason: 'explicit guardian takeover; delegate pass dead; reservations expired; no release permission or physical handoff',
+      stateVersion: 1,
+      beforeState: row,
+      afterState: written,
+      sessionId: visit.session_id,
+      recordedAt,
+    });
     return {visitId,studentId,partyType:'guardian' as const,source:'guardian_takeover' as const,grantRevived:false as const,visitPartyId:String(row.id)};
   },(created)=>created);
   return done.body as {visitId:string; studentId:string; partyType:'guardian'; source:'guardian_takeover'; grantRevived:false; visitPartyId:string};

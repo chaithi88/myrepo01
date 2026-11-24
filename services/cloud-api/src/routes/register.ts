@@ -973,7 +973,8 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     assertNoBayFields(req.body);
     const key = requireIdempotencyKey(req);
     const route = 'POST /v1/invitations/:invitationId/approve';
-    const target = req.params.invitationId;
+    const invitationId = String(req.params.invitationId).toLowerCase();
+    const target = invitationId;
     const replay = await beginIdempotent(db, {
       actorId: actor.actorId,
       route,
@@ -986,7 +987,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     const body = await guardians.decideInvitation(
       db,
       actor,
-      req.params.invitationId,
+      invitationId,
       'approve',
       req.body,
     );
@@ -1011,7 +1012,8 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     assertNoBayFields(req.body);
     const key = requireIdempotencyKey(req);
     const route = 'POST /v1/invitations/:invitationId/deny';
-    const target = req.params.invitationId;
+    const invitationId = String(req.params.invitationId).toLowerCase();
+    const target = invitationId;
     const replay = await beginIdempotent(db, {
       actorId: actor.actorId,
       route,
@@ -1024,7 +1026,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     const body = await guardians.decideInvitation(
       db,
       actor,
-      req.params.invitationId,
+      invitationId,
       'deny',
       req.body,
     );

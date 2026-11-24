@@ -1,0 +1,183 @@
+▶ P2-123k-a AR/AU/OBS (sqljs)
+  ✔ C5: present-but-invalid authorizationRevision is 422 VALIDATION (fixed message, no echo), nothing written (45.75755ms)
+  ✔ C5: JSON 1.0 is accepted; omitted derives the grant revision; stored/echoed value is the grant's, never the client's (10.796083ms)
+  ✔ C1: sent matching revision is 201 and stores the grant value; sent mismatch is 409 STALE_AUTHORIZATION after binding, nothing written (12.598261ms)
+  ✔ C1: guardian stores 0 and ignores a sent valid revision; person_ref is the guardian (5.445612ms)
+  ✔ C1: 404 / ENHANCED_ONLY / binding 403 precede 422 and 409; revoked grant is 403 not STALE_AUTHORIZATION (15.105737ms)
+  ✔ C3 / INV-AR-TERMINAL: every production UPDATE of delegation.authorization_revision also sets a terminal state; revoke is the sole bump (16.334761ms)
+  ✔ C8: 422/409 verification refusals and already_committed revoke write no audit, no idempotency, no verification row (15.525119ms)
+  ✔ C11: delegation-route release.reserve audit studentId is the grant row value, not a client alias (6.0748ms)
+  ✔ C13: expireOpenInvitations SELECT is ordered by id; two sweeps write one expiry audit and do not deadlock (2.257026ms)
+  ✔ OBS-10: lockStudentRelease advisory key lower-cases studentId (stable across case variants; NF-20 order unchanged) (0.424888ms)
+✔ P2-123k-a AR/AU/OBS (sqljs) (251.159104ms)
+▶ P2-123k-a AR/AU/OBS (pglite)
+  ✔ C5: present-but-invalid authorizationRevision is 422 VALIDATION (fixed message, no echo), nothing written (78.22942ms)
+  ✔ C5: JSON 1.0 is accepted; omitted derives the grant revision; stored/echoed value is the grant's, never the client's (50.094251ms)
+  ✔ C1: sent matching revision is 201 and stores the grant value; sent mismatch is 409 STALE_AUTHORIZATION after binding, nothing written (57.805099ms)
+  ✔ C1: guardian stores 0 and ignores a sent valid revision; person_ref is the guardian (18.257611ms)
+  ✔ C1: 404 / ENHANCED_ONLY / binding 403 precede 422 and 409; revoked grant is 403 not STALE_AUTHORIZATION (55.693605ms)
+  ✔ C3 / INV-AR-TERMINAL: every production UPDATE of delegation.authorization_revision also sets a terminal state; revoke is the sole bump (40.717054ms)
+  ✔ C8: 422/409 verification refusals and already_committed revoke write no audit, no idempotency, no verification row (47.106244ms)
+  ✔ C11: delegation-route release.reserve audit studentId is the grant row value, not a client alias (25.932983ms)
+  ✔ C13: expireOpenInvitations SELECT is ordered by id; two sweeps write one expiry audit and do not deadlock (7.599858ms)
+  ✔ OBS-10: lockStudentRelease advisory key lower-cases studentId (stable across case variants; NF-20 order unchanged) (0.38466ms)
+✔ P2-123k-a AR/AU/OBS (pglite) (2362.363825ms)
+▶ P2-123l s5 hardening (sqljs)
+  ✔ NF-24 residual: POST /v1/invitations same-key overlap: 0 5xx, one row, replay body (47.632268ms)
+  ✔ NF-24 residual: POST /v1/visits same-key overlap: 0 5xx, one row, replay body (45.767987ms)
+  ✖ NF-26: UPPER-case invitation id on approve/deny returns 2xx, stores idempotency, replay works (7.297177ms)
+  ✔ C11: party-route release.reserve audit studentId is the server-canonical id, not client-cased input (10.130248ms)
+  ✔ NF-25: a 201 verification never stores a post-revoke (terminal) revision; handoff stays refused (96.252231ms)
+  ✖ NF-27: return-to-class before_state is the explicit allowlist (no hold_reason / retain_safe_disposition / extra columns) (20.776232ms)
+  ✖ R-RAW-1/2: one core-denylist helper for raw audit/outbox writers; forbidden keys rejected with no write and no secret echo (1.204595ms)
+✖ P2-123l s5 hardening (sqljs) (356.032801ms)
+▶ P2-123l s5 hardening (pglite)
+  ✔ NF-24 residual: POST /v1/invitations same-key overlap: 0 5xx, one row, replay body (98.832597ms)
+  ✔ NF-24 residual: POST /v1/visits same-key overlap: 0 5xx, one row, replay body (172.795625ms)
+  ✖ NF-26: UPPER-case invitation id on approve/deny returns 2xx, stores idempotency, replay works (17.177886ms)
+  ✔ C11: party-route release.reserve audit studentId is the server-canonical id, not client-cased input (30.309559ms)
+  ✔ NF-25: a 201 verification never stores a post-revoke (terminal) revision; handoff stays refused (444.142275ms)
+  ✖ NF-27: return-to-class before_state is the explicit allowlist (no hold_reason / retain_safe_disposition / extra columns) (89.750817ms)
+  ✖ R-RAW-1/2: one core-denylist helper for raw audit/outbox writers; forbidden keys rejected with no write and no secret echo (1.447ms)
+✖ P2-123l s5 hardening (pglite) (2819.922822ms)
+ℹ tests 34
+ℹ suites 4
+ℹ pass 28
+ℹ fail 6
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3664.72977
+
+✖ failing tests:
+
+test at test/p2-123l-s5-hardening.test.ts:1:5463
+✖ NF-26: UPPER-case invitation id on approve/deny returns 2xx, stores idempotency, replay works (7.297177ms)
+  AssertionError [ERR_ASSERTION]: {"code":"INVITATION_NOT_FOUND","message":"Invitation not found in school scope","requestId":"req_mwu44iqg_n4ik1g"}
+  
+  404 !== 200
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123l/services/cloud-api/test/p2-123l-s5-hardening.test.ts:161:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 404,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/p2-123l-s5-hardening.test.ts:1:12064
+✖ NF-27: return-to-class before_state is the explicit allowlist (no hold_reason / retain_safe_disposition / extra columns) (20.776232ms)
+  AssertionError [ERR_ASSERTION]: NF-27 before_state keys ["held_responsible_staff_id","hold_disposition","hold_reason","id","release_commit_id","retain_responsible_staff_id","retain_safe_disposition","school_id","session_id","state","student_id","tenant_id","version","visit_id"]
+  + actual - expected
+  
+    [
+  +   'held_responsible_staff_id',
+  +   'hold_disposition',
+  +   'hold_reason',
+      'id',
+      'release_commit_id',
+  +   'retain_responsible_staff_id',
+  +   'retain_safe_disposition',
+  +   'school_id',
+      'session_id',
+      'state',
+      'student_id',
+  +   'tenant_id',
+      'version',
+      'visit_id'
+    ]
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123l/services/cloud-api/test/p2-123l-s5-hardening.test.ts:305:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'held_responsible_staff_id', 'hold_disposition', 'hold_reason', 'id', 'release_commit_id', 'retain_responsible_staff_id', 'retain_safe_disposition', 'school_id', 'session_id', 'state', 'student_id', 'tenant_id', 'version', 'visit_id' ],
+    expected: [ 'id', 'release_commit_id', 'session_id', 'state', 'student_id', 'version', 'visit_id' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/p2-123l-s5-hardening.test.ts:1:14187
+✖ R-RAW-1/2: one core-denylist helper for raw audit/outbox writers; forbidden keys rejected with no write and no secret echo (1.204595ms)
+  AssertionError [ERR_ASSERTION]: R-RAW-1 helper missing (../src/util/rawAudit.js): Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/workspace/rideguard-wt-backend-P2-123l/services/cloud-api/src/util/rawAudit.js' imported from /workspace/rideguard-wt-backend-P2-123l/services/cloud-api/test/p2-123l-s5-hardening.test.ts
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123l/services/cloud-api/test/p2-123l-s5-hardening.test.ts:324:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: undefined,
+    operator: 'fail',
+    diff: 'simple'
+  }
+
+test at test/p2-123l-s5-hardening.test.ts:1:5463
+✖ NF-26: UPPER-case invitation id on approve/deny returns 2xx, stores idempotency, replay works (17.177886ms)
+  AssertionError [ERR_ASSERTION]: NF-26 approve 500 {"code":"INTERNAL","message":"Invitation updated but not readable","requestId":"req_mwu44kkg_kc4zpj"}
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123l/services/cloud-api/test/p2-123l-s5-hardening.test.ts:160:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/p2-123l-s5-hardening.test.ts:1:12064
+✖ NF-27: return-to-class before_state is the explicit allowlist (no hold_reason / retain_safe_disposition / extra columns) (89.750817ms)
+  AssertionError [ERR_ASSERTION]: NF-27 before_state keys ["held_responsible_staff_id","hold_disposition","hold_reason","id","release_commit_id","retain_responsible_staff_id","retain_safe_disposition","school_id","session_id","state","student_id","tenant_id","version","visit_id"]
+  + actual - expected
+  
+    [
+  +   'held_responsible_staff_id',
+  +   'hold_disposition',
+  +   'hold_reason',
+      'id',
+      'release_commit_id',
+  +   'retain_responsible_staff_id',
+  +   'retain_safe_disposition',
+  +   'school_id',
+      'session_id',
+      'state',
+      'student_id',
+  +   'tenant_id',
+      'version',
+      'visit_id'
+    ]
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123l/services/cloud-api/test/p2-123l-s5-hardening.test.ts:305:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'held_responsible_staff_id', 'hold_disposition', 'hold_reason', 'id', 'release_commit_id', 'retain_responsible_staff_id', 'retain_safe_disposition', 'school_id', 'session_id', 'state', 'student_id', 'tenant_id', 'version', 'visit_id' ],
+    expected: [ 'id', 'release_commit_id', 'session_id', 'state', 'student_id', 'version', 'visit_id' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/p2-123l-s5-hardening.test.ts:1:14187
+✖ R-RAW-1/2: one core-denylist helper for raw audit/outbox writers; forbidden keys rejected with no write and no secret echo (1.447ms)
+  AssertionError [ERR_ASSERTION]: R-RAW-1 helper missing (../src/util/rawAudit.js): Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/workspace/rideguard-wt-backend-P2-123l/services/cloud-api/src/util/rawAudit.js' imported from /workspace/rideguard-wt-backend-P2-123l/services/cloud-api/test/p2-123l-s5-hardening.test.ts
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-123l/services/cloud-api/test/p2-123l-s5-hardening.test.ts:324:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: undefined,
+    operator: 'fail',
+    diff: 'simple'
+  }

@@ -1,0 +1,45 @@
+# RUN 2026-11-23 21:24:10 CST probe=tests/security/p2-125s5/p2-125s5-au3.test.mts driver=sqljs expect=fixed target=c776806e prefix=rg_sec_p2125s2 root=/workspace/rideguard-wt-backend-P2-123l/services/cloud-api
+R2[sqljs/fixed] opened sqljs root=/workspace/rideguard-wt-backend-P2-123l/services/cloud-api
+R2[sqljs/fixed] F commit-time => N/A sql.js has no deferred constraint triggers
+R2[sqljs/fixed] F ["session.started/insert: 500/INTERNAL changed=none","dismissal.release_authorized/insert: 500/INTERNAL changed=none","dismissal.physical_handoff_confirmed/insert: 500/INTERNAL changed=none","guardian_invitation.created/insert: 500/INTERNAL changed=none","guardian_invitation.accepted/insert: 500/INTERNAL changed=none","guardian_invitation.approved/insert: 500/INTERNAL changed=none","guardian_invitation.denied/insert: 500/INTERNAL changed=none","guardian_invitation.updated/insert: 500/INTERNAL changed=none"]
+R2[sqljs/fixed] F forced audit failure on 8 AU-3 events x insert: 5xx, no state/idempotency/other-table change (0 violations) => PASS 
+▶ P2-125s5 AU-3 recheck [sqljs/fixed]
+  ✔ F same transaction: forced audit failure (insert, and commit on pg/PGlite) leaves every table unchanged; control writes exactly 1 row (130.620789ms)
+R2[sqljs/fixed] R session.started refusal 409/VERSION_CONFLICT wrote=none
+R2[sqljs/fixed] K session.started ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"status":"active","version":2,"schoolDate":"2035-01-04","mode":"STANDARD","policyRevision":1,"actorRole":"school_admin"}
+R2[sqljs/fixed] R dismissal.release_authorized refusal 404/VISIT_NOT_FOUND wrote=none
+R2[sqljs/fixed] K dismissal.release_authorized ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"state":"release_authorized","version":2,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"568ae9b1-28cc-44e1-8802-a80bc6951ae0","releaseCommitId":"c8826c3a-88c1-4983-8447-af01a07c15f0","mode":"STANDARD","actorRole":"rcc_operator"}
+R2[sqljs/fixed] R dismissal.physical_handoff_confirmed refusal 409/RELEASE_COMMIT_MISMATCH wrote=none
+R2[sqljs/fixed] K dismissal.physical_handoff_confirmed ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"state":"handed_over","version":3,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"b1f17701-3b93-4d90-a45b-07ea54634e0b","releaseCommitId":"9289597a-9d01-4fc4-b09a-bc210a2da480","mode":"STANDARD","actorRole":"rcc_operator"}
+R2[sqljs/fixed] R guardian_invitation.created refusal 404/STUDENT_NOT_FOUND wrote=none
+R2[sqljs/fixed] K guardian_invitation.created ok=201/ok rows=1 replay=201/ok rowsAfterReplay=1 after={"state":"pending_school_approval","version":1,"expiresAt":"2026-12-01T03:24:11.346Z","actorRole":"school_admin"}
+R2[sqljs/fixed] R guardian_invitation.accepted refusal 404/INVITATION_NOT_FOUND wrote=none
+R2[sqljs/fixed] K guardian_invitation.accepted ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"state":"pending_school_approval","version":2,"accepted":true,"actorRole":"guardian"}
+R2[sqljs/fixed] R guardian_invitation.approved refusal 409/VERSION_CONFLICT wrote=none
+R2[sqljs/fixed] K guardian_invitation.approved ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"state":"active","version":3,"relationshipId":"bf8156bd-8f46-4009-8de8-0e5012fc9d9e","relationshipCreated":true,"actorRole":"school_admin"}
+R2[sqljs/fixed] R guardian_invitation.denied refusal 409/VERSION_CONFLICT wrote=none
+R2[sqljs/fixed] K guardian_invitation.denied ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"state":"denied","version":2,"actorRole":"school_admin"}
+R2[sqljs/fixed] R guardian_invitation.updated refusal 404/IMPORT_NOT_FOUND wrote=none
+R2[sqljs/fixed] K guardian_invitation.updated ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"state":"pending_school_approval","version":2,"actorRole":"school_admin"}
+R2[sqljs/fixed] K 8 AU-3 events: exactly 1 row, exact p2-120g key sets, catalog reason, real actor, session_id (0) => PASS  seen={"session.started":1,"dismissal.release_authorized":1,"dismissal.physical_handoff_confirmed":1,"guardian_invitation.created":1,"guardian_invitation.accepted":1,"guardian_invitation.approved":1,"guardian_invitation.denied":1,"guardian_invitation.updated":1}
+R2[sqljs/fixed] R refusals write nothing (full-DB snapshot) and same-key replays add no row (0) => PASS 
+R2[sqljs/fixed] P no forbidden key (runtime 26 + widened), no token/hash/note/email/phone/name/deny-reason value (0) => PASS 
+  ✔ K/R/P: one row per success with catalog keys, reason, actor, session_id; refusals write nothing; replay writes no second row (118.71388ms)
+R2[sqljs/fixed] C ["session.started: 404/SESSION_NOT_FOUND auditRows+0 stateTablesChanged=none idem=false upperIdsInRow=0","dismissal.release_authorized: 404/DISMISSAL_NOT_FOUND auditRows+0 stateTablesChanged=none idem=false upperIdsInRow=0","dismissal.physical_handoff_confirmed: 404/DISMISSAL_NOT_FOUND auditRows+0 stateTablesChanged=none idem=false upperIdsInRow=0","guardian_invitation.created: 404/GUARDIAN_NOT_FOUND auditRows+0 stateTablesChanged=none idem=false upperIdsInRow=0","guardian_invitation.approved: 200/ok auditRows+1 stateTablesChanged=guardian_invitation(11->11),guardian_student_relationship(11->12) idem=true upperIdsInRow=0","guardian_invitation.denied: 200/ok auditRows+1 stateTablesChanged=guardian_invitation(12->12) idem=true upperIdsInRow=0"]
+R2[sqljs/fixed] C UPPER ids on 6 AU-3 routes: audit ids canonical; exactly one audit row iff the state changed; 4xx writes nothing (0) => PASS 
+R2[sqljs/fixed] NF-26 UPPER id never yields a 5xx after a committed write (0) => PASS 
+  ✔ C canonical ids: UPPER path/body ids are refused without a row, or the row is canonical; audit row iff state changed (78.938671ms)
+R2[sqljs/fixed] X {"start":{"200/ok,409/VERSION_CONFLICT rows=1":4},"confirm2":{"200/ok,409/VERSION_CONFLICT rows=1":4},"confirm-hold":{"200/ok,409/VERSION_CONFLICT state=handed_over rows=1":4},"acc-deny":{"200/ok,409/VERSION_CONFLICT pending_school_approval a=1 d=0":4},"appr-deny":{"200/ok,409/INVITATION_NOT_OPEN active p=1 d=0 rels=1":4},"appr2":{"200/ok,409/INVITATION_NOT_OPEN p=1 rels=1":4}}
+R2[sqljs/fixed] X 4 rounds x 6 race families: exactly one AU-3 row for the winner, losers write none, 0 5xx (0) => PASS 
+R2[sqljs/fixed] BAD(0)=[]
+  ✔ X races: exactly one row for the winner, 0 5xx (158.262037ms)
+✔ P2-125s5 AU-3 recheck [sqljs/fixed] (616.205012ms)
+ℹ tests 4
+ℹ suites 1
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 963.836036
+# EXIT 0 2026-11-23 21:24:11 CST

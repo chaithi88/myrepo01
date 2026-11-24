@@ -16,6 +16,7 @@ import type { DbClient } from '../db/types.js';
 import { lockStudentRelease, assertNoReleaseElsewhereToday } from './studentDateRelease.js';
 import { ApiError } from '../util/errors.js';
 import { sha256 } from '../util/hash.js';
+import { insertRawAuditEvent } from '../util/rawAudit.js';
 import { guardianEligibility } from './guardianService.js';
 import { lazyExpireDelegation } from './delegationService.js';
 import { assertVisitNotDisassociated } from './visitService.js';
@@ -384,25 +385,20 @@ async function auditVisitParty(
   sessionId: string,
   at: string,
 ): Promise<void> {
-  await db.run(
-    `INSERT INTO audit_event
-      (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason, outcome, state_version,
-       before_state, after_state, session_id, recorded_at)
-     VALUES (?, ?, ?, ?, ?, 'visit_party', ?, ?, 'success', 1, ?, ?, ?, ?)`,
-    [
-      randomUUID(),
-      actor.tenantId,
-      actor.schoolId,
-      actor.actorId,
-      action,
-      visitPartyId,
-      `actor_role=${role}`,
-      before ? JSON.stringify(before) : null,
-      JSON.stringify(after),
-      sessionId,
-      at,
-    ],
-  );
+  await insertRawAuditEvent(db, {
+    tenantId: actor.tenantId,
+    schoolId: actor.schoolId,
+    actorId: actor.actorId,
+    action,
+    entityType: 'visit_party',
+    entityId: visitPartyId,
+    reason: `actor_role=${role}`,
+    stateVersion: 1,
+    beforeState: before,
+    afterState: after,
+    sessionId,
+    recordedAt: at,
+  });
 }
 
 async function activeEdgeEpoch(db: DbClient, schoolId: string): Promise<number> {
@@ -1093,25 +1089,18 @@ async function auditRelease(
   // P2-088 NF-7: state_version is the reservation row's lifecycle version AFTER the write
   // (release_reservation has no version column: 1 = reserved row inserted, 2 = commit written by the
   // guarded UPDATE). Delegate commits also carry the delegation's new version in after_state.
-  await db.run(
-    `INSERT INTO audit_event
-      (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason, outcome, state_version,
-       before_state, after_state, session_id, recorded_at)
-     VALUES (?, ?, ?, ?, ?, 'release_reservation', ?, ?, 'success', ?, NULL, ?, ?, ?)`,
-    [
-      randomUUID(),
-      actor.tenantId,
-      actor.schoolId,
-      actor.actorId,
-      action,
-      reservationId,
-      `actor_role=${actor.roles.join(',')}`,
-      stateVersion,
-      JSON.stringify(after),
-      sessionId,
-      new Date().toISOString(),
-    ],
-  );
+  await insertRawAuditEvent(db, {
+    tenantId: actor.tenantId,
+    schoolId: actor.schoolId,
+    actorId: actor.actorId,
+    action,
+    entityType: 'release_reservation',
+    entityId: reservationId,
+    reason: `actor_role=${actor.roles.join(',')}`,
+    stateVersion,
+    afterState: after,
+    sessionId,
+  });
 }
 
 type PartyReservationRow = ReservationRow & {
@@ -1174,6 +1163,9 @@ export async function reserveVisitRelease(
   const requestRevision = b.authorizationRevision == null ? null : Number(b.authorizationRevision);
   if (!isUuid(visitId)) throw new ApiError(404, 'NOT_FOUND', 'Visit not found');
   if (!isUuid(studentId)) visitMismatch('Visit is not linked to the student');
+  // P2-123l C11: canonicalize path UUIDs so the audit row records the server id, not client case.
+  visitId = visitId.toLowerCase();
+  studentId = studentId.toLowerCase();
 
   // P2-088 NF-5: the stored key is scoped to (actor, student, visit) so the same Idempotency-Key from
   // another actor, or for another student/visit, never replays someone else's reservation. The column
@@ -1240,6 +1232,14 @@ export async function reserveVisitRelease(
     await lockStudentRelease(db, actor.schoolId, studentId);
     await lockVisitParty(db, visitId, studentId);
     const { party, revision } = await check();
+    const link = await db.get<{ student_id: string; visit_id: string }>(
+      `SELECT student_id, visit_id FROM visit_student WHERE visit_id = ? AND student_id = ?`,
+      [visitId, studentId],
+    );
+    if (link) {
+      studentId = String(link.student_id);
+      visitId = String(link.visit_id);
+    }
     await db.run(
       `INSERT INTO release_reservation
         (id, tenant_id, school_id, session_id, delegation_id, guardian_user_id, visit_party_id, student_id, visit_id,

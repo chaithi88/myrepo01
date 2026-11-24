@@ -30,6 +30,7 @@ export function planDateOnly(value: unknown): string {
 }
 import { eligibleStudentIds, requireActiveRelationship } from './guardianService.js';
 import { isValidSchoolDate } from '../util/schoolDate.js';
+import { insertRawOutboxEvent } from '../util/rawAudit.js';
 
 export const DEMO_SAFE_APPLY_METHODS = new Set(['car', 'walker']);
 export const ALLOWED_METHODS = new Set(['car', 'bus', 'walker']);
@@ -293,40 +294,16 @@ async function insertCancelledOutbox(
     expectedVersion: input.expectedVersion,
     version: input.version,
   };
-  const payloadJson = JSON.stringify(payload);
-  if (db.driver === 'sqljs') {
-    await db.run(
-      `INSERT INTO outbox_event
-        (id, event_id, tenant_id, school_id, aggregate_id, aggregate_version, event_type, payload_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        input.eventId,
-        input.eventId,
-        input.row.tenant_id,
-        input.row.school_id,
-        input.row.id,
-        input.version,
-        'pickup-plan-change.cancelled',
-        payloadJson,
-      ],
-    );
-    return;
-  }
-  await db.run(
-    `INSERT INTO outbox_event
-      (id, event_id, tenant_id, school_id, aggregate_id, aggregate_version, event_type, payload)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      input.eventId,
-      input.eventId,
-      input.row.tenant_id,
-      input.row.school_id,
-      input.row.id,
-      input.version,
-      'pickup-plan-change.cancelled',
-      payloadJson,
-    ],
-  );
+  await insertRawOutboxEvent(db, {
+    eventId: input.eventId,
+    tenantId: String(input.row.tenant_id),
+    schoolId: String(input.row.school_id),
+    sessionId: null,
+    aggregateId: String(input.row.id),
+    aggregateVersion: input.version,
+    eventType: 'pickup-plan-change.cancelled',
+    payload,
+  });
 }
 
 export async function getPickupPlan(

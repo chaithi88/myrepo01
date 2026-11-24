@@ -3,6 +3,7 @@ import type { OperatingMode } from '@rideguard/domain';
 import type { DbClient } from '../db/client.js';
 import type { ActorContext } from '../auth/actor.js';
 import { ApiError } from '../util/errors.js';
+import { insertRawAuditEvent, insertRawOutboxEvent } from '../util/rawAudit.js';
 import { assertRequestTextMaxLength } from '../util/textLimits.js';
 import { assertSchoolDate } from '../util/schoolDate.js';
 import { schoolDateOnly } from '../util/dbTime.js';
@@ -83,12 +84,15 @@ export async function createSession(
       id,
       6,
     ]);
-    await db.run(
-      `INSERT INTO audit_event
-        (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, outcome, state_version)
-       VALUES (?, ?, ?, ?, 'create_session', 'dismissal_session', ?, 'success', 1)`,
-      [uuidv4(), actor.tenantId, actor.schoolId, actor.actorId, id],
-    );
+    await insertRawAuditEvent(db, {
+      tenantId: actor.tenantId,
+      schoolId: actor.schoolId,
+      actorId: actor.actorId,
+      action: 'create_session',
+      entityType: 'dismissal_session',
+      entityId: id,
+      stateVersion: 1,
+    });
   });
 
   const row = (await db.get<SessionRow>(`SELECT * FROM dismissal_session WHERE id = ? AND school_id = ?`, [
@@ -694,12 +698,18 @@ async function closeSessionInTransaction(
     if (!updated || Number(updated.version) !== nextVersion || String(updated.status) !== 'closed') {
       throw new ApiError(409, 'STALE_VERSION', 'Session version changed before close');
     }
-    await db.run(
-      `INSERT INTO audit_event
-        (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, outcome, state_version, session_id, recorded_at)
-       VALUES (?, ?, ?, ?, 'session_close', 'dismissal_session', ?, 'success', ?, ?, ?)`,
-      [auditId, actor.tenantId, actor.schoolId, actor.actorId, sessionId, nextVersion, sessionId, closedAt],
-    );
+    await insertRawAuditEvent(db, {
+      id: auditId,
+      tenantId: actor.tenantId,
+      schoolId: actor.schoolId,
+      actorId: actor.actorId,
+      action: 'session_close',
+      entityType: 'dismissal_session',
+      entityId: sessionId,
+      stateVersion: nextVersion,
+      sessionId,
+      recordedAt: closedAt,
+    });
     await db.run(
       `INSERT INTO session_closure_report
         (id, tenant_id, school_id, session_id, closed_by, session_version, report_json, created_at)
@@ -874,22 +884,21 @@ async function reopenSessionInTransaction(
     if (!updated || Number(updated.version) !== nextVersion || String(updated.status) !== 'reopened') {
       throw new ApiError(409, 'STALE_VERSION', 'Session version changed before reopen');
     }
-    await db.run(
-      `INSERT INTO audit_event
-        (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, reason, outcome, state_version, before_state, after_state, session_id, recorded_at)
-       VALUES (?, ?, ?, ?, 'session_reopen', 'dismissal_session', ?, ?, 'success', ?, 'closed', 'reopened', ?, ?)`,
-      [
-        auditId,
-        actor.tenantId,
-        actor.schoolId,
-        actor.actorId,
-        sessionId,
-        auditReason,
-        nextVersion,
-        sessionId,
-        reopenedAt,
-      ],
-    );
+    await insertRawAuditEvent(db, {
+      id: auditId,
+      tenantId: actor.tenantId,
+      schoolId: actor.schoolId,
+      actorId: actor.actorId,
+      action: 'session_reopen',
+      entityType: 'dismissal_session',
+      entityId: sessionId,
+      reason: auditReason,
+      stateVersion: nextVersion,
+      beforeState: 'closed',
+      afterState: 'reopened',
+      sessionId,
+      recordedAt: reopenedAt,
+    });
   });
 
   const reportsAfter = await db.get<{ c: number }>(
@@ -1005,40 +1014,5 @@ async function insertSessionOutbox(
     payload: Record<string, unknown>;
   },
 ): Promise<void> {
-  const payloadJson = JSON.stringify(input.payload);
-  if (db.driver === 'sqljs') {
-    await db.run(
-      `INSERT INTO outbox_event
-        (id, event_id, tenant_id, school_id, session_id, aggregate_id, aggregate_version, event_type, payload_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        input.eventId,
-        input.eventId,
-        input.tenantId,
-        input.schoolId,
-        input.sessionId,
-        input.aggregateId,
-        input.aggregateVersion,
-        input.eventType,
-        payloadJson,
-      ],
-    );
-    return;
-  }
-  await db.run(
-    `INSERT INTO outbox_event
-      (id, event_id, tenant_id, school_id, session_id, aggregate_id, aggregate_version, event_type, payload)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      input.eventId,
-      input.eventId,
-      input.tenantId,
-      input.schoolId,
-      input.sessionId,
-      input.aggregateId,
-      input.aggregateVersion,
-      input.eventType,
-      payloadJson,
-    ],
-  );
+  await insertRawOutboxEvent(db, input);
 }

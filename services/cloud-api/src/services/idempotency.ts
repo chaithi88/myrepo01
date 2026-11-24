@@ -110,6 +110,28 @@ export async function completeIdempotentOrReplay(
 /** P2-110: internal signal that another request already stored a record for this key (rolls the create back). */
 class IdempotencyKeyTaken extends Error {}
 
+/** pg 23505 / sqlite UNIQUE — a domain unique or the idempotency primary key, never an ApiError. */
+function isUniqueViolation(err: unknown): boolean {
+  const e = err as { code?: unknown; message?: unknown } | null;
+  if (!e) return false;
+  if (String(e.code ?? '') === '23505') return true;
+  return /UNIQUE constraint failed|duplicate key value violates unique constraint/i.test(String(e.message ?? ''));
+}
+
+async function waitForPriorIdempotency(
+  db: DbClient,
+  opts: { actorId: string; route: string; target: string; key: string; requestBody: unknown },
+): Promise<{ status: number; body: unknown } | null> {
+  const delays = [0, 10, 25, 50, 80, 120, 200, 300];
+  let prior: { status: number; body: unknown } | null = null;
+  for (const ms of delays) {
+    if (ms) await new Promise((r) => setTimeout(r, ms));
+    prior = await beginIdempotent(db, opts); // throws 409 IDEMPOTENCY_KEY_REUSE on a different body
+    if (prior) return prior;
+  }
+  return prior;
+}
+
 /**
  * P2-110: run a create and store its idempotency record in ONE transaction. The record is inserted with
  * ON CONFLICT DO NOTHING after the create's writes; if another request with the same (actor, route, target, key)
@@ -141,10 +163,18 @@ export async function createIdempotentInTx<T>(
     });
     return { status: opts.status, body: created, replay: false };
   } catch (err) {
-    if (!(err instanceof IdempotencyKeyTaken)) throw err;
-    const prior = await beginIdempotent(db, opts); // throws 409 IDEMPOTENCY_KEY_REUSE on a different body
+    // P2-123l NF-24 residual: the loser can hit a domain unique (invitation one-open, dismissal
+    // per student/session) before the idempotency ON CONFLICT, which used to surface as 500.
+    // Roll back (already aborted), wait for the winner's record, and replay it. A unique with
+    // no record for this key is left as-is (different-key conflict). No new advisory lock, so
+    // NF-20 student-lock-first ordering is unchanged.
+    if (!(err instanceof IdempotencyKeyTaken) && !isUniqueViolation(err)) throw err;
+    const prior = await waitForPriorIdempotency(db, opts);
     if (!prior) {
-      throw new ApiError(409, 'IDEMPOTENCY_CONFLICT', 'A concurrent request with this Idempotency-Key did not complete; retry');
+      if (err instanceof IdempotencyKeyTaken) {
+        throw new ApiError(409, 'IDEMPOTENCY_CONFLICT', 'A concurrent request with this Idempotency-Key did not complete; retry');
+      }
+      throw err;
     }
     if(opts.beforeReplay)await opts.beforeReplay(prior.body);
     return { status: prior.status, body: prior.body, replay: true };

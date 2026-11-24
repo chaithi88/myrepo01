@@ -1,0 +1,23 @@
+# RUN 2026-11-23 21:22:57 CST probe=tests/security/p2-125s4/p2-125s4-nf22.test.mts driver=pglite expect=fixed target=c776806e prefix=rg_sec_p2125s2 root=/workspace/rideguard-wt-backend-P2-123l/services/cloud-api
+R2[pglite/fixed] opened pglite root=/workspace/rideguard-wt-backend-P2-123l/services/cloud-api
+R2[pglite/fixed] NF22 wins {"D":{"revoke":8,"commit":8},"P":{"revoke":8,"commit":8}} tally {"D delay=revoke+0ms: revoke=200/already_committed commit=200/ok end=consumed":1,"P delay=revoke+0ms: revoke=200/already_committed commit=200/ok end=consumed":1,"D delay=commit+1ms: revoke=200/confirmed commit=409/GRANT_REVOKED end=revoked":1,"P delay=commit+1ms: revoke=200/confirmed commit=409/VISIT_MISMATCH end=revoked":1,"D delay=revoke+2ms: revoke=200/already_committed commit=200/ok end=consumed":1,"P delay=revoke+2ms: revoke=200/already_committed commit=200/ok end=consumed":1,"D delay=commit+4ms: revoke=200/confirmed commit=409/GRANT_REVOKED end=revoked":1,"P delay=commit+4ms: revoke=200/confirmed commit=409/VISIT_MISMATCH end=revoked":1,"D delay=revoke+6ms: revoke=200/already_committed commit=200/ok end=consumed":1,"P delay=revoke+6ms: revoke=200/already_committed commit=200/ok end=consumed":1,"D delay=commit+8ms: revoke=200/confirmed commit=409/GRANT_REVOKED end=revoked":1,"P delay=commit+8ms: revoke=200/confirmed commit=409/VISIT_MISMATCH end=revoked":1,"D delay=revoke+12ms: revoke=200/already_committed commit=200/ok end=consumed":1,"P delay=revoke+12ms: revoke=200/already_committed commit=200/ok end=consumed":1,"D delay=commit+16ms: revoke=200/confirmed commit=409/GRANT_REVOKED end=revoked":1,"P delay=commit+16ms: revoke=200/confirmed commit=409/VISIT_MISMATCH end=revoked":1,"D delay=revoke+24ms: revoke=200/already_committed commit=200/ok end=consumed":1,"P delay=revoke+24ms: revoke=200/already_committed commit=200/ok end=consumed":1,"D delay=commit+0ms: revoke=200/confirmed commit=409/GRANT_REVOKED end=revoked":1,"P delay=commit+0ms: revoke=200/confirmed commit=409/VISIT_MISMATCH end=revoked":1,"D delay=revoke+1ms: revoke=200/already_committed commit=200/ok end=consumed":1,"P delay=revoke+1ms: revoke=200/already_committed commit=200/ok end=consumed":1,"D delay=commit+2ms: revoke=200/confirmed commit=409/GRANT_REVOKED end=revoked":1,"P delay=commit+2ms: revoke=200/confirmed commit=409/VISIT_MISMATCH end=revoked":1,"D delay=revoke+4ms: revoke=200/already_committed commit=200/ok end=consumed":1,"P delay=revoke+4ms: revoke=200/already_committed commit=200/ok end=consumed":1,"D delay=commit+6ms: revoke=200/confirmed commit=409/GRANT_REVOKED end=revoked":1,"P delay=commit+6ms: revoke=200/confirmed commit=409/VISIT_MISMATCH end=revoked":1,"D delay=revoke+8ms: revoke=200/already_committed commit=200/ok end=consumed":1,"P delay=revoke+8ms: revoke=200/already_committed commit=200/ok end=consumed":1,"D delay=commit+12ms: revoke=200/confirmed commit=409/GRANT_REVOKED end=revoked":1,"P delay=commit+12ms: revoke=200/confirmed commit=409/VISIT_MISMATCH end=revoked":1}
+R2[pglite/fixed] NF22 32 commit races: no 5xx, response matches final state, no commit on revoked grant (0 violations) => PASS 
+R2[pglite/fixed] NF22 parent never told 'confirmed' when grant ends consumed (0 lost-update responses) => PASS 
+R2[pglite/fixed] NF22-AU audit rows match the winner (revoked:1 delegation.revoked; consumed:1 release.commit) (0 mismatches) => PASS 
+R2[pglite/fixed] NF22-COVER both winners observed on both routes (D r/c=8/8, P r/c=8/8) => PASS {"D":{"revoke":8,"commit":8},"P":{"revoke":8,"commit":8}}
+▶ P2-125s4 NF-22 races [pglite/fixed]
+  ✔ NF22 revoke vs commit, both routes, both winners (1694.430733ms)
+R2[pglite/fixed] NF22b tally {"D revoke=200/confirmed reserve=409/VISIT_MISMATCH commit=- end=revoked":4,"P revoke=200/confirmed reserve=409/VISIT_MISMATCH commit=- end=revoked":4,"D revoke=200/confirmed reserve=200/ok commit=409/GRANT_REVOKED end=revoked":4,"P revoke=200/confirmed reserve=200/ok commit=409/VISIT_MISMATCH end=revoked":4}
+R2[pglite/fixed] NF22b 16 revoke-vs-reserve races: no 5xx, no commit after a confirmed revoke (0) => PASS 
+R2[pglite/fixed] BAD(0)=[]
+  ✔ NF22b revoke vs reserve (both routes): a reservation on a revoked grant can never commit (525.309652ms)
+✔ P2-125s4 NF-22 races [pglite/fixed] (4144.058001ms)
+ℹ tests 2
+ℹ suites 1
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4402.154358
+# EXIT 0 2026-11-23 21:23:02 CST

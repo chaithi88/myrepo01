@@ -1,0 +1,40 @@
+# RUN 2026-11-23 21:23:14 CST probe=tests/security/p2-125s4/p2-125s4-audit.test.mts driver=sqljs expect=fixed target=c776806e prefix=rg_sec_p2125s2 root=/workspace/rideguard-wt-backend-P2-123l/services/cloud-api
+R2[sqljs/fixed] opened sqljs root=/workspace/rideguard-wt-backend-P2-123l/services/cloud-api
+R2[sqljs/fixed] F commit-time failure => N/A sql.js has no deferred constraint triggers; insert-time failure covers atomicity on sql.js
+R2[sqljs/fixed] F ["delegation.created/insert: 500/INTERNAL state unchanged audit 0->0 tablesChanged=none","  control delegation.created: 201/ok rows(entity)=1","delegation.revoked/insert: 500/INTERNAL state unchanged audit 0->0 tablesChanged=none","  control delegation.revoked: 200/ok rows(entity)=1","delegation.expired/insert: 500/INTERNAL state unchanged audit 0->0 tablesChanged=none","  control delegation.expired: 200/ok rows(entity)=1","release.reserve/insert: 500/INTERNAL state unchanged audit 0->0 tablesChanged=none","  control release.reserve: 200/ok rows(entity)=1","release.commit/insert: 500/INTERNAL state unchanged audit 0->0 tablesChanged=none","  control release.commit: 200/ok rows(entity)=1","guardian_invitation.expired/insert: 500/INTERNAL state unchanged audit 0->0 tablesChanged=none","  control guardian_invitation.expired: 200/ok rows(entity)=1"]
+R2[sqljs/fixed] F forced audit failure (insert) leaves state, audit and every table unchanged; unforced writes exactly 1 row (0 violations) => PASS 
+▶ P2-125s4 AU audit recheck [sqljs/fixed]
+  ✔ F forced failure: no state change without its audit row, no orphan audit row (6 events) (121.694051ms)
+R2[sqljs/fixed] X {"X1":[1,1,1],"X2":["200/200/200/200:11111","200/200/200/200:11111","200/200/200/200:11111"],"X3":["200/ok,409/NOT_ACTIVE,409/NOT_ACTIVE,409/NOT_ACTIVE rows=1","200/ok,409/NOT_ACTIVE,409/NOT_ACTIVE,409/NOT_ACTIVE rows=1","200/ok,409/NOT_ACTIVE,409/NOT_ACTIVE,409/NOT_ACTIVE rows=1"],"X4":"409/NOT_ACTIVE end=active/v1 expiredRows=0 revokedRows=0","X4b":"after GET 200/ok state=expired expiredRows=1","X5":"create 201/ok replay 409/IDEMPOTENCY_KEY_REUSE rows=1","X6":"reserve 200/ok/200/ok rows=1; commit 200/ok/200/ok rows=1"}
+R2[sqljs/fixed] X exactly-one-row gates under concurrency and replay (0 violations) => PASS 
+  ✔ X exactly-one-row gates and concurrency (74.621984ms)
+R2[sqljs/fixed] R ["revoke wrong version: 409/VERSION_CONFLICT audit +0","revoke other guardian: 404/NOT_FOUND audit +0","revoke empty reason: 422/VALIDATION audit +0","revoke 501-char reason: 422/VALIDATION audit +0","create no consent: 422/CONSENT_REQUIRED audit +0","reserve stale revision: 409/STALE_AUTHORIZATION audit +0","commit unknown reservation: 404/RESERVATION_UNKNOWN audit +0","commit on revoked grant: 409/GRANT_REVOKED audit +0","revoke already revoked: 409/NOT_ACTIVE audit +0","revoke after commit: 200/ok already_committed audit +0"]
+R2[sqljs/fixed] R refusals and already_committed write no audit row (0) => PASS 
+  ✔ R refusals write no audit row (32.287034ms)
+R2[sqljs/fixed] C11 reserve UPPER studentId refused 409/STUDENT_MISMATCH (no audit possible) => PASS 
+R2[sqljs/fixed] RR revoke reason stored trimmed verbatim, actor = revoking guardian (revoke 200/ok stored reason "Custody order: S4MARK60545a2f not allowed, call 555-0100" (trimmed=true) actor=revoking guardian) => PASS revoke 200/ok stored reason "Custody order: S4MARK60545a2f not allowed, call 555-0100" (trimmed=true) actor=revoking guardian
+R2[sqljs/fixed] C9 revoke free-text reason not exposed to non-school_admin readers (Q-AUD-READ / P2-120f C9, policy OPEN) (GET /v1/audit-events as rcc_operator -> 200/ok; revoke reason text visible=true) => FINDING GET /v1/audit-events as rcc_operator -> 200/ok; revoke reason text visible=true
+R2[sqljs/fixed] C/RR {"C1":"reserve UPPER studentId refused 409/STUDENT_MISMATCH (no audit possible)","C1b":"control: reserve lowercase studentId -> 200/ok","C2":"create UPPER studentId -> 403/RELATIONSHIP_REQUIRED","RR1":"revoke 200/ok stored reason \"Custody order: S4MARK60545a2f not allowed, call 555-0100\" (trimmed=true) actor=revoking guardian","RR2":"500-char reason -> 200/ok stored len=500","RR3":"GET /v1/audit-events as rcc_operator -> 200/ok; revoke reason text visible=true"}
+R2[sqljs/fixed] P rows by action {"delegation.created":2,"delegation.revoked":7,"delegation.expired":5,"release.reserve":7,"release.commit":3,"guardian_invitation.expired":19}
+R2[sqljs/fixed] P 43 audit rows: exact catalog key sets, no forbidden key (catalog 26 + widened 13), no name/contact/token/hash/note value, system actor + fixed reasons (0) => PASS  seen={"delegation.created":2,"delegation.revoked":7,"delegation.expired":5,"release.reserve":7,"release.commit":3,"guardian_invitation.expired":19}
+R2[sqljs/fixed] BAD(0)=[]
+R2[sqljs/fixed] FINDINGS(1) exit 3 = known open finding(s), not a regression: ["C9 revoke free-text reason not exposed to non-school_admin readers (Q-AUD-READ / P2-120f C9, policy OPEN) (GET /v1/audit-events as rcc_operator -> 200/ok; revoke reason text visible=true): GET /v1/audit-events as rcc_operator -> 200/ok; revoke reason text visible=true"]
+  ✔ C/RR canonical ids and revoke reason handling (18.960507ms)
+  ✔ P payload field-by-field (all rows of the 6 actions written by this probe) (1.684816ms)
+✔ P2-125s4 AU audit recheck [sqljs/fixed] (376.01697ms)
+✖ tests/security/p2-125s4/p2-125s4-audit.test.mts (662.976534ms)
+ℹ tests 6
+ℹ suites 1
+ℹ pass 5
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 669.002299
+
+✖ failing tests:
+
+test at tests/security/p2-125s4/p2-125s4-audit.test.mts:1:1
+✖ tests/security/p2-125s4/p2-125s4-audit.test.mts (662.976534ms)
+  'test failed'
+# EXIT 1 2026-11-23 21:23:15 CST
