@@ -26,6 +26,13 @@ import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
 import { TEST_DRIVERS, openTestDb } from './helpers/testDrivers.js';
+import { SEED_SCHOOL_DATE } from '../src/db/seed.js';
+
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
 
 if (process.env.RG_TEST_TCP_PG === '1' && !TEST_DRIVERS.includes('pg')) {
   throw new Error('P2-110: RG_TEST_TCP_PG=1 but pg is not in TEST_DRIVERS (no silent fallback)');
@@ -126,9 +133,9 @@ for (const driver of TEST_DRIVERS) {
 
     const body = (name: string) => ({
       studentId: IDS.studentJordan,
-      schoolDate: '2026-12-01',
-      windowStart: '2026-12-01T21:00:00.000Z',
-      windowEnd: '2099-12-01T21:40:00.000Z',
+      schoolDate: schoolDateOffset(1),
+      windowStart: `${schoolDateOffset(1)}T21:00:00.000Z`,
+      windowEnd: '2099-12-01T21:40:00.000Z' /* KEEP: far-future window end, not a session schoolDate */,
       delegateName: name,
       delegateContact: '+15555551100',
       consentAcknowledged: true,

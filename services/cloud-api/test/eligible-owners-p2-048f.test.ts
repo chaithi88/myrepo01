@@ -13,11 +13,17 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import { openCloudDb, type DbClient } from '../src/db/client.js';
-import { seedSyntheticFixture } from '../src/db/seed.js';
+import {seedSyntheticFixture, SEED_SCHOOL_DATE} from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
 import { TEST_DRIVERS, openTestDb } from './helpers/testDrivers.js';
+
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
 
 const require = createRequire(import.meta.url);
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -113,7 +119,7 @@ for (const driver of TEST_DRIVERS) {
       dateSeq += 1;
       const create = await inject('POST', '/v1/sessions', ADMIN, {
         schoolId: IDS.schoolOak,
-        schoolDate: `2027-04-${String(dateSeq).padStart(2, '0')}`,
+        schoolDate: schoolDateOffset(dateSeq),
         mode: 'STANDARD',
         policyRevision: 1,
       });

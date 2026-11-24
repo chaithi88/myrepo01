@@ -23,6 +23,13 @@ import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
 import { TEST_DRIVERS, openTestDb } from './helpers/testDrivers.js';
 import { contractErrors } from './helpers/contractSchema.js';
+import { SEED_SCHOOL_DATE } from '../src/db/seed.js';
+
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
 
 const ADMIN = '33333333-3333-4333-8333-33333334f103'; // test-local school_admin (creates/starts sessions)
 const RCC = IDS.userOakRcc;
@@ -65,7 +72,7 @@ for (const driver of TEST_DRIVERS) {
 
     async function lockedBatch(opts: { disassociated?: boolean } = {}): Promise<{ bid: string; sid: string }> {
       dateSeq += 1;
-      const c = await post('/v1/sessions', ADMIN, { schoolId: IDS.schoolOak, schoolDate: `2027-04-${String(dateSeq).padStart(2, '0')}`, mode: 'STANDARD', policyRevision: 1 });
+      const c = await post('/v1/sessions', ADMIN, { schoolId: IDS.schoolOak, schoolDate: schoolDateOffset(dateSeq), mode: 'STANDARD', policyRevision: 1 });
       assert.equal(c.statusCode, 201, c.body);
       const sid = c.json().sessionId as string;
       const s = await post(`/v1/sessions/${sid}/start`, ADMIN, { expectedVersion: 1 });

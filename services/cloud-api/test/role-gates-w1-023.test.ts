@@ -7,11 +7,17 @@ import {randomUUID} from 'node:crypto';
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { openCloudDb, type DbClient } from '../src/db/client.js';
-import { seedSyntheticFixture } from '../src/db/seed.js';
+import {seedSyntheticFixture, SEED_SCHOOL_DATE} from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import type { FastifyInstance } from 'fastify';
 import { authHeaders } from './helpers/authHeaders.js';
+
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
 
 let db: DbClient;
 let app: FastifyInstance;
@@ -150,7 +156,7 @@ describe('TASK-W1-023 / SEC-001 role gates', () => {
       idem: 'w023-class-sess',
       body: {
         schoolId: IDS.schoolOak,
-        schoolDate: '2026-10-10',
+        schoolDate: schoolDateOffset(1),
         mode: 'STANDARD',
         policyRevision: 1,
       },
@@ -160,7 +166,7 @@ describe('TASK-W1-023 / SEC-001 role gates', () => {
   });
 
   it('classroom_staff denied visit create / batch lock', async () => {
-    const sessionId = await openSession('2026-10-11', 'w023-class-ops');
+    const sessionId = await openSession(schoolDateOffset(2), 'w023-class-ops');
     const visit = await inject('POST', '/v1/visits', {
       actorId: IDS.userOakTeacher,
       schoolId: IDS.schoolOak,
@@ -205,7 +211,7 @@ describe('TASK-W1-023 / SEC-001 role gates', () => {
   });
 
   it('classroom_staff denied handoff and confirm-physical-handoff', async () => {
-    const sessionId = await openSession('2026-10-12', 'w023-class-hand');
+    const sessionId = await openSession(schoolDateOffset(3), 'w023-class-hand');
     const staged = await stageDismissal(sessionId, IDS.studentAlice, 'w023-class-hand');
     await inject('POST', `/v1/dismissals/${staged.dismissalId}/acknowledge-staging`, {
       actorId: IDS.userOakTeacher,
@@ -244,7 +250,7 @@ describe('TASK-W1-023 / SEC-001 role gates', () => {
   });
 
   it('classroom_staff and rcc_operator denied Enhanced verification write', async () => {
-    const sessionId = await openSession('2026-10-13', 'w023-ver', 'ENHANCED_SECURITY');
+    const sessionId = await openSession(schoolDateOffset(4), 'w023-ver', 'ENHANCED_SECURITY');
     const visitRes = await inject('POST', '/v1/visits', {
       actorId: IDS.userOakRcc,
       schoolId: IDS.schoolOak,
@@ -302,7 +308,7 @@ describe('TASK-W1-023 / SEC-001 role gates', () => {
       idem: 'w023-admin-create',
       body: {
         schoolId: IDS.schoolOak,
-        schoolDate: '2026-10-14',
+        schoolDate: schoolDateOffset(5),
         mode: 'STANDARD',
         policyRevision: 1,
       },
@@ -342,7 +348,7 @@ describe('TASK-W1-023 / SEC-001 role gates', () => {
   });
 
   it('classroom can ack/ready; RCC cannot ack staging', async () => {
-    const sessionId = await openSession('2026-10-15', 'w023-ack');
+    const sessionId = await openSession(schoolDateOffset(6), 'w023-ack');
     const staged = await stageDismissal(sessionId, IDS.studentAlice, 'w023-ack');
     const rccAck = await inject('POST', `/v1/dismissals/${staged.dismissalId}/acknowledge-staging`, {
       actorId: IDS.userOakRcc,
@@ -369,7 +375,7 @@ describe('TASK-W1-023 / SEC-001 role gates', () => {
       idem: 'w023-xschool',
       body: {
         schoolId: IDS.schoolPine,
-        schoolDate: '2026-10-16',
+        schoolDate: schoolDateOffset(7),
         mode: 'STANDARD',
         policyRevision: 1,
       },
@@ -379,7 +385,7 @@ describe('TASK-W1-023 / SEC-001 role gates', () => {
   });
 
   it('classroom denied dismissal hold/retain', async () => {
-    const sessionId = await openSession('2026-10-17', 'w023-hold');
+    const sessionId = await openSession(schoolDateOffset(8), 'w023-hold');
     const staged = await stageDismissal(sessionId, IDS.studentBob, 'w023-hold');
     const hold = await inject('POST', `/v1/dismissals/${staged.dismissalId}/hold`, {
       actorId: IDS.userOakTeacher,

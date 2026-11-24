@@ -6,11 +6,17 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { openCloudDb, type DbClient } from '../src/db/client.js';
-import { seedSyntheticFixture } from '../src/db/seed.js';
+import {seedSyntheticFixture, SEED_SCHOOL_DATE} from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import type { FastifyInstance } from 'fastify';
 import { mintTestToken } from './helpers/authHeaders.js';
+
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
 
 const UNASSIGNED_STAFF = '33333333-3333-4333-8333-333333333398';
 const STUDENT_ROOM_202 = '44444444-4444-4444-8444-444444444491';
@@ -163,7 +169,7 @@ describe('TASK-P2-030a classroom assignment', () => {
 
   it('classroom staff dismissal list and snapshot stay on the one assigned room', async () => {
     await resetTeacherToRoom101();
-    const sessionId = await openSession('2026-10-21', 'p2030a-one');
+    const sessionId = await openSession(schoolDateOffset(1), 'p2030a-one');
     await queueStudents(sessionId, [IDS.studentAlice, STUDENT_ROOM_202, STUDENT_NO_ROOM], 'p2030a-one-visit');
 
     const list = await inject('GET', `/v1/dismissals?sessionId=${sessionId}`, {
@@ -206,7 +212,7 @@ describe('TASK-P2-030a classroom assignment', () => {
         'room-202',
       ],
     );
-    const sessionId = await openSession('2026-10-22', 'p2030a-switch');
+    const sessionId = await openSession(schoolDateOffset(2), 'p2030a-switch');
     await queueStudents(sessionId, [IDS.studentAlice], 'p2030a-switch-a');
     await queueStudents(sessionId, [STUDENT_ROOM_202], 'p2030a-switch-b');
 
@@ -268,7 +274,7 @@ describe('TASK-P2-030a classroom assignment', () => {
 
   it('unauthorized classroom and cross-school fail closed', async () => {
     await resetTeacherToRoom101();
-    const sessionId = await openSession('2026-10-23', 'p2030a-deny');
+    const sessionId = await openSession(schoolDateOffset(3), 'p2030a-deny');
     await queueStudents(sessionId, [STUDENT_ROOM_303, IDS.studentAlice], 'p2030a-deny-visit');
 
     const denied = await inject('GET', `/v1/dismissals?sessionId=${sessionId}&classroomId=room-303`, {
@@ -317,7 +323,7 @@ describe('TASK-P2-030a classroom assignment', () => {
     assert.equal(crossHeader.statusCode, 403, crossHeader.body);
     assert.equal(crossHeader.json().code, 'CROSS_SCHOOL_DENIED');
 
-    const pineSession = await openSession('2026-10-24', 'p2030a-pine', IDS.userPineRcc, IDS.schoolPine);
+    const pineSession = await openSession(schoolDateOffset(4), 'p2030a-pine', IDS.userPineRcc, IDS.schoolPine);
     const crossSnap = await inject('GET', `/v1/sessions/${pineSession}/snapshot`, {
       actorId: IDS.userOakTeacher,
       schoolId: IDS.schoolOak,
@@ -343,7 +349,7 @@ describe('TASK-P2-030a classroom assignment', () => {
   });
 
   it('broader role still receives school dismissals, each with classroomId', async () => {
-    const sessionId = await openSession('2026-10-25', 'p2030a-rcc');
+    const sessionId = await openSession(schoolDateOffset(5), 'p2030a-rcc');
     await queueStudents(sessionId, [IDS.studentAlice, STUDENT_ROOM_202], 'p2030a-rcc-visit');
     const list = await inject('GET', `/v1/dismissals?sessionId=${sessionId}`, {
       actorId: IDS.userOakRcc,

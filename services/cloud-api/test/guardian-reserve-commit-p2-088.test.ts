@@ -18,6 +18,12 @@ import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
 
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
 type Driver = 'sqljs' | 'pglite' | 'pg';
 const drivers: Driver[] = (process.env.RG_P2088_DRIVERS ?? 'sqljs,pglite')
   .split(',')
@@ -242,7 +248,7 @@ for (const driver of drivers) {
     it('Q-E: VISIT_MISMATCH precedes DELEGATION_DATE_MISMATCH; date check only for a recorded delegate party', async () => {
       const creator = await newGuardian();
       const badDate = await newDelegation(creator);
-      await db.run(`UPDATE delegation SET school_date = '2000-01-01' WHERE id = ?`, [badDate]);
+      await db.run(`UPDATE delegation SET school_date = '2000-01-01' /* KEEP: expired/invalid sentinel, not a live session date */ WHERE id = ?`, [badDate]);
       // No recorded party (the wrong-date delegation is not on this visit) → VISIT_MISMATCH, not date.
       const v1 = await newVisit();
       await newDismissal(IDS.sessionOakEnhanced, v1);
@@ -256,7 +262,7 @@ for (const driver of drivers) {
       const b2 = await snapshot();
       await rejected(await vReserve(v2), 409, 'DELEGATION_DATE_MISMATCH', b2, 'delegate date');
       // Guardian party in a session whose date differs from any delegation → no date check → 200.
-      const other = await newSession('ENHANCED_SECURITY', '2026-12-01');
+      const other = await newSession('ENHANCED_SECURITY', schoolDateOffset(1));
       const v3 = await newVisit(other);
       await arrive(v3, creator);
       const r = await vReserve(v3, { sessionId: other });
@@ -274,7 +280,7 @@ for (const driver of drivers) {
       const { visit } = await guardianReady();
       const before = await snapshot();
       await rejected(await vReserve(visit, {}, IDS.studentAlice), 409, 'VISIT_MISMATCH', before, 'other student');
-      const other = await newSession('ENHANCED_SECURITY','2026-12-02');
+      const other = await newSession('ENHANCED_SECURITY', schoolDateOffset(2));
       const ov = await newVisit(other);
       const b2 = await snapshot();
       await rejected(await vReserve(ov), 409, 'VISIT_SESSION_MISMATCH', b2, 'other session');
@@ -282,7 +288,7 @@ for (const driver of drivers) {
       await rejected(await vReserve('not-a-uuid'), 404, 'NOT_FOUND', b2, 'non-UUID visit');
     });
     it('D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION', async () => {
-      const std = await newSession('STANDARD', '2026-11-05');
+      const std = await newSession('STANDARD', schoolDateOffset(3));
       const visit = await newVisit(std);
       const before = await snapshot();
       await rejected(await vReserve(visit, { sessionId: std }), 409, 'MODE_NOT_ENHANCED', before, 'standard');
@@ -327,7 +333,7 @@ for (const driver of drivers) {
     it('D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written', async () => {
       const { visit } = await guardianReady();
       const r = await vReserve(visit);
-      await db.run(`UPDATE release_reservation SET expires_at = ? WHERE id = ?`, ['2000-01-01T00:00:00.000Z', String(r.json().reservationId)]);
+      await db.run(`UPDATE release_reservation SET expires_at = ? WHERE id = ?`, ['2000-01-01T00:00:00.000Z' /* KEEP: expired reservation sentinel */, String(r.json().reservationId)]);
       const before = await snapshot();
       await rejected(await rCommit(String(r.json().reservationId)), 409, 'RESERVATION_EXPIRED', before, 'expired');
     });

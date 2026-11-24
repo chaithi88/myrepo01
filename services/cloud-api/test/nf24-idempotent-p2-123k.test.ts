@@ -15,6 +15,12 @@ import { SEED_SCHOOL_DATE } from '../src/db/seed.js';
 import { authHeaders } from './helpers/authHeaders.js';
 import { TEST_DRIVERS, openTestDb } from './helpers/testDrivers.js';
 
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
 const ADMIN = IDS.userOakAdmin;
 const G = IDS.userOakGuardianAvery;
 const OAK = IDS.schoolOak;
@@ -42,7 +48,7 @@ for (const driver of TEST_DRIVERS) {
       Number((await db.get<{ c: number }>(sql, params as never[]))?.c ?? 0);
     const nextDate = () => {
       dateN += 1;
-      return `2028-08-${String(dateN).padStart(2, '0')}`;
+      return schoolDateOffset(dateN);
     };
 
     async function raceCreate(label: string, url: string, actor: string, body: object, rowSql: string, rowParams: unknown[]) {

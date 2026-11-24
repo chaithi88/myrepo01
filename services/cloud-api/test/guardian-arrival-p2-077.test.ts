@@ -13,6 +13,12 @@ import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
 
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
 const U = (n: string) => `33333333-3333-4333-8333-3333330770${n}`;
 const PICKUP = U('01');
 const VERIFIER = U('02');
@@ -58,14 +64,14 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       await db.run(
         `INSERT INTO guardian_student_relationship (id, tenant_id, school_id, guardian_user_id, student_id, source, ${permsCol}, effective_from, effective_to, restriction_ref)
          VALUES (?, ?, ?, ?, ?, 'school_roster', ?, ?, ?, ?)`,
-        [randomUUID(), IDS.tenant, IDS.schoolOak, guardian, student, permVal(['view_today']), opts.from ?? '2026-09-01T00:00:00.000Z', opts.to ?? null, opts.restriction ?? null],
+        [randomUUID(), IDS.tenant, IDS.schoolOak, guardian, student, permVal(['view_today']), opts.from ?? '2026-09-01T00:00:00.000Z' /* KEEP: relationship effective_from, not a session schoolDate */, opts.to ?? null, opts.restriction ?? null],
       );
     }
     async function newSession(status = 'active', school = IDS.schoolOak, mode = 'ENHANCED_SECURITY') {
       const id = randomUUID();
       await db.run(
         `INSERT INTO dismissal_session (id, tenant_id, school_id, school_date, mode, policy_revision, status, version) VALUES (?, ?, ?, ?, ?, 1, ?, 1)`,
-        [id, IDS.tenant, school, mode === 'STANDARD' ? '2026-12-20' : SEED_SCHOOL_DATE, mode, status],
+        [id, IDS.tenant, school, mode === 'STANDARD' ? schoolDateOffset(1) : SEED_SCHOOL_DATE, mode, status],
       );
       return id;
     }
@@ -117,7 +123,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       await insertUser(G2, []);
       await insertUser(G_EXPIRED, []);
       await insertRel(G2, IDS.studentJordan);
-      await insertRel(G_EXPIRED, IDS.studentJordan, { from: '2026-01-01T00:00:00.000Z', to: '2026-02-01T00:00:00.000Z' });
+      await insertRel(G_EXPIRED, IDS.studentJordan, { from: '2026-01-01T00:00:00.000Z' /* KEEP: relationship effective_from, not a session schoolDate */, to: '2026-02-01T00:00:00.000Z' /* KEEP: relationship interval bound, not a session schoolDate */ });
       app = await buildApp(db);
       await app.ready();
     });

@@ -17,6 +17,13 @@ import { completeIdempotent } from '../src/services/idempotency.js';
 import { stripDelegationClaimTokens } from '../src/db/cleanup/stripDelegationClaimTokens.js';
 import { authHeaders } from './helpers/authHeaders.js';
 import { TEST_DRIVERS, openTestDb } from './helpers/testDrivers.js';
+import { SEED_SCHOOL_DATE } from '../src/db/seed.js';
+
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
 
 const ROUTE = 'POST /v1/delegations';
 const GUARDIAN = IDS.userOakGuardianAvery;
@@ -43,7 +50,7 @@ for (const driver of TEST_DRIVERS) {
 
     it('dry run counts, apply strips only claimToken, re-run changes 0, replay and claim still work', async () => {
       const reqBody = {
-        studentId: IDS.studentJordan, schoolDate: '2026-12-01', windowStart: '2026-12-01T21:00:00.000Z', windowEnd: '2099-12-01T21:40:00.000Z',
+        studentId: IDS.studentJordan, schoolDate: schoolDateOffset(1), windowStart: `${schoolDateOffset(1)}T21:00:00.000Z`, windowEnd: '2099-12-01T21:40:00.000Z' /* KEEP: far-future window end, not a session schoolDate */,
         delegateName: `P2105b legacy ${randomUUID().slice(0, 8)}`, delegateContact: '+15555551051', consentAcknowledged: true,
       };
       const created = await app.inject({ method: 'POST', url: '/v1/delegations', headers: authHeaders(GUARDIAN, IDS.schoolOak, randomUUID()), payload: reqBody });

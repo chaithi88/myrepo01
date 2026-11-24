@@ -15,10 +15,16 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { openCloudDb, type DbClient } from '../src/db/client.js';
-import { seedSyntheticFixture } from '../src/db/seed.js';
+import {seedSyntheticFixture, SEED_SCHOOL_DATE} from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
+
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
 
 type Driver = 'sqljs' | 'pglite' | 'pg';
 const drivers: Driver[] = (process.env.RG_P2099_DRIVERS ?? 'sqljs,pglite')
@@ -40,7 +46,7 @@ for (const driver of drivers) {
 
     async function newSession(): Promise<string> {
       dateSeq += 1;
-      const c = await post('/v1/sessions', ADMIN, { schoolId: IDS.schoolOak, schoolDate: `2027-03-${String(dateSeq).padStart(2, '0')}`, mode: 'STANDARD', policyRevision: 1 });
+      const c = await post('/v1/sessions', ADMIN, { schoolId: IDS.schoolOak, schoolDate: schoolDateOffset(dateSeq), mode: 'STANDARD', policyRevision: 1 });
       assert.equal(c.statusCode, 201, c.body);
       const sid = c.json().sessionId as string;
       const s = await post(`/v1/sessions/${sid}/start`, ADMIN, { expectedVersion: 1 });

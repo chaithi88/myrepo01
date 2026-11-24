@@ -22,6 +22,12 @@ import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
 import { TEST_DRIVERS, openTestDb } from './helpers/testDrivers.js';
 
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
 let gSeq = 0x10;
 const newUserId = () => `33333333-3333-4333-8333-3333330860${(gSeq++).toString(16).padStart(2, '0')}`;
 const hash = (t: string) => createHash('sha256').update(t).digest('hex');
@@ -132,8 +138,8 @@ for (const driver of TEST_DRIVERS) {
       db = await openTestDb(driver);
       app = await buildApp(db);
       await app.ready();
-      stdSession = await newSession('STANDARD', '2026-11-02');
-      otherSession = await newSession('STANDARD', '2026-11-03');
+      stdSession = await newSession('STANDARD', schoolDateOffset(1));
+      otherSession = await newSession('STANDARD', schoolDateOffset(2));
     });
     after(async () => {
       await app.close();

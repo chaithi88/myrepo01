@@ -6,12 +6,18 @@ import {randomUUID} from 'node:crypto';
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { openCloudDb, type DbClient } from '../src/db/client.js';
-import { seedSyntheticFixture } from '../src/db/seed.js';
+import {seedSyntheticFixture, SEED_SCHOOL_DATE} from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { loadFixtureObservations } from '../src/util/fixtureReplay.js';
 import type { FastifyInstance } from 'fastify';
 import { authHeaders } from './helpers/authHeaders.js';
+
+/** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
+function schoolDateOffset(days: number): string {
+  const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
 
 let db: DbClient;
 let app: FastifyInstance;
@@ -77,7 +83,7 @@ after(async () => {
 
 describe('W1-006 observation ingest + Enhanced verification (SIMULATED)', () => {
   it('Edge-shaped LPR observation matches seeded plate → persisted + visit detected', async () => {
-    const sessionId = await startStandardSession('2026-09-24', 'w106-match');
+    const sessionId = await startStandardSession(schoolDateOffset(1), 'w106-match');
     const res = await inject('POST', '/v1/observations', {
       actorId: IDS.userOakRcc,
       schoolId: IDS.schoolOak,
@@ -86,8 +92,8 @@ describe('W1-006 observation ingest + Enhanced verification (SIMULATED)', () => 
         // session via X-Session-Id (Edge host supply path)
         deviceId: 'sim-lpr-p1p2',
         deviceSequence: 100,
-        observedAt: '2026-09-24T21:00:00.000Z',
-        receivedAt: '2026-09-24T21:00:00.050Z',
+        observedAt: `${schoolDateOffset(1)}T21:00:00.000Z`,
+        receivedAt: `${schoolDateOffset(1)}T21:00:00.050Z`,
         laneId: 'L1',
         observationType: 'lpr',
         plateNormalized: 'SYN001',
@@ -132,7 +138,7 @@ describe('W1-006 observation ingest + Enhanced verification (SIMULATED)', () => 
   });
 
   it('RFID credential match creates/links visit (not driver authorization)', async () => {
-    const sessionId = await startStandardSession('2026-09-25', 'w106-rfid');
+    const sessionId = await startStandardSession(schoolDateOffset(2), 'w106-rfid');
     const res = await inject('POST', '/v1/observations', {
       actorId: IDS.userOakRcc,
       schoolId: IDS.schoolOak,
@@ -141,7 +147,7 @@ describe('W1-006 observation ingest + Enhanced verification (SIMULATED)', () => 
         sessionId,
         deviceId: 'sim-rfid-p1p2',
         deviceSequence: 200,
-        observedAt: '2026-09-25T21:00:00.000Z',
+        observedAt: `${schoolDateOffset(2)}T21:00:00.000Z`,
         laneId: 'L1',
         observationType: 'rfid',
         credentialRef: 'TAG-OAK-001',
@@ -157,12 +163,12 @@ describe('W1-006 observation ingest + Enhanced verification (SIMULATED)', () => 
   });
 
   it('duplicate deviceId+deviceSequence returns duplicate:true same receipt', async () => {
-    const sessionId = await startStandardSession('2026-09-26', 'w106-dup');
+    const sessionId = await startStandardSession(schoolDateOffset(3), 'w106-dup');
     const payload = {
       sessionId,
       deviceId: 'sim-lpr-p1p2',
       deviceSequence: 42,
-      observedAt: '2026-09-26T21:00:00.000Z',
+      observedAt: `${schoolDateOffset(3)}T21:00:00.000Z`,
       laneId: 'L1',
       observationType: 'lpr',
       plateNormalized: 'SYN001',
@@ -191,7 +197,7 @@ describe('W1-006 observation ingest + Enhanced verification (SIMULATED)', () => 
   });
 
   it('cross-school denial on observation ingest', async () => {
-    const sessionId = await startStandardSession('2026-09-27', 'w106-xschool');
+    const sessionId = await startStandardSession(schoolDateOffset(4), 'w106-xschool');
     const res = await inject('POST', '/v1/observations', {
       actorId: IDS.userPineRcc,
       schoolId: IDS.schoolPine,
@@ -200,7 +206,7 @@ describe('W1-006 observation ingest + Enhanced verification (SIMULATED)', () => 
         sessionId, // Oak session id — Pine actor must not access
         deviceId: 'sim-lpr-p1p2',
         deviceSequence: 1,
-        observedAt: '2026-09-27T21:00:00.000Z',
+        observedAt: `${schoolDateOffset(4)}T21:00:00.000Z`,
         laneId: 'L1',
         observationType: 'lpr',
         plateNormalized: 'SYN001',
@@ -212,7 +218,7 @@ describe('W1-006 observation ingest + Enhanced verification (SIMULATED)', () => 
   });
 
   it('replays Edge duplicate-reads fixture through batch ingest (SIMULATED)', async () => {
-    const sessionId = await startStandardSession('2026-09-28', 'w106-fixture-dup');
+    const sessionId = await startStandardSession(schoolDateOffset(5), 'w106-fixture-dup');
     const observations = loadFixtureObservations('duplicate-reads.json', sessionId);
     assert.ok(observations.length >= 4);
     const res = await inject('POST', '/v1/observations/batch', {
@@ -233,7 +239,7 @@ describe('W1-006 observation ingest + Enhanced verification (SIMULATED)', () => 
   });
 
   it('identification-conflict fixture: mismatch flagged, never auto-authorizes release', async () => {
-    const sessionId = await startStandardSession('2026-09-29', 'w106-conflict');
+    const sessionId = await startStandardSession(schoolDateOffset(6), 'w106-conflict');
     const observations = loadFixtureObservations('identification-conflict.json', sessionId);
     const res = await inject('POST', '/v1/observations/batch', {
       actorId: IDS.userOakRcc,
@@ -276,7 +282,7 @@ describe('W1-006 observation ingest + Enhanced verification (SIMULATED)', () => 
 
   it('Enhanced verification write passes the verification gate (handoff then needs a commit, P2-086); Standard rejects verification write', async () => {
     // Standard session rejects verification write
-    const stdSession = await startStandardSession('2026-09-30', 'w106-ver-std');
+    const stdSession = await startStandardSession(schoolDateOffset(7), 'w106-ver-std');
     const stdVisit = await inject('POST', '/v1/visits', {
       actorId: IDS.userOakRcc,
       schoolId: IDS.schoolOak,
@@ -313,7 +319,7 @@ describe('W1-006 observation ingest + Enhanced verification (SIMULATED)', () => 
       idem: 'w106-ver-enh-create',
       body: {
         schoolId: IDS.schoolOak,
-        schoolDate: '2026-10-01',
+        schoolDate: schoolDateOffset(8),
         mode: 'ENHANCED_SECURITY',
         policyRevision: 1,
       },
@@ -341,7 +347,7 @@ describe('W1-006 observation ingest + Enhanced verification (SIMULATED)', () => 
 
     // NF-14: the positive observation/verification probe needs a real recorded pickup person.
     const pc=db.driver==='sqljs'?'permissions_json':'permissions';
-    await db.run(`INSERT INTO guardian_student_relationship(id,tenant_id,school_id,guardian_user_id,student_id,source,${pc},effective_from) VALUES (?,?,?,?,?,'school_roster',?,'2026-01-01T00:00:00.000Z')`,[randomUUID(),IDS.tenant,IDS.schoolOak,IDS.userOakGuardianAvery,IDS.studentAlice,db.driver==='sqljs'?JSON.stringify(['view_today','create_delegation']):['view_today','create_delegation']]);
+    await db.run(`INSERT INTO guardian_student_relationship(id,tenant_id,school_id,guardian_user_id,student_id,source,${pc},effective_from) VALUES (?,?,?,?,?,'school_roster',?,'2026-01-01T00:00:00.000Z' /* KEEP: relationship effective_from, not a session schoolDate */)`,[randomUUID(),IDS.tenant,IDS.schoolOak,IDS.userOakGuardianAvery,IDS.studentAlice,db.driver==='sqljs'?JSON.stringify(['view_today','create_delegation']):['view_today','create_delegation']]);
     const arrival=await inject('POST',`/v1/visits/${visitId}/guardian-arrival`,{actorId:IDS.userOakVerifier,schoolId:IDS.schoolOak,idem:'w106-record-person',body:{studentId:IDS.studentAlice,guardianUserId:IDS.userOakGuardianAvery}});
     assert.equal(arrival.statusCode,200,arrival.body);
     const ver = await inject('POST', `/v1/visits/${visitId}/driver-verifications`, {
@@ -414,7 +420,7 @@ describe('W1-006 observation ingest + Enhanced verification (SIMULATED)', () => 
       body: {
         deviceId: 'sim-lpr-p1p2',
         deviceSequence: 999,
-        observedAt: '2026-09-24T21:00:00.000Z',
+        observedAt: `${schoolDateOffset(1)}T21:00:00.000Z`,
         laneId: 'L1',
         observationType: 'lpr',
         plateNormalized: 'SYN001',
