@@ -1,0 +1,28 @@
+# RUN 2026-11-23 21:22:27 CST probe=tests/security/p2-125s-r2-p2123e-races.test.mts driver=pglite expect=fixed target=c776806e prefix=rg_sec_p2125s root=/workspace/rideguard-wt-backend-P2-123l/services/cloud-api
+R2[pglite/fixed] opened pglite root=/workspace/rideguard-wt-backend-P2-123l/services/cloud-api
+R2[pglite/fixed] P2123eRace rtcfirst2 (RTC FIRST, 24x2): no 2xx after RTC, all 403, no 5xx/40P01/hang, losers write nothing: all rounds hold outcomes={"rtc=200 verify201=0 verify403=1 other=0":24} barrier={"releasedWhileRtcResponseOutstanding=no":24} => PASS 
+▶ P2-125s P2-123e return-to-class-first races (pglite, fixed) N2=24 N3=12
+  ✔ forced RTC-first 24x2 (2530.137359ms)
+R2[pglite/fixed] P2123eRace rtcfirst3 (RTC FIRST, 12x3): no 2xx after RTC, all 403, no 5xx/40P01/hang, losers write nothing: all rounds hold outcomes={"rtc=200 verify201=0 verify403=2 other=0":12} barrier={"releasedWhileRtcResponseOutstanding=no":12} => PASS 
+  ✔ forced RTC-first 12x3 (1210.186608ms)
+R2[pglite/fixed] P2123eRace mixed2 (unforced, 24x2): no 5xx/40P01/hang, writes == accepted verifies, end state returned: all rounds hold outcomes={"rtc=200 verify201=0 verify403=1 other=0":15,"rtc=200 verify201=1 verify403=0 other=0":9}  => PASS 
+  ✔ unforced mixed 24x2 (2150.351369ms)
+R2[pglite/fixed] P2123eRace mixed3 (unforced, 12x3): no 5xx/40P01/hang, writes == accepted verifies, end state returned: all rounds hold outcomes={"rtc=200 verify201=0 verify403=2 other=0":2,"rtc=200 verify201=1 verify403=1 other=0":8,"rtc=200 verify201=2 verify403=0 other=0":2}  => PASS 
+  ✔ unforced mixed 12x3 (1216.441344ms)
+R2[pglite/fixed] P2123eReplay replay of ORIGINAL verification key after return-to-class -> 4xx (not a cached 201 success), no write (observed 403/AUTHORIZATION_INVALID; tables changed: none) => PASS 403/AUTHORIZATION_INVALID changed=
+R2[pglite/fixed] P2123eReplay original key with a DIFFERENT person -> 4xx, no write (observed 409/IDEMPOTENCY_KEY_REUSE; changed: none) => PASS 409/IDEMPOTENCY_KEY_REUSE
+R2[pglite/fixed] P2123eReplay replay of the ORIGINAL handoff key after return-to-class is not a cached success (observed 409/RESERVATION_EXPIRED; changed: none) => PASS 409/RESERVATION_EXPIRED
+R2[pglite/fixed] P2123eReplay nothing revived or relabeled by the replays: grant consumed, no live commit, dismissal expected, party still the delegate => PASS {"grant":{"state":"consumed"},"res":{"c":null,"i":"52565fdd-22c6-4e7c-926c-45203d204883"},"st":"expected","party":[{"guardian_user_id":null,"delegation_id":"1201a4a1-b161-4375-a539-4e2e96de91a7"}]}
+R2[pglite/fixed] TALLY {"rtcfirst2":{"rtc=200 verify201=0 verify403=1 other=0":24},"rtcfirst2:barrier":{"releasedWhileRtcResponseOutstanding=no":24},"rtcfirst3":{"rtc=200 verify201=0 verify403=2 other=0":12},"rtcfirst3:barrier":{"releasedWhileRtcResponseOutstanding=no":12},"mixed2":{"rtc=200 verify201=0 verify403=1 other=0":15,"rtc=200 verify201=1 verify403=0 other=0":9},"mixed3":{"rtc=200 verify201=0 verify403=2 other=0":2,"rtc=200 verify201=1 verify403=1 other=0":8,"rtc=200 verify201=2 verify403=0 other=0":2}}
+R2[pglite/fixed] BAD(0)=[]
+  ✔ replay of the ORIGINAL pre-return verification idempotency key (and handoff key) after return-to-class: no cached success that relabels/revives (499.145042ms)
+✔ P2-125s P2-123e return-to-class-first races (pglite, fixed) N2=24 N3=12 (9572.159062ms)
+ℹ tests 5
+ℹ suites 1
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9841.683366
+# EXIT 0 2026-11-23 21:22:37 CST

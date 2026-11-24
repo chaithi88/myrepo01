@@ -1,0 +1,24 @@
+# RUN 2026-11-23 21:24:07 CST probe=tests/security/p2-125s5/p2-125s5-inv-ar-terminal.test.mts driver=pglite expect=fixed target=c776806e prefix=rg_sec_p2125s2 root=/workspace/rideguard-wt-backend-P2-123l/services/cloud-api
+R2[pglite/fixed] opened pglite root=/workspace/rideguard-wt-backend-P2-123l/services/cloud-api
+R2[pglite/fixed] STATIC writers(1): services/cloud-api/src/services/delegationService.ts: UPDATE delegation SET state = 'revoked', version = ?, authorization_revision = authorization_revision + 1 
+R2[pglite/fixed] S every revision write sets state='revoked' in the same SET (bad=0) => PASS 
+R2[pglite/fixed] S exactly one revision writer (revoke) (found 1) => PASS services/cloud-api/src/services/delegationService.ts: UPDATE delegation SET state = 'revoked', version = ?, authorization_revision = authorization_revision + 1 
+R2[pglite/fixed] S no trigger / upsert writes authorization_revision (0) => PASS 
+▶ P2-125s5 INV-AR-TERMINAL [pglite] root=/workspace/rideguard-wt-backend-P2-123l/services/cloud-api
+  ✔ STATIC broad scan: every SET-clause write of authorization_revision also sets state=revoked; exactly one writer; no trigger/upsert writer (7.981081ms)
+R2[pglite/fixed] B live grant: 14 route calls, revision unchanged (drift=0) state=active => PASS detail=200/ok:active/1 list=200/ok:active/1 claimResolve=200/eligible:active/1 approveAccess=200/eligible:active/1 mint0=200/eligible:active/1 mint1=200/eligible:active/1 mint2=200/eligible:active/1 renew0=200/eligible:active/1 renew1=200/eligible:active/1 renew2=200/eligible:active/1 validate=200/valid:false:QR_EXPIRED:active/1 reserveD=200/ok:active/1 verifyOmitted=201/ok:active/1 verifySent1=201/ok:active/1
+R2[pglite/fixed] B commit (200/ok) consumes without bump: consumed/1 => PASS 
+R2[pglite/fixed] B revoke (200/ok) -> revoked/2 (got revoked/2) => PASS 
+R2[pglite/fixed] B lazy expiry (200/ok) -> expired, revision 1 (got expired/1) => PASS 
+R2[pglite/fixed] BAD(0)=[]
+  ✔ BEHAVIOUR: every delegation-touching route on a LIVE grant leaves authorization_revision unchanged; revoke +1 with revoked; consume/expiry never bump (247.553694ms)
+✔ P2-125s5 INV-AR-TERMINAL [pglite] root=/workspace/rideguard-wt-backend-P2-123l/services/cloud-api (2175.790461ms)
+ℹ tests 2
+ℹ suites 1
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2417.49913
+# EXIT 0 2026-11-23 21:24:09 CST

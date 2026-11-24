@@ -1,0 +1,77 @@
+P2-123l Backend s5 hardening — SUMMARY
+America/Chicago (UTC-6). Local only; no push/merge. Synthetic only.
+
+Worktree /workspace/rideguard-wt-backend-P2-123l  branch task/P2-123l-s5-hardening
+Start base 903e70e3ec8a0e9c2dc03ae0a86b384042925066
+npm ci 2026-11-23 21:00:07–21:00:18 CST (1078 packages, lockfile unchanged)
+Throwaway TCP pg 127.0.0.1:55921 user rg_p2123l cluster /tmp/pg-p2123l started 21:05:52 CST; 5432/55480/rideguard_cloud not used.
+
+SHAs
+  repro   eb9c7f74d69c8dc97dea65e314383bfbc51a7b03  2026-11-23 21:06:25 CST
+  fix     dfb8deea21097c2fd9b478cdcef75ad7e9f2467a  2026-11-23 21:13:41 CST
+  typings c776806e1f54e0575d18c8807081b5de66c08fbc  2026-11-23 21:15:19 CST  (DbParam[] only)
+  evidence/tip  1764a5ca7565062aaa65898a0c5fddc39bf0b82b  (this commit)
+
+Official 3-driver before 21:06:36–21:06:43 CST  (RG_TEST_TCP_PG=1, CLOUD_DB_DRIVER unset)
+  hardening 21 tests / 10 pass / 11 fail / EXIT 1
+  C3        3 tests / 3 pass / 0 fail / EXIT 0
+  NF-24 invitations: sql.js PASS (8), PGlite PASS (8), pg FAIL (201/500)
+  NF-24 visits:      sql.js PASS (8), PGlite PASS (8), pg FAIL (replay id mismatch)
+  NF-26: FAIL all 3 (sql.js 404 INVITATION_NOT_FOUND; PGlite/pg 500 "Invitation updated but not readable")
+  NF-27: FAIL all 3 (before_state had 14 keys including hold_reason / retain_safe_disposition / staff ids)
+  R-RAW: FAIL all 3 (rawAudit.js missing)
+  NF-25: PASS all 3 (pg 60/60, rare 201-with-rev-2 not hit in this window)
+  C11 party-route: PASS all 3 already; product still canonicalizes from visit_student
+  C3 product scan: PASS 3/3
+
+Official 3-driver after 21:13:50–21:13:55 CST  fix dfb8deea  51 tests / 51 pass / 0 fail / EXIT 0
+  hardening 7 tests × 3 drivers = 21/21/0
+  AR/AU/OBS 10 tests × 3 drivers = 30/30/0
+  pg NF-24 invitations 24/24: 0 5xx, 1 created row, replay body, 0 dups  (118 ms)
+  pg NF-24 visits      24/24: 0 5xx, 1 created row, replay body, 0 dups  (199 ms)
+  pg NF-25 60/60: 201 never stores post-revoke revision; handoff refused when 201
+  NF-27 after: before_state keys exactly [id, session_id, student_id, visit_id, state, version, release_commit_id]
+
+C3 mutant kill (Backend INV-AR-TERMINAL only; Security tests not edited; files restored) 21:14:25–21:14:39 CST
+  M0_none          exit=0 tests=2 pass=2 fail=0
+  MA_plain_mint    exit=1 tests=2 pass=0 fail=2  KILLED
+  MB_alias_mint    exit=1 tests=2 pass=0 fail=2  KILLED
+  MC_quoted_mint   exit=1 tests=2 pass=0 fail=2  KILLED
+  MG_concat_mint   exit=1 tests=2 pass=0 fail=2  KILLED
+  MF_plain_verify  exit=1 tests=2 pass=0 fail=2  KILLED
+
+tsc / contracts / domain / device-adapters 21:14:56–21:14:57 CST
+  typecheck @rideguard/cloud-api, domain, device-adapters  EXIT 0
+  contracts validate-schemas.mjs  passed=258 failed=0
+  domain 25/25/0  device-adapters 19/19/0
+
+Full sql.js+PGlite cloud-api suite in 32 batches of 2–3 files  21:15:37–21:17:50 CST
+  1574 tests, 1573 pass, 0 fail, 1 skip, SUITE_EXIT 0
+  Envelope with domain+device-adapters: 1618 tests, 1617 pass, 0 fail, 1 skip
+
+Security regressions unmodified  PROBE_EXPECT=fixed  PROBE_ROOT=this worktree/services/cloud-api
+  21:18:37–21:24:36 CST  prefixes rg_sec_p2125s (r2/s3/s5-rawrow) and rg_sec_p2125s2 (s2/s4/s5)
+  NF-14 5/5/0  authz-revision 10/10/0  NF-18 24/24/0  NF-20 delegate 2/2/0
+  NF-21 repro 1/1/0  NF-20 races 16/16/0  P2-123e 5/5/0  NF-21 consistency 8/8/0
+  s4 NF-22 2/2/0  s4 NF-23 1/1/0
+  s5-ar 8/8/0 (NF-25 0/60 terminal on pg)  s5-c11 1/1/0  s5-inv-ar-terminal 2/2/0
+  s5-au3 4/4/0  s5-obs10 2/2/0
+  Known-open only (Security tests not edited; not product regressions from this task):
+    s4-audit 6/5/1 EXIT 1  C9 Q-AUD-READ held
+    lazy-expiry 15/14/1 EXIT 1  same A1/A2/B2/B4/B5/B7/B9 as P2-123j
+    s5-c10 4/3/1 EXIT 1  N near-miss keys (exact normalised match only)
+    s5-rawrow 4/3/1 EXIT 1  NF-28 evidenceReference only (W1 RTC allowlist now PASS)
+
+NF-24 approach: unique-violation wait/replay inside createIdempotentInTx; no new advisory lock (NF-20 order preserved).
+NF-27 allowlist: id, session_id, student_id, visit_id, state, version, release_commit_id.
+NF-25: refuse revoked/expired; allow active and consumed (post-commit handoff path).
+R-RAW: core denylist = 26 catalog keys minus guardianUserId, guardian_user_id, permissions.
+
+Out of scope left untouched: NF-28, C9, migrations, contracts, roles, routes, Security/QA/state-machine tests, demo ports, rideguard_cloud.
+
+Teardown 2026-11-23 21:26:33 CST
+  pg_ctl -m fast stop on /tmp/pg-p2123l/cluster; directory removed; port 55921 closed.
+  5432 and 55480 were not listening (same as setup) and were not touched.
+  Embedded pg source manifest after == before (1023 files).
+  Credential scan of this evidence tree + handoff: 0 hits (120 files).
+  /tmp helper scripts removed. Worktree node_modules removed after the evidence commit.
