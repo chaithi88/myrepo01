@@ -1,0 +1,30 @@
+# RUN 2026-11-23 20:40:22 CST probe=tests/security/p2-125s-recheck.test.mts driver=pg expect=fixed target=a6827d11 root=/workspace/rideguard-wt-security-p2125s5-kb/services/cloud-api
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s","file":"/workspace/rideguard-wt-security-p2125s5/tests/security/p2-125s-recheck.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55896,"urlHost":"127.0.0.1","urlPort":55896,"url":"postgresql://rgsec:***@127.0.0.1:55896/rg_sec_p2125s_a65d7881964d4927","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55896,"current_database":"rg_sec_p2125s_a65d7881964d4927","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-24T02:40:23.339Z"}
+PROBE[pg/fixed] opened driver=pg
+▶ P2-125s Security recheck (pg, expect=fixed)
+  ✔ NF-14: mismatched driverPersonId -> 422 DRIVER_PERSON_MISMATCH before any insert (guardian) (47.560641ms)
+  ✔ NF-14: delegate binds to actual delegation id, never creator guardian (19.869928ms)
+  ✔ NF-14: replay of old verification cannot relabel after takeover (26.461266ms)
+  ✔ E1/E2 RF-5: restricted creator by-id get/revoke fail-closed; history not auto-voided (19.720948ms)
+  ✔ E17 RF-5: cross-guardian and cross-school by-id opaque (17.048046ms)
+  ✔ E3/E4/E5/E6/E7/E8/E10: fresh+replay after restriction refuse; no writes; history kept (81.708756ms)
+  ✔ C1/E9: Standard checks eligibility; no mandatory ID/QR; restricted sibling refuses (42.015815ms)
+  ✔ Q5: approve without accept -> 409 INVITATION_NOT_ACCEPTED, atomic (12.082735ms)
+  ✔ Q3/O2: ordinary second party refuses; takeover only when delegate dead + no handoff (21.291554ms)
+PROBE[pg/fixed] RESIDUAL NEW-STRAND-HOLD: return-to-class refuses held (only release_authorized); Retain remains the exit
+PROBE[pg/fixed] Retain from held observed 200/ok
+  ✔ Sessions: one operational session per school-date; return-to-class from release_authorized; stranded hold residual (82.078571ms)
+  ✔ Q-RF5-A/B fail-closed: restricted by-id and replay refuse (working rule) (23.487414ms)
+PROBE[pg/fixed] PF-2: no authorized_driver write route (fail-closed confirmed by 4xx)
+PROBE[pg/fixed] BAD(0)=[]
+  ✔ PF-2 guardian-on-foot: no authorized_driver write API (fail-closed) (1.661829ms)
+✔ P2-125s Security recheck (pg, expect=fixed) (683.463648ms)
+ℹ tests 12
+ℹ suites 1
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 906.123559
+# EXIT 0 2026-11-23 20:40:23 CST
