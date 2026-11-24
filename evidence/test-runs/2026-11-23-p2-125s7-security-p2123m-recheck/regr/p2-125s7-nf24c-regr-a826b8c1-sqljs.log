@@ -1,0 +1,56 @@
+# RUN 2026-11-23 22:53:34 CST probe=tests/security/p2-125s7/p2-125s7-nf24c.test.mts driver=sqljs expect=fixed target=9cf4c890 root=/workspace/rideguard-wt-security-p2125s7/services/cloud-api
+S7NF24C[sqljs/fixed] opened sqljs root=/workspace/rideguard-wt-security-p2125s7/services/cloud-api
+S7NF24C[sqljs/fixed] driver in use: sqljs PROBE_DRIVER=sqljs
+S7NF24C[sqljs/fixed] A tally {"201/ok+201/ok rows=1 idem=1 aud=1 sameId=true":8} latency {"n":16,"min":0,"med":2,"p95":14,"max":14}
+S7NF24C[sqljs/fixed] A invitations same-key same-body x2 (8): domain409LeakRounds=0 5xxRounds=0 rows!=1=0 idem!=1=0 notBoth201SameId=0 createdAudit!=1=0 => PASS 
+▶ P2-125s7 NF-24c/NF-29 [sqljs/fixed] N=8 M=6
+  ✔ A invitations same-key same-body x2 concurrent (58.483248ms)
+S7NF24C[sqljs/fixed] B tally {"201/ok+201/ok visits=1 dis=1 idem=1 sameId=true":8} latency {"n":16,"min":0,"med":1,"p95":2,"max":2}
+S7NF24C[sqljs/fixed] B visits same-key same-body x2 (8): domain409LeakRounds=0 5xxRounds=0 dupRounds=0 idem!=1=0 notBoth201SameId=0 => PASS 
+  ✔ B visits same-key same-body x2 concurrent (59.724499ms)
+S7NF24C[sqljs/fixed] C tally {"inv 201/ok+409/IDEMPOTENCY_KEY_REUSE rows=1 idem=1":6,"vis 201/ok+409/IDEMPOTENCY_KEY_REUSE visits=1 dis=1 idem=1":6}
+S7NF24C[sqljs/fixed] C invitations same-key different-body x6: notExactly201+KEY_REUSE=0 domain409=0 5xx=0 extraWrites=0 => PASS 
+S7NF24C[sqljs/fixed] C visits same-key different-body x6: notExactly201+KEY_REUSE=0 domain409=0 5xx=0 extraWrites=0 (IDEMPOTENCY_CONFLICT seen=0) => PASS 
+  ✔ C same-key different-body x2 concurrent (invitations + visits) (68.91474ms)
+S7NF24C[sqljs/fixed] D tally {"inv 201/ok+409/INVITATION_OPEN rows=1":8,"vis 201/ok+409/DISMISSAL_EXISTS dis=1 visits=1":8} loserLatency inv={"n":8,"min":36,"med":37,"p95":39,"max":39} vis={"n":8,"min":36,"med":37,"p95":37,"max":37} 5xxLatency={"n":0}
+S7NF24C[sqljs/fixed] D invitations different-key x8: 5xx=0 masked=0 rows!=1=0 loserNot409INVITATION_OPEN=0 => PASS 
+S7NF24C[sqljs/fixed] D visits different-key x8: 5xx=0 masked=0 rows!=1=0 loserNot409DISMISSAL_EXISTS=0 => PASS 
+S7NF24C[sqljs/fixed] NF-29 different-key loser latency p95 < 400 ms (inv p95=39 vis p95=37; max inv=39 vis=37) => PASS 
+  ✔ D different-key x2 concurrent conflicts (invitations + visits) + latency (671.188632ms)
+S7NF24C[sqljs/fixed] E seed invitation 201/ok => PASS 
+S7NF24C[sqljs/fixed] E {"label":"FK violation (guardian_user_id -> missing app_user)","res":null,"errName":"Error","errStatus":null,"errCode":"","errMsg":"FOREIGN KEY constraint failed","ms":1,"idem":0,"unchanged":true}
+S7NF24C[sqljs/fixed] E FK violation rethrown raw (not 409/replay), 0 idem, row unchanged: Error/null/ => PASS 
+S7NF24C[sqljs/fixed] E {"label":"CHECK violation (state=bogus)","res":null,"errName":"Error","errStatus":null,"errCode":"","errMsg":"CHECK constraint failed: state IN (\n    'proposed','pending_guardian_approval','pending_school_approval',\n    'active','","ms":0,"idem":0,"unchanged":true}
+S7NF24C[sqljs/fixed] E CHECK violation rethrown raw (not 409/replay), 0 idem, row unchanged: Error/null/ => PASS 
+S7NF24C[sqljs/fixed] E {"label":"NOT NULL violation (student_id=NULL)","res":null,"errName":"Error","errStatus":null,"errCode":"","errMsg":"NOT NULL constraint failed: guardian_invitation.student_id","ms":0,"idem":0,"unchanged":true}
+S7NF24C[sqljs/fixed] E NOT NULL violation rethrown raw (not 409/replay), 0 idem, row unchanged: Error/null/ => PASS 
+S7NF24C[sqljs/fixed] E {"label":"plain Error after a write","res":null,"errName":"Error","errStatus":null,"errCode":"","errMsg":"s7 unexpected","ms":1,"idem":0,"unchanged":true}
+S7NF24C[sqljs/fixed] E plain Error rethrown as-is, write rolled back: Error/s7 unexpected => PASS 
+S7NF24C[sqljs/fixed] E {"label":"ApiError 422","res":null,"errName":"ApiError","errStatus":422,"errCode":"VALIDATION_FAILED","errMsg":"s7","ms":0,"idem":0,"unchanged":true}
+S7NF24C[sqljs/fixed] E ApiError 422 rethrown as-is: 422/VALIDATION_FAILED => PASS 
+S7NF24C[sqljs/fixed] E {"label":"domain ApiError 409 with no same-key record","res":null,"errName":"ApiError","errStatus":409,"errCode":"S7_DOMAIN","errMsg":"s7","ms":36,"idem":0,"unchanged":true}
+S7NF24C[sqljs/fixed] E domain 409 with no same-key record rethrown as the same domain 409 (not replay): 409/S7_DOMAIN 36ms => PASS 
+S7NF24C[sqljs/fixed] E {"label":"seed same-key record","res":{"status":201,"replay":false},"errStatus":null,"errCode":"","errMsg":"","ms":0,"idem":1,"unchanged":true}
+S7NF24C[sqljs/fixed] E seed record created => PASS 
+S7NF24C[sqljs/fixed] E {"label":"domain 409 with same-key same-body record","res":{"status":201,"replay":true},"errStatus":null,"errCode":"","errMsg":"","ms":0,"idem":1,"unchanged":true}
+S7NF24C[sqljs/fixed] E domain 409 + same-key same-body record -> replay of stored record (by design): {"status":201,"replay":true} => PASS 
+S7NF24C[sqljs/fixed] E {"label":"domain 409 with same-key DIFFERENT-body record","res":null,"errName":"ApiError","errStatus":409,"errCode":"IDEMPOTENCY_KEY_REUSE","errMsg":"Idempotency-Key was reused with a different request body","ms":0,"idem":1,"unchanged":true}
+S7NF24C[sqljs/fixed] E domain 409 + same-key different-body -> 409 IDEMPOTENCY_KEY_REUSE: 409/IDEMPOTENCY_KEY_REUSE => PASS 
+S7NF24C[sqljs/fixed] E {"label":"non-domain unique (app_user PK collision)","res":null,"errName":"ApiError","errStatus":409,"errCode":"CONFLICT","errMsg":"A conflicting row already exists","ms":36,"idem":0,"unchanged":true}
+S7NF24C[sqljs/fixed] E Info non-domain unique -> ApiError/409/CONFLICT (generic mapping; idem=0)
+S7NF24C[sqljs/fixed] E non-domain unique never replayed / never 5xx, 0 idem: ApiError/409/CONFLICT => PASS 
+  ✔ E non-unique errors are not masked (direct createIdempotentInTx) (79.544855ms)
+S7NF24C[sqljs/fixed] F sequential refusal latency inv={"n":12,"min":36,"med":37,"p95":37,"max":37} vis={"n":12,"min":36,"med":37,"p95":37,"max":37}
+S7NF24C[sqljs/fixed] F sequential different-key refusals are exact 409 INVITATION_OPEN / DISMISSAL_EXISTS (bad=0) => PASS 
+S7NF24C[sqljs/fixed] BAD(0)=[]
+  ✔ F sequential (non-race) domain refusal latency (Info) (1024.97062ms)
+✔ P2-125s7 NF-24c/NF-29 [sqljs/fixed] N=8 M=6 (2104.140857ms)
+ℹ tests 6
+ℹ suites 1
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2328.984455
+# EXIT 0 2026-11-23 22:53:36 CST

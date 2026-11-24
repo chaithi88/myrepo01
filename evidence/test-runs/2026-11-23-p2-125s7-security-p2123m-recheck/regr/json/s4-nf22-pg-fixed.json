@@ -1,0 +1,107 @@
+{
+ "driver": "pg",
+ "expect": "fixed",
+ "root": "/workspace/rideguard-wt-security-p2125s7/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "NF22": {
+   "steps": [
+    {
+     "step": "144 commit races: no 5xx, response matches final state, no commit on revoked grant (0 violations)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    },
+    {
+     "step": "parent never told 'confirmed' when grant ends consumed (0 lost-update responses)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ],
+   "wins": {
+    "D": {
+     "revoke": 36,
+     "commit": 36
+    },
+    "P": {
+     "revoke": 36,
+     "commit": 36
+    }
+   },
+   "tally": {
+    "D delay=revoke+0ms: revoke=200/already_committed commit=200/ok end=consumed": 4,
+    "P delay=revoke+0ms: revoke=200/already_committed commit=200/ok end=consumed": 4,
+    "D delay=commit+1ms: revoke=200/confirmed commit=409/GRANT_REVOKED end=revoked": 4,
+    "P delay=commit+1ms: revoke=200/confirmed commit=409/VISIT_MISMATCH end=revoked": 4,
+    "D delay=revoke+2ms: revoke=200/already_committed commit=200/ok end=consumed": 4,
+    "P delay=revoke+2ms: revoke=200/already_committed commit=200/ok end=consumed": 4,
+    "D delay=commit+4ms: revoke=200/confirmed commit=409/GRANT_REVOKED end=revoked": 4,
+    "P delay=commit+4ms: revoke=200/confirmed commit=409/VISIT_MISMATCH end=revoked": 4,
+    "D delay=revoke+6ms: revoke=200/already_committed commit=200/ok end=consumed": 4,
+    "P delay=revoke+6ms: revoke=200/already_committed commit=200/ok end=consumed": 4,
+    "D delay=commit+8ms: revoke=200/confirmed commit=409/GRANT_REVOKED end=revoked": 4,
+    "P delay=commit+8ms: revoke=200/confirmed commit=409/VISIT_MISMATCH end=revoked": 4,
+    "D delay=revoke+12ms: revoke=200/already_committed commit=200/ok end=consumed": 4,
+    "P delay=revoke+12ms: revoke=200/already_committed commit=200/ok end=consumed": 4,
+    "D delay=commit+16ms: revoke=200/confirmed commit=409/GRANT_REVOKED end=revoked": 4,
+    "P delay=commit+16ms: revoke=200/confirmed commit=409/VISIT_MISMATCH end=revoked": 4,
+    "D delay=revoke+24ms: revoke=200/already_committed commit=200/ok end=consumed": 4,
+    "P delay=revoke+24ms: revoke=200/already_committed commit=200/ok end=consumed": 4,
+    "D delay=commit+0ms: revoke=200/confirmed commit=409/GRANT_REVOKED end=revoked": 4,
+    "P delay=commit+0ms: revoke=200/confirmed commit=409/VISIT_MISMATCH end=revoked": 4,
+    "D delay=revoke+1ms: revoke=200/already_committed commit=200/ok end=consumed": 4,
+    "P delay=revoke+1ms: revoke=200/already_committed commit=200/ok end=consumed": 4,
+    "D delay=commit+2ms: revoke=200/confirmed commit=409/GRANT_REVOKED end=revoked": 4,
+    "P delay=commit+2ms: revoke=200/confirmed commit=409/VISIT_MISMATCH end=revoked": 4,
+    "D delay=revoke+4ms: revoke=200/already_committed commit=200/ok end=consumed": 4,
+    "P delay=revoke+4ms: revoke=200/already_committed commit=200/ok end=consumed": 4,
+    "D delay=commit+6ms: revoke=200/confirmed commit=409/GRANT_REVOKED end=revoked": 4,
+    "P delay=commit+6ms: revoke=200/confirmed commit=409/VISIT_MISMATCH end=revoked": 4,
+    "D delay=revoke+8ms: revoke=200/already_committed commit=200/ok end=consumed": 4,
+    "P delay=revoke+8ms: revoke=200/already_committed commit=200/ok end=consumed": 4,
+    "D delay=commit+12ms: revoke=200/confirmed commit=409/GRANT_REVOKED end=revoked": 4,
+    "P delay=commit+12ms: revoke=200/confirmed commit=409/VISIT_MISMATCH end=revoked": 4,
+    "D delay=revoke+16ms: revoke=200/already_committed commit=200/ok end=consumed": 4,
+    "P delay=revoke+16ms: revoke=200/already_committed commit=200/ok end=consumed": 4,
+    "D delay=commit+24ms: revoke=200/confirmed commit=409/GRANT_REVOKED end=revoked": 4,
+    "P delay=commit+24ms: revoke=200/confirmed commit=409/VISIT_MISMATCH end=revoked": 4
+   }
+  },
+  "NF22-AU": {
+   "steps": [
+    {
+     "step": "audit rows match the winner (revoked:1 delegation.revoked; consumed:1 release.commit) (0 mismatches)",
+     "verdict": "PASS",
+     "detail": ""
+    }
+   ]
+  },
+  "NF22-COVER": {
+   "steps": [
+    {
+     "step": "both winners observed on both routes (D r/c=36/36, P r/c=36/36)",
+     "verdict": "PASS",
+     "detail": "{\"D\":{\"revoke\":36,\"commit\":36},\"P\":{\"revoke\":36,\"commit\":36}}"
+    }
+   ]
+  },
+  "NF22b": {
+   "steps": [
+    {
+     "step": "48 revoke-vs-reserve races: no 5xx, no commit after a confirmed revoke (0)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ],
+   "tally": {
+    "D revoke=200/confirmed reserve=409/VISIT_MISMATCH commit=- end=revoked": 13,
+    "P revoke=200/confirmed reserve=409/VISIT_MISMATCH commit=- end=revoked": 14,
+    "D revoke=200/confirmed reserve=200/ok commit=409/GRANT_REVOKED end=revoked": 11,
+    "P revoke=200/confirmed reserve=409/STALE_AUTHORIZATION commit=- end=revoked": 3,
+    "P revoke=200/confirmed reserve=200/ok commit=409/VISIT_MISMATCH end=revoked": 7
+   }
+  }
+ }
+}

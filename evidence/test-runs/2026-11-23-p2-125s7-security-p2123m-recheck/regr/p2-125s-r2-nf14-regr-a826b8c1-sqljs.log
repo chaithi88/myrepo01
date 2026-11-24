@@ -1,0 +1,33 @@
+# RUN 2026-11-23 22:52:01 CST probe=tests/security/./p2-125s-r2-nf14.test.mts driver=sqljs expect=fixed target=9cf4c890 root=/workspace/rideguard-wt-security-p2125s7/services/cloud-api
+R2[sqljs/fixed] opened sqljs root=/workspace/rideguard-wt-security-p2125s7/services/cloud-api
+R2[sqljs/fixed] NF14 wrong person (another guardian) FRESH 422/DRIVER_PERSON_MISMATCH and REPLAY 422/DRIVER_PERSON_MISMATCH both refused 422, no driver_verification row => PASS 422/DRIVER_PERSON_MISMATCH 422/DRIVER_PERSON_MISMATCH ch=
+R2[sqljs/fixed] NF14 right person FRESH 201/ok + REPLAY 201/ok: identical verificationId, exactly one row, person_ref = guardian => PASS 201/ok 201/ok
+R2[sqljs/fixed] NF14 same key + DIFFERENT person -> 409 IDEMPOTENCY_KEY_REUSE, no write (observed 409/IDEMPOTENCY_KEY_REUSE changed=none) => PASS 409/IDEMPOTENCY_KEY_REUSE 
+R2[sqljs/fixed] NF14 delegate party: creator guardian id as person refused (observed 422/DRIVER_PERSON_MISMATCH), no row => PASS 422/DRIVER_PERSON_MISMATCH 
+R2[sqljs/fixed] NF14 delegate party: the delegation id as person accepted (201/ok), stored person_ref = delegation id => PASS 201/ok
+▶ P2-125s NF-14 replay + race (sqljs, fixed)
+  ✔ replay: wrong person refused (fresh + replay, no row); right person cached replay identical; same key + other person -> 409 key reuse (56.392364ms)
+R2[sqljs/fixed] NF14 after takeover: REPLAY of old delegate verification key 422/DRIVER_PERSON_MISMATCH and FRESH delegate-person verify 422/DRIVER_PERSON_MISMATCH are refused 4xx; no new verification/party write => PASS 422/DRIVER_PERSON_MISMATCH 422/DRIVER_PERSON_MISMATCH ch=
+R2[sqljs/fixed] NF14 after takeover the GUARDIAN person is accepted (201/ok) and stored as the guardian => PASS 201/ok
+R2[sqljs/fixed] NF14 party is the guardian only (never relabelled back to the delegate by the replay) => PASS [{"guardian_user_id":"d8bcedba-0643-4287-a576-9b9b18eb6a5f","delegation_id":null}]
+  ✔ replay after party change (delegate -> guardian takeover): old delegate-bound verification key replay and fresh delegate-person verify refused; guardian person accepted (19.410676ms)
+R2[sqljs/fixed] NF14R rep2 same-key replay race 24x2: exactly one row, all 201 same id (or in-flight 409), no 5xx; outcomes={"201/201":24} => PASS 
+R2[sqljs/fixed] NF14R rep3 same-key replay race 12x3: exactly one row, all 201 same id (or in-flight 409), no 5xx; outcomes={"201/201/201":12} => PASS 
+  ✔ race: same key x2 (24) / x3 (12) (273.549656ms)
+R2[sqljs/fixed] NF14R wr2 wrong-person vs right-person race 24x2 (guardian+delegate parties): wrong refused 422 + wrote nothing, exactly one row bound to the recorded person; outcomes={"guardian: wrong=422 right=201":12,"delegate: wrong=422 right=201":12} => PASS 
+R2[sqljs/fixed] NF14R wr3 wrong-person vs right-person race 12x3 (guardian+delegate parties): wrong refused 422 + wrote nothing, exactly one row bound to the recorded person; outcomes={"guardian: wrong=422/422 right=201":6,"delegate: wrong=422/422 right=201":6} => PASS 
+  ✔ race: wrong vs right person x2 (24) / x3 (12) (308.296673ms)
+R2[sqljs/fixed] NF14R tk3 takeover vs verify(delegate) vs verify(guardian) 12x3: single guardian party; writes == accepted verifies; no guardian-bound verification predates the guardian party; no 5xx; outcomes={"takeover=200 verifyDelegate=403 verifyGuardian=422":3,"takeover=200 verifyDelegate=422 verifyGuardian=422":3,"takeover=200 verifyDelegate=422 verifyGuardian=201":5,"takeover=200 verifyDelegate=403 verifyGuardian=201":1} => PASS 
+R2[sqljs/fixed] TALLY {"rep2":{"201/201":24},"rep3":{"201/201/201":12},"wr2":{"guardian: wrong=422 right=201":12,"delegate: wrong=422 right=201":12},"wr3":{"guardian: wrong=422/422 right=201":6,"delegate: wrong=422/422 right=201":6},"tk3":{"takeover=200 verifyDelegate=403 verifyGuardian=422":3,"takeover=200 verifyDelegate=422 verifyGuardian=422":3,"takeover=200 verifyDelegate=422 verifyGuardian=201":5,"takeover=200 verifyDelegate=403 verifyGuardian=201":1}}
+R2[sqljs/fixed] BAD(0)=[]
+  ✔ race: takeover vs delegate-verify vs guardian-verify x3 (12) (134.875566ms)
+✔ P2-125s NF-14 replay + race (sqljs, fixed) (959.229089ms)
+ℹ tests 5
+ℹ suites 1
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1199.125998
+# EXIT 0 2026-11-23 22:52:03 CST
