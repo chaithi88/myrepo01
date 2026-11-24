@@ -1,0 +1,69 @@
+# RUN 2026-11-23 22:59:36 CST probe=tests/security/p2-125s7/p2-125s7-nf24c.test.mts driver=pg expect=fixed target=17ba855d root=/workspace/rideguard-wt-security-p2125s7-mutant/services/cloud-api
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s","file":"/workspace/rideguard-wt-security-p2125s7/tests/security/p2-125s7/p2-125s7-nf24c.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55898,"urlHost":"127.0.0.1","urlPort":55898,"url":"postgresql://rgsec:***@127.0.0.1:55898/rg_sec_p2125s_3d9f7bc8eca048d1","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55898,"current_database":"rg_sec_p2125s_3d9f7bc8eca048d1","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql"],"at":"2026-11-24T04:59:36.559Z"}
+S7NF24C[pg/fixed] opened pg root=/workspace/rideguard-wt-security-p2125s7-mutant/services/cloud-api
+S7NF24C[pg/fixed] driver in use: pg PROBE_DRIVER=pg
+S7NF24C[pg/fixed] A tally {"201/ok+201/ok rows=1 idem=1 aud=1 sameId=true":24} latency {"n":48,"min":1,"med":4,"p95":9,"max":21}
+S7NF24C[pg/fixed] A invitations same-key same-body x2 (24): domain409LeakRounds=0 5xxRounds=0 rows!=1=0 idem!=1=0 notBoth201SameId=0 createdAudit!=1=0 => PASS 
+▶ P2-125s7 NF-24c/NF-29 [pg/fixed] N=24 M=12
+  ✔ A invitations same-key same-body x2 concurrent (239.799492ms)
+S7NF24C[pg/fixed] B tally {"201/ok+201/ok visits=1 dis=1 idem=1 sameId=true":24} latency {"n":48,"min":0,"med":3,"p95":5,"max":8}
+S7NF24C[pg/fixed] B visits same-key same-body x2 (24): domain409LeakRounds=0 5xxRounds=0 dupRounds=0 idem!=1=0 notBoth201SameId=0 => PASS 
+  ✔ B visits same-key same-body x2 concurrent (263.948205ms)
+S7NF24C[pg/fixed] C tally {"inv 201/ok+409/IDEMPOTENCY_KEY_REUSE rows=1 idem=1":12,"vis 201/ok+409/IDEMPOTENCY_KEY_REUSE visits=1 dis=1 idem=1":12}
+S7NF24C[pg/fixed] C invitations same-key different-body x12: notExactly201+KEY_REUSE=0 domain409=0 5xx=0 extraWrites=0 => PASS 
+S7NF24C[pg/fixed] C visits same-key different-body x12: notExactly201+KEY_REUSE=0 domain409=0 5xx=0 extraWrites=0 (IDEMPOTENCY_CONFLICT seen=0) => PASS 
+  ✔ C same-key different-body x2 concurrent (invitations + visits) (266.060679ms)
+S7NF24C[pg/fixed] D tally {"inv 201/ok+409/INVITATION_OPEN rows=1":24,"vis 201/ok+409/DISMISSAL_EXISTS dis=1 visits=1":24} loserLatency inv={"n":24,"min":38,"med":40,"p95":50,"max":60} vis={"n":24,"min":38,"med":39,"p95":42,"max":46} 5xxLatency={"n":0}
+S7NF24C[pg/fixed] D invitations different-key x24: 5xx=0 masked=0 rows!=1=0 loserNot409INVITATION_OPEN=0 => PASS 
+S7NF24C[pg/fixed] D visits different-key x24: 5xx=0 masked=0 rows!=1=0 loserNot409DISMISSAL_EXISTS=0 => PASS 
+S7NF24C[pg/fixed] NF-29 different-key loser latency p95 < 400 ms (inv p95=50 vis p95=42; max inv=60 vis=46) => PASS 
+  ✔ D different-key x2 concurrent conflicts (invitations + visits) + latency (2338.91146ms)
+S7NF24C[pg/fixed] E seed invitation 201/ok => PASS 
+S7NF24C[pg/fixed] E {"label":"FK violation (guardian_user_id -> missing app_user)","res":null,"errName":"ApiError","errStatus":409,"errCode":"CONFLICT","errMsg":"A conflicting row already exists","ms":38,"idem":0,"unchanged":true}
+S7NF24C[pg/fixed] !!! E FK violation rethrown raw (not 409/replay), 0 idem, row unchanged: ApiError/409/CONFLICT: 
+S7NF24C[pg/fixed] E FK violation rethrown raw (not 409/replay), 0 idem, row unchanged: ApiError/409/CONFLICT => FAIL 
+S7NF24C[pg/fixed] E {"label":"CHECK violation (state=bogus)","res":null,"errName":"ApiError","errStatus":409,"errCode":"CONFLICT","errMsg":"A conflicting row already exists","ms":38,"idem":0,"unchanged":true}
+S7NF24C[pg/fixed] !!! E CHECK violation rethrown raw (not 409/replay), 0 idem, row unchanged: ApiError/409/CONFLICT: 
+S7NF24C[pg/fixed] E CHECK violation rethrown raw (not 409/replay), 0 idem, row unchanged: ApiError/409/CONFLICT => FAIL 
+S7NF24C[pg/fixed] E {"label":"NOT NULL violation (student_id=NULL)","res":null,"errName":"ApiError","errStatus":409,"errCode":"CONFLICT","errMsg":"A conflicting row already exists","ms":38,"idem":0,"unchanged":true}
+S7NF24C[pg/fixed] !!! E NOT NULL violation rethrown raw (not 409/replay), 0 idem, row unchanged: ApiError/409/CONFLICT: 
+S7NF24C[pg/fixed] E NOT NULL violation rethrown raw (not 409/replay), 0 idem, row unchanged: ApiError/409/CONFLICT => FAIL 
+S7NF24C[pg/fixed] E {"label":"plain Error after a write","res":null,"errName":"ApiError","errStatus":409,"errCode":"CONFLICT","errMsg":"A conflicting row already exists","ms":37,"idem":0,"unchanged":true}
+S7NF24C[pg/fixed] !!! E plain Error rethrown as-is, write rolled back: ApiError/A conflicting row already exists: 
+S7NF24C[pg/fixed] E plain Error rethrown as-is, write rolled back: ApiError/A conflicting row already exists => FAIL 
+S7NF24C[pg/fixed] E {"label":"ApiError 422","res":null,"errName":"ApiError","errStatus":409,"errCode":"CONFLICT","errMsg":"A conflicting row already exists","ms":37,"idem":0,"unchanged":true}
+S7NF24C[pg/fixed] !!! E ApiError 422 rethrown as-is: 409/CONFLICT: 
+S7NF24C[pg/fixed] E ApiError 422 rethrown as-is: 409/CONFLICT => FAIL 
+S7NF24C[pg/fixed] E {"label":"domain ApiError 409 with no same-key record","res":null,"errName":"ApiError","errStatus":409,"errCode":"S7_DOMAIN","errMsg":"s7","ms":37,"idem":0,"unchanged":true}
+S7NF24C[pg/fixed] E domain 409 with no same-key record rethrown as the same domain 409 (not replay): 409/S7_DOMAIN 37ms => PASS 
+S7NF24C[pg/fixed] E {"label":"seed same-key record","res":{"status":201,"replay":false},"errStatus":null,"errCode":"","errMsg":"","ms":1,"idem":1,"unchanged":true}
+S7NF24C[pg/fixed] E seed record created => PASS 
+S7NF24C[pg/fixed] E {"label":"domain 409 with same-key same-body record","res":{"status":201,"replay":true},"errStatus":null,"errCode":"","errMsg":"","ms":13,"idem":1,"unchanged":true}
+S7NF24C[pg/fixed] E domain 409 + same-key same-body record -> replay of stored record (by design): {"status":201,"replay":true} => PASS 
+S7NF24C[pg/fixed] E {"label":"domain 409 with same-key DIFFERENT-body record","res":null,"errName":"ApiError","errStatus":409,"errCode":"IDEMPOTENCY_KEY_REUSE","errMsg":"Idempotency-Key was reused with a different request body","ms":1,"idem":1,"unchanged":true}
+S7NF24C[pg/fixed] E domain 409 + same-key different-body -> 409 IDEMPOTENCY_KEY_REUSE: 409/IDEMPOTENCY_KEY_REUSE => PASS 
+S7NF24C[pg/fixed] E {"label":"non-domain unique (app_user PK collision)","res":null,"errName":"ApiError","errStatus":409,"errCode":"CONFLICT","errMsg":"A conflicting row already exists","ms":39,"idem":0,"unchanged":true}
+S7NF24C[pg/fixed] E Info non-domain unique -> ApiError/409/CONFLICT (generic mapping; idem=0)
+S7NF24C[pg/fixed] E non-domain unique never replayed / never 5xx, 0 idem: ApiError/409/CONFLICT => PASS 
+  ✔ E non-unique errors are not masked (direct createIdempotentInTx) (293.480104ms)
+S7NF24C[pg/fixed] F sequential refusal latency inv={"n":12,"min":38,"med":39,"p95":41,"max":41} vis={"n":12,"min":38,"med":38,"p95":39,"max":39}
+S7NF24C[pg/fixed] F sequential different-key refusals are exact 409 INVITATION_OPEN / DISMISSAL_EXISTS (bad=0) => PASS 
+S7NF24C[pg/fixed] BAD(5)=["E FK violation rethrown raw (not 409/replay), 0 idem, row unchanged: ApiError/409/CONFLICT: ","E CHECK violation rethrown raw (not 409/replay), 0 idem, row unchanged: ApiError/409/CONFLICT: ","E NOT NULL violation rethrown raw (not 409/replay), 0 idem, row unchanged: ApiError/409/CONFLICT: ","E plain Error rethrown as-is, write rolled back: ApiError/A conflicting row already exists: ","E ApiError 422 rethrown as-is: 409/CONFLICT: "]
+  ✔ F sequential (non-race) domain refusal latency (Info) (1182.023131ms)
+✔ P2-125s7 NF-24c/NF-29 [pg/fixed] N=24 M=12 (4969.381381ms)
+✖ tests/security/p2-125s7/p2-125s7-nf24c.test.mts (5295.901174ms)
+ℹ tests 7
+ℹ suites 1
+ℹ pass 6
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5302.108928
+
+✖ failing tests:
+
+test at tests/security/p2-125s7/p2-125s7-nf24c.test.mts:1:1
+✖ tests/security/p2-125s7/p2-125s7-nf24c.test.mts (5295.901174ms)
+  'test failed'
+# EXIT 1 2026-11-23 22:59:41 CST

@@ -1,0 +1,14 @@
+diff --git a/services/cloud-api/src/services/visitService.ts b/services/cloud-api/src/services/visitService.ts
+index 09401891..a6be6691 100644
+--- a/services/cloud-api/src/services/visitService.ts
++++ b/services/cloud-api/src/services/visitService.ts
+@@ -703,7 +703,8 @@ export async function resolveVisit(
+           new Date().toISOString(),
+         ],
+       );
+-      await insertRawAuditEvent(db, {
++      await db.run(`INSERT INTO audit_event (id, tenant_id, school_id, actor_id, action, entity_type, entity_id, outcome, state_version) VALUES (?, ?, ?, ?, 'visit_disassociate_observation', 'vehicle_visit', ?, 'success', ?)`, [uuidv4(), actor.tenantId, actor.schoolId, actor.actorId, visitId, result.version]);
++      if (Date.now() < 0) await insertRawAuditEvent(db, {
+         tenantId: actor.tenantId,
+         schoolId: actor.schoolId,
+         actorId: actor.actorId,

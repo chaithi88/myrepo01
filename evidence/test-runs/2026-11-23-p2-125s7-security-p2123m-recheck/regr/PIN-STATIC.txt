@@ -1,0 +1,40 @@
+# 2026-11-23 22:58:42 CST static pin check (tools/pin-static.py) on 17ba855d
+# static raw emitter call sites: 12 ; key rows=25 ; violations=0
+CHECK services/authorizationProtocolService.ts:1092 release.commit.after_state NONLITERAL:after keys=[]
+CHECK services/authorizationProtocolService.ts:1092 release.reserve.after_state NONLITERAL:after keys=[]
+CHECK services/authorizationProtocolService.ts:388 visit_party.qr_validate_record.after_state NONLITERAL:after keys=[]
+CHECK services/authorizationProtocolService.ts:388 visit_party.qr_validate_replace.after_state NONLITERAL:after keys=[]
+CHECK services/dismissalService.ts:989 dismissal_return_to_class.before_state NONLITERAL:snapshotReturnToClassBefore(row as unknown as Record<string, unknown>) keys=[]
+CHECK services/exceptionsService.ts:1097 exception_resolve.after_state NONLITERAL:'resolved' keys=[]
+CHECK services/exceptionsService.ts:1636 exception_resolution_proposal.after_state NONLITERAL:beforeStatus keys=[]
+CHECK services/exceptionsService.ts:1877 exception_secondary_approval.after_state NONLITERAL:beforeStatus keys=[]
+CHECK services/exceptionsService.ts:2088 exception_owner_assign.after_state NONLITERAL:ownerUserId keys=[]
+CHECK services/exceptionsService.ts:2632 assign_role.after_state NONLITERAL:input.afterState keys=[]
+CHECK services/guardianArrivalService.ts:423 visit_party.guardian_takeover.after_state NONLITERAL:written keys=[]
+CHECK services/guardianArrivalService.ts:423 visit_party.guardian_takeover.before_state NONLITERAL:row keys=[]
+CHECK services/sessionService.ts:887 session_reopen.after_state NONLITERAL:'reopened' keys=[]
+CHECK services/sessionService.ts:887 session_reopen.before_state NONLITERAL:'closed' keys=[]
+CHECK services/visitService.ts:706 visit_disassociate_observation.after_state NONLITERAL:String(result.to) keys=[]
+NOPIN services/authorizationProtocolService.ts:388 visit_party.qr_validate_record.before_state NONLITERAL:before keys=[]
+NOPIN services/authorizationProtocolService.ts:388 visit_party.qr_validate_replace.before_state NONLITERAL:before keys=[]
+NOPIN services/exceptionsService.ts:1097 exception_resolve.before_state NONLITERAL:beforeStatus keys=[]
+NOPIN services/exceptionsService.ts:1636 exception_resolution_proposal.before_state NONLITERAL:beforeStatus keys=[]
+NOPIN services/exceptionsService.ts:1877 exception_secondary_approval.before_state NONLITERAL:beforeStatus keys=[]
+NOPIN services/exceptionsService.ts:2088 exception_owner_assign.before_state NONLITERAL:previousOwnerUserId keys=[]
+NOPIN services/exceptionsService.ts:2632 assign_role.before_state NONLITERAL:input.beforeState keys=[]
+NOPIN services/visitService.ts:706 visit_disassociate_observation.before_state NONLITERAL:String(row.state) keys=[]
+OK services/dismissalService.ts:989 dismissal_return_to_class.after_state LITERAL keys=['state', 'releaseCommitId', 'responsibleStaffId', 'invalidatedVerificationIds']
+OK services/guardianArrivalService.ts:204 guardian_arrival_confirm.after_state LITERAL keys=['visitId', 'studentId', 'guardianUserId', 'actorRole', 'source']
+exit=0
+
+# total raw writer call sites (grep insertRawAuditEvent(db| insertRawOutboxEvent(db): 20
+# Manual review of the pin entries NOT exercised live (16 of 30) — RG Security, 2026-11-23 CT
+- hold_batch / session_close / session_reopen(before,after) / hold_dismissal / retain_dismissal (before,after): emitters pass no state or a scalar string
+  ('closed'/'reopened'/status); pin [] -> nothing object-shaped can be emitted. OK.
+- exception_resolve / exception_resolution_proposal / exception_secondary_approval after_state pin ['status']; exception_owner_assign ['ownerUserId'];
+  assign_role ['from','to']; visit_disassociate_observation ['from','to']: emitters write SCALAR strings (beforeStatus / 'resolved' / ownerUserId /
+  typed `afterState: string` / String(result.to)). No object keys are emitted, so no drift is possible; the listed keys are harmless over-pins (Info).
+- visit_party.qr_validate_replace.after_state: same builder/call (authorizationProtocolService.ts:388, action union record|replace) as
+  qr_validate_record, which was verified live (787 rows, keys = pin). OK.
+- pickup-plan-change.cancelled.payload (outbox): literal object in pickupPlanService.ts:274-296 has exactly the 21 pinned keys. OK.
+Result: 0 violations live (14/30 entries, 6,000+ rows) + 0 violations statically for the remaining 16.
