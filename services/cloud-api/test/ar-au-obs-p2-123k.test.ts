@@ -32,6 +32,7 @@ const J = IDS.studentJordan;
 const S = IDS.sessionOakEnhanced;
 const OAK = IDS.schoolOak;
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '../src');
+const DATABASE = join(dirname(fileURLToPath(import.meta.url)), '../../../database');
 
 function schoolDateOffset(days: number): string {
   const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
@@ -48,6 +49,21 @@ function walkTs(dir: string): string[] {
   }
   return out;
 }
+
+function walkSql(dir: string): string[] {
+  const out: string[] = [];
+  const walk = (d: string) => {
+    for (const name of readdirSync(d)) {
+      const p = join(d, name);
+      if (statSync(p).isDirectory()) {
+        if (!/node_modules|dist|\.git/.test(name)) walk(p);
+      } else if (/\.sql$/.test(name)) out.push(p);
+    }
+  };
+  walk(dir);
+  return out;
+}
+
 
 function parseState(v: unknown): Record<string, unknown> | null {
   if (v == null) return null;
@@ -258,19 +274,34 @@ for (const driver of TEST_DRIVERS) {
     });
 
     it('C3 / INV-AR-TERMINAL: every production UPDATE of delegation.authorization_revision also sets a terminal state; revoke is the sole bump', async () => {
-      const updateRe = /UPDATE\s+delegation\s+SET\s+[^;]*authorization_revision/gi;
-      const hits: string[] = [];
-      for (const file of walkTs(SRC)) {
+      // P2-123l: match Security P2-125s5 static breadth so Backend C3 also kills MA/MB/MC/MF/MG
+      // (alias, quoted table, JS concat of authorization+_revision, writers outside a bare "UPDATE delegation SET").
+      const files = [...walkTs(SRC), ...walkSql(DATABASE)];
+      const writers: string[] = [];
+      const bad: string[] = [];
+      const other: string[] = [];
+      const upd = /\bUPDATE\b([\s\S]{0,120}?)\bSET\b([\s\S]*?)(?=\bWHERE\b|\bRETURNING\b|`|;|\)\s*;|$)/gi;
+      const concatRev = /["']authorization["']\s*\+\s*["']_revision["']/;
+      const writesRevision = (setClause: string) =>
+        /authorization_revision/i.test(setClause) || concatRev.test(setClause);
+      for (const file of files) {
         const text = readFileSync(file, 'utf8');
         let m: RegExpExecArray | null;
-        const re = new RegExp(updateRe);
+        const re = new RegExp(upd);
         while ((m = re.exec(text))) {
-          const snippet = text.slice(m.index, m.index + 400);
-          hits.push(`${file}:${snippet.replace(/\s+/g, ' ')}`);
-          assert.match(snippet, /state\s*=\s*'revoked'/, `INV-AR-TERMINAL: revision UPDATE must set terminal state in the same write: ${snippet}`);
+          const setClause = m[2];
+          if (!writesRevision(setClause)) continue;
+          const where = `${file}: UPDATE${m[1]}SET${setClause.replace(/\s+/g, ' ').slice(0, 200)}`;
+          writers.push(where);
+          if (!/\bstate\s*=\s*'revoked'/i.test(setClause)) bad.push(where);
+        }
+        if (/CREATE\s+(OR\s+REPLACE\s+)?TRIGGER[\s\S]{0,600}authorization_revision|ON\s+CONFLICT[\s\S]{0,200}DO\s+UPDATE[\s\S]{0,300}authorization_revision/i.test(text)) {
+          other.push(file);
         }
       }
-      assert.equal(hits.length, 1, `expected exactly one production revision UPDATE (revoke); found ${hits.length}: ${hits.join(' | ')}`);
+      assert.equal(bad.length, 0, `INV-AR-TERMINAL: revision UPDATE must set state='revoked' in the same SET: ${bad.join(' | ')}`);
+      assert.equal(writers.length, 1, `expected exactly one production revision UPDATE (revoke); found ${writers.length}: ${writers.join(' | ')}`);
+      assert.equal(other.length, 0, `INV-AR-TERMINAL: no trigger / upsert may write authorization_revision: ${other.join(' | ')}`);
 
       const v = await fixture('delegate');
       const beforeRev = Number((await db.get<{ authorization_revision: number }>(`SELECT authorization_revision FROM delegation WHERE id = ?`, [v.delegation]))?.authorization_revision);
