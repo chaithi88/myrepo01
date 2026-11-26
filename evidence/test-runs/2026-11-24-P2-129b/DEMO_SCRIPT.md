@@ -1,6 +1,7 @@
-# Draft DEMO_SCRIPT — product c8e0662e (runtime a6827d11) + 0019
+# DEMO_SCRIPT — product c8e0662e (runtime a6827d11) + 0019 — LIVE
 
-Draft for Chandra to perform **after** the authorized live cutover (start live PG from the 18.4 binary on the original data dir, apply 0019, start the six apps from `/workspace/rideguard-wt-devops-p2129b-serve` on 127.0.0.1 standard ports). This file is a draft. **Live journeys are not authorized yet.** Arrangement A was verified on an **identical post-0019 copy** on Tue Nov 24, 2026 (America/Chicago), not live (`127.0.0.1:55432` / cloud-api `:4900`). Evidence: this directory.
+**Status (Wed Nov 25, 2026, 7:29 PM CST):** the local synthetic demo is serving **c8e0662e** with migration 0019 applied, from `/workspace/rideguard-wt-devops-p2129b-serve`, on 127.0.0.1 standard ports. Live cutover was authorized by Chandra's own yes at 7:24 PM CT. **Jordan's guardian journey (and the rest of Arrangement A) is reserved for Chandra.** Arrangement A was verified on an **identical post-0019 copy** on Tue Nov 24, 2026, not live (`127.0.0.1:55432` / cloud-api `:4900`; evidence in this directory). Live read-only checks on Nov 25 confirmed Jordan …221 is still `ready_for_pickup` v1 on visit …11.
+
 
 Serves: RCC http://127.0.0.1:5173, Teacher http://127.0.0.1:3002 (`/pickup`), Parent http://127.0.0.1:3003, delegate-web http://127.0.0.1:3004, cloud-api http://127.0.0.1:4000, edge http://127.0.0.1:4100. Loopback only; use the box desktop browser.
 
