@@ -2926,18 +2926,19 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
       if (op.requestBody.content['application/json'].schema.$ref !== `#/components/schemas/${want[k]}`) throw new Error(`${path} body schema`);
       if (!flat(op.description).includes('P2-131a')) throw new Error(`${path} must cite P2-131a`);
     }
-    if (Object.keys(doc.paths).some((p) => /\/(bus|walker)(\/|$)|correct-disposition|undo/.test(p))) throw new Error('no separate bus/walker or correction path (R1, Q2 default)');
+    if (Object.keys(doc.paths).some((p) => /\/(bus|walker)(\/|$)|correct-disposition|undo/.test(p))) throw new Error('no separate bus/walker path (R1)');
+    if (!doc.paths['/dismissals/{dismissalId}/revert']?.post) throw new Error('Q2 approved: revert route missing');
     return '5 paths';
   });
 
-  run('dispositions: classroom_staff assigned only; Q1/Q2/Q3 OPEN with fail-closed defaults', () => {
+  run('dispositions: classroom_staff assigned + school_admin school-scoped; Q1/Q2/Q3 approved; check order state before plan', () => {
     for (const path of [P.absent, P.other]) {
       const d = flat(doc.paths[path].post.description);
-      for (const k of ['`classroom_staff`', 'assigned classroom', 'CLASSROOM_DENIED', 'ROLE_DENIED', 'Q1 OPEN', 'Q2 OPEN', INV, 'STUDENT_UNAVAILABLE', 'decision 15', 'as reported by Coordinator']) if (!d.includes(k)) throw new Error(`${path}: ${k}`);
+      for (const k of ['`classroom_staff`', 'assigned classroom', 'CLASSROOM_DENIED', 'ROLE_DENIED', '`school_admin`', 'Q1 approved', 'Q2 approved', INV, 'STUDENT_UNAVAILABLE', 'decision 15', 'as reported by Coordinator', 't529s2288']) if (!d.includes(k)) throw new Error(`${path}: ${k}`);
       for (const k of ['SESSION_CLOSED', 'VERSION_CONFLICT', 'INVALID_TRANSITION', 'held student', 'IDEMPOTENCY_KEY_REUSE']) if (!d.includes(k)) throw new Error(`${path} check order: ${k}`);
     }
     const o = flat(doc.paths[P.other].post.description);
-    for (const k of ['Q3 OPEN', 'METHOD_MISMATCH', 'fail-closed default', 'Vehicle fields present', 'PRD-009.3', '`expected` / `staging_requested`', 'retain']) if (!o.includes(k)) throw new Error(`other: ${k}`);
+    for (const k of ['Q3 approved', 'METHOD_MISMATCH', 'Vehicle fields present', 'PRD-009.3', '`expected` / `staging_requested`', 'retain', 'state before plan']) if (!o.includes(k)) throw new Error(`other: ${k}`);
     // check order: closed session before stale version before held before plan mismatch
     const order = ['422 `VALIDATION`', '404 `DISMISSAL_NOT_FOUND`', '403 `CLASSROOM_DENIED`', '409 `SESSION_CLOSED`', '409 `VERSION_CONFLICT`', '409 `INVALID_TRANSITION`', '409 `METHOD_MISMATCH`'];
     const co = o.slice(o.indexOf('**Check order:**'));
@@ -3070,8 +3071,8 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     const rows = csv.map((l) => l.split(','));
     const has = (role, action, allowed) => rows.some((r) => r[0] === role && r[1] === action && r[3] === allowed);
     for (const [r, a, y] of [['school_admin', 'create_start_session', 'yes'], ['rcc_operator', 'create_start_session', 'yes'], ['school_admin', 'close_reopen_session', 'yes'], ['rcc_operator', 'close_reopen_session', 'no'],
-      ['classroom_staff', 'record_absent_disposition', 'yes'], ['classroom_staff', 'record_bus_walker_disposition', 'yes'], ['school_admin', 'record_student_disposition', 'no'], ['rcc_operator', 'record_student_disposition', 'no'],
-      ['pickup_staff', 'record_student_disposition', 'no'], ['any_authenticated', 'correct_recorded_disposition', 'no'], ['rcc_operator', 'confirm_visit_exit', 'yes'], ['rcc_operator', 'batch_begin_clearing_close', 'yes'],
+      ['classroom_staff', 'record_absent_disposition', 'yes'], ['classroom_staff', 'record_bus_walker_disposition', 'yes'], ['school_admin', 'record_absent_disposition', 'yes'], ['school_admin', 'record_bus_walker_disposition', 'yes'], ['school_admin', 'revert_disposition', 'yes'], ['rcc_operator', 'record_student_disposition', 'no'],
+      ['pickup_staff', 'record_student_disposition', 'no'], ['classroom_staff', 'revert_disposition', 'no'], ['any_authenticated', 'correct_recorded_disposition', 'no'], ['rcc_operator', 'confirm_visit_exit', 'yes'], ['rcc_operator', 'batch_begin_clearing_close', 'yes'],
       ['pickup_staff', 'confirm_visit_exit', 'no'], ['school_admin', 'batch_begin_clearing_close', 'no']]) if (!has(r, a, y)) throw new Error(`access-matrix ${r},${a},${y}`);
   });
 }
@@ -3094,7 +3095,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   const badFx = (n, f) => { if (sch(n)(fx(f))) throw new Error(`${f} must be rejected by ${n}`); };
   const CANCEL = '/visits/{visitId}/cancel';
   const DISCARD = '/batches/{batchId}/discard';
-  const BLOCKERS = ['student_held', 'physical_handoff_recorded', 'release_committed', 'release_reservation_live', 'staging_in_progress', 'student_not_non_car', 'not_disassociated'];
+  const BLOCKERS = ['student_held', 'physical_handoff_recorded', 'release_committed', 'release_reservation_live', 'staging_in_progress', 'student_not_non_car', 'student_not_expected', 'not_disassociated'];
   const KNOWN_CODES = new Set(['VALIDATION', 'ROLE_DENIED', 'CROSS_SCHOOL_DENIED', 'VISIT_NOT_FOUND', 'BATCH_NOT_FOUND', 'SESSION_CLOSED', 'SESSION_NOT_ACTIVE', 'VERSION_CONFLICT', 'STALE_VERSION', 'INVALID_TRANSITION', 'INVALID_STATE', 'RECONCILIATION_INCOMPLETE', 'IDEMPOTENCY_KEY_REUSE', 'IDEMPOTENCY_KEY_MISSING', 'VISIT_DISASSOCIATED', 'BATCH_UNRESOLVED', 'EXIT_NOT_CONFIRMED', 'DISPOSITION_INCOMPLETE', 'HELD_STAFF_REQUIRED', 'ACKNOWLEDGEMENT_INCOMPLETE', 'IDEMPOTENCY_CONFLICT', 'VERSION_REQUIRED', 'ALREADY_CLOSED']);
 
   run('two operations (cancel, discard): rcc_operator, Idempotency-Key, school scope, strict bodies, cite P2-131a3', () => {
@@ -3276,6 +3277,145 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     for (const k of ['P2-131a3 notes', 'R5', 'Q-VC1']) if (!adr.includes(k)) throw new Error(`ADR-014: ${k}`);
     const ho = readFileSync(join(repo, 'evidence', 'handoffs', 'TASK-P2-131a-architect.md'), 'utf8');
     for (const k of ['## 7', 'P2-131a3', 'Backend P2-131c', 'Q-VC1', 'Q-VC2', 'Q-LBL1']) if (!ho.includes(k)) throw new Error(`handoff: ${k}`);
+  });
+}
+
+// P2-131a4: check-order/binding rulings, Q1-Q3 approved, revert, Security 6638d10b conditions, Q-A1..Q-A11.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const repo = join(root, '..', '..');
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-131a4 ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-131a4 ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const sch = (n) => {
+    const v = ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`);
+    if (!v) throw new Error(`schema ${n} not registered`);
+    return v;
+  };
+  const fx = (f) => loadJson(join(dir, f));
+  const okFx = (n, f) => { if (!sch(n)(fx(f))) throw new Error(`${f} vs ${n}: ${ajv.errorsText(sch(n).errors)}`); };
+  const badFx = (n, f) => { if (sch(n)(fx(f))) throw new Error(`${f} must be rejected by ${n}`); };
+  const REVERT = '/dismissals/{dismissalId}/revert';
+  const REASONS = ['parent_contacted_school', 'school_record', 'classroom_report', 'other_documented'];
+  const REVERT_REASONS = ['recorded_in_error', 'plan_changed'];
+  const REVERT_BLOCKERS = ['student_held', 'physical_handoff_recorded', 'release_committed', 'release_reservation_live', 'already_released_on_date'];
+
+  run('ruling 1: dismiss-other-method checks INVALID_TRANSITION before METHOD_MISMATCH (state before plan)', () => {
+    const o = flat(doc.paths['/dismissals/{dismissalId}/dismiss-other-method'].post.description);
+    const co = o.slice(o.indexOf('**Check order'));
+    const a = co.indexOf('409 `INVALID_TRANSITION`');
+    const b = co.indexOf('409 `METHOD_MISMATCH`');
+    if (a < 0 || b < 0 || a >= b) throw new Error(`state must precede plan: it=${a} mm=${b}`);
+    if (!o.includes('state before plan') || !o.includes('does not leak plan information')) throw new Error('ruling 1 prose');
+  });
+
+  run('ruling 2: mark-absent keeps visitId; all_students_non_car covers a fully-absent bound visit; sibling stays on the visit', () => {
+    const d = flat(doc.paths['/dismissals/{dismissalId}/mark-absent'].post.description);
+    if (!d.includes('`visitId` unchanged') || !d.includes('P2-131a4 ruling 2')) throw new Error('visitId unchanged');
+    const c = flat(doc.paths['/visits/{visitId}/cancel'].post.description);
+    if (!c.includes('all_students_non_car') || !c.includes('`queued`')) throw new Error('cancel source');
+    const su = flat(doc.paths['/sessions/{sessionId}/start']?.post?.description || '') + ' ' + (doc.info?.description || '');
+    // STUDENT_UNAVAILABLE on reserve/commit/handoff/confirm is already contracted; pin the item-15 list plus Q-A3
+    const item = Object.values(doc.paths).some((p) => p.post && flat(p.post.description).includes('reserve, both commits, handoff, confirm-physical'));
+    if (!item && !flat(JSON.stringify(doc)).includes('reserve, both commits, handoff, confirm-physical')) throw new Error('car-pickup list');
+  });
+
+  run('Q1/Q2/Q3 approved: school_admin records with required reasonCode; classroom_staff optional; revert route; METHOD_MISMATCH approved', () => {
+    if (JSON.stringify(doc.components.schemas.DispositionReasonCode.enum) !== JSON.stringify(REASONS)) throw new Error('reason enum');
+    if (JSON.stringify(doc.components.schemas.DispositionRevertReasonCode.enum) !== JSON.stringify(REVERT_REASONS)) throw new Error('revert reason enum');
+    const op = doc.paths[REVERT]?.post;
+    if (!op) throw new Error('missing revert');
+    if (op.requestBody.content['application/json'].schema.$ref !== '#/components/schemas/DismissalRevertRequest') throw new Error('body');
+    const refs = (op.parameters || []).map((p) => p.$ref);
+    for (const r of ['#/components/parameters/SchoolIdHeader', '#/components/parameters/IdempotencyKey']) if (!refs.includes(r)) throw new Error(r);
+    const d = flat(op.description);
+    for (const k of ['Q2 approved', 't529s2288', '`school_admin`', 'SESSION_CLOSED', 'VERSION_CONFLICT', 'ROLE_DENIED', 'INVALID_TRANSITION', 'INVALID_STATE', 'must not revive', 'Never grants pickup authority', 'recorded_in_error', 'plan_changed']) if (!d.includes(k)) throw new Error(`revert: ${k}`);
+    for (const b of REVERT_BLOCKERS) if (!d.includes(`\`${b}\``)) throw new Error(`blocker ${b}`);
+    // classroom optional, admin required
+    for (const path of ['/dismissals/{dismissalId}/mark-absent', '/dismissals/{dismissalId}/dismiss-other-method']) {
+      const t = flat(doc.paths[path].post.description);
+      if (!t.includes('Required for `school_admin`') || !t.includes('Optional for `classroom_staff`') || !t.includes('1902b424')) throw new Error(`${path} reasonCode rules`);
+    }
+    if (!flat(doc.paths['/dismissals/{dismissalId}/dismiss-other-method'].post.description).includes('Q3 approved')) throw new Error('Q3');
+  });
+
+  run('request/response/error fixtures for reasonCode, revert, and student_not_expected', () => {
+    okFx('MarkAbsentRequest', 'mark-absent-request.valid.json');
+    okFx('MarkAbsentRequest', 'mark-absent-request.reason-code.valid.json');
+    badFx('MarkAbsentRequest', 'mark-absent-request.unknown-reason.invalid.json');
+    badFx('MarkAbsentRequest', 'mark-absent-request.reason-text.invalid.json');
+    okFx('DismissOtherMethodRequest', 'dismiss-other-method-request.reason-code.valid.json');
+    okFx('DismissalRevertRequest', 'revert-request.valid.json');
+    okFx('DismissalRevertRequest', 'revert-request.plan-changed.valid.json');
+    for (const f of ['missing-reason', 'free-text', 'unknown-reason']) badFx('DismissalRevertRequest', `revert-request.${f}.invalid.json`);
+    okFx('DismissalRow', 'dismissal-row.reverted-expected.response.json');
+    okFx('DismissalRow', 'dismissal-row.reverted-expected-bound.response.json');
+    if (fx('dismissal-row.reverted-expected.response.json').state !== 'expected') throw new Error('state');
+    if (fx('dismissal-row.reverted-expected-bound.response.json').visitId == null) throw new Error('binding kept fixture');
+    okFx('DismissalRevertBlockedError', 'revert-blocked.error.json');
+    okFx('ErrorBody', 'revert-blocked.error.json');
+    for (const f of ['display-name', 'unknown-code']) badFx('DismissalRevertBlockedError', `revert-blocked.${f}.invalid.json`);
+    okFx('VisitCancelBlockedError', 'visit-cancel-blocked.student-not-expected.error.json');
+    const mixed = fx('visit-cancel-blocked.student-not-expected.error.json');
+    if (!mixed.details.blockers.some((b) => b.code === 'student_not_expected')) throw new Error('mixed case code');
+    okFx('ParentTodayChild', 'parent-today-child.reverted-expected.response.json');
+    const ptc = fx('parent-today-child.reverted-expected.response.json');
+    if (ptc.dismissalState !== 'expected' || ptc.otherMethod != null) throw new Error('parent mapping after revert');
+  });
+
+  run('Security 6638d10b: student_not_expected refuses the whole false_detection cancel; close is driven by student_dismissal; discard re-checks in-tx', () => {
+    const enumv = doc.components.schemas.VisitCancelBlockerCode.enum;
+    if (JSON.stringify(enumv) !== JSON.stringify(['student_held', 'physical_handoff_recorded', 'release_committed', 'release_reservation_live', 'staging_in_progress', 'student_not_non_car', 'student_not_expected', 'not_disassociated'])) throw new Error('enum order');
+    const c = flat(doc.paths['/visits/{visitId}/cancel'].post.description);
+    for (const k of ['student_not_expected', 'no partial unbind', '6638d10b', 'historical', 'student_dismissal']) if (!c.includes(k)) throw new Error(`cancel: ${k}`);
+    const close = flat(doc.paths['/sessions/{sessionId}/close'].post.description);
+    for (const k of ['driven by `student_dismissal`', 'Visit.studentIds', 'visit_student']) if (!close.includes(k)) throw new Error(`close: ${k}`);
+    const d = flat(doc.paths['/batches/{batchId}/discard'].post.description);
+    for (const k of ['in-transaction re-read of membership', 'allMemberVisitsCancelled', '4.3']) if (!d.includes(k)) throw new Error(`discard: ${k}`);
+  });
+
+  run('event schemas + fixtures: actorRole widened, staffReasonCode optional, revert event, effect flags false', () => {
+    const absent = loadJson(join(eventsDir, 'dismissal-marked-absent.payload.schema.json'));
+    if (JSON.stringify(absent.properties.actorRole.enum) !== JSON.stringify(['classroom_staff', 'school_admin'])) throw new Error('actorRole');
+    if (!absent.properties.staffReasonCode || absent.required.includes('staffReasonCode')) throw new Error('staffReasonCode optional');
+    const vp = ajv.compile(absent);
+    const ev = loadJson(join(fixturesDir, 'dismissal-marked-absent.event.json'));
+    if (!vp(ev.payload)) throw new Error(`classroom fixture: ${ajv.errorsText(vp.errors)}`);
+    const evA = loadJson(join(fixturesDir, 'dismissal-marked-absent.school-admin.event.json'));
+    if (!vp(evA.payload) || evA.payload.actorRole !== 'school_admin' || evA.payload.staffReasonCode !== 'school_record') throw new Error('admin fixture');
+    const sc = loadJson(join(eventsDir, 'dismissal-disposition-reverted.payload.schema.json'));
+    for (const f of ['releasesStudent', 'clearsHolds', 'resolvesCases', 'grantsGuardianAuthority', 'writesSignalState']) if (sc.properties[f]?.const !== false || !sc.required.includes(f)) throw new Error(f);
+    const rv = ajv.compile(sc);
+    const rev = loadJson(join(fixturesDir, 'dismissal-disposition-reverted.event.json'));
+    if (!validateEnvelope(rev)) throw new Error(`envelope: ${ajv.errorsText(validateEnvelope.errors)}`);
+    if (!rv(rev.payload)) throw new Error(`revert payload: ${ajv.errorsText(rv.errors)}`);
+    for (const f of ['dismissal-disposition-reverted.releases-student.invalid.payload.json', 'dismissal-disposition-reverted.free-text-reason.invalid.payload.json']) {
+      if (rv(loadJson(join(fixturesDir, f)))) throw new Error(`${f} must be rejected`);
+    }
+  });
+
+  run('audit catalog p2-131a4: revert + amendments; Q-A10c counts not ids; shared denylist', () => {
+    const prior = loadJson(join(root, 'audit', 'audit-events.p2-131a.json'));
+    const cat = loadJson(join(root, 'audit', 'audit-events.p2-131a4.json'));
+    if (cat.events.map((e) => e.action).join() !== 'dismissal.disposition_reverted') throw new Error('events');
+    if (cat.table !== 'audit_event' || !cat.sameTransactionAsStateChange || cat.refusalsAudited || cat.freeTextReason !== false) throw new Error('conventions');
+    if (JSON.stringify(cat.forbiddenPayloadKeys) !== JSON.stringify(prior.forbiddenPayloadKeys)) throw new Error('denylist');
+    const notes = JSON.stringify(cat.amendedEvents);
+    if (!notes.includes('staffReasonCode') || !notes.includes('unboundDismissalCount') || !notes.includes('Q-A10c')) throw new Error('amendments');
+  });
+
+  run('docs: design rulings, ADR-014 Q1-Q3 approved, handoff s8-s10, Q-A1..Q-A11, 0020 idempotent pattern', () => {
+    const design = readFileSync(join(repo, 'docs', 'architecture', 'P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md'), 'utf8');
+    for (const k of ['P2-131a4 ruling 1', 'P2-131a4 ruling 2', 't529s2288', 'Q-A1', 'Q-A2', 'Q-A3', 'Q-A4', 'Q-A5', 'Q-A6', 'Q-A7', 'Q-A8', 'Q-A9', 'Q-A10', 'Q-A11', 'ADD COLUMN IF NOT EXISTS', 'pg_constraint', 'schema.sqlite.sql', 'student_not_expected', '6638d10b']) if (!design.includes(k)) throw new Error(`design: ${k}`);
+    const adr = readFileSync(join(repo, 'docs', 'architecture', 'DECISIONS.md'), 'utf8');
+    for (const k of ['P2-131a4 notes', 't529s2288', 'Q1 approved', 'Q2 approved', 'Q3 approved', 'Q-A1']) if (!adr.includes(k)) throw new Error(`ADR: ${k}`);
+    const ho = readFileSync(join(repo, 'evidence', 'handoffs', 'TASK-P2-131a-architect.md'), 'utf8');
+    for (const k of ['## 8.', '## 9.', '## 10.', 'Backend P2-131c', 'Q-A1', 'Q-A11', 'p2-131-disposition-policy.ts', '1902b424']) if (!ho.includes(k)) throw new Error(`handoff: ${k}`);
+    const csv = readFileSync(join(repo, 'docs', 'security', 'access-matrix.csv'), 'utf8').trim().split('\n').map((l) => l.split(','));
+    const has = (r, a, y) => csv.some((x) => x[0] === r && x[1] === a && x[3] === y);
+    for (const [r, a, y] of [['school_admin', 'record_absent_disposition', 'yes'], ['school_admin', 'revert_disposition', 'yes'], ['classroom_staff', 'revert_disposition', 'no'], ['rcc_operator', 'revert_disposition', 'no'], ['enhanced_verifier', 'cancel_visit', 'no'], ['guardian', 'discard_batch', 'no'], ['edge_service', 'record_absent_disposition', 'no']]) if (!has(r, a, y)) throw new Error(`matrix ${r},${a},${y}`);
+    if (csv.some((x) => x.length !== 6)) throw new Error('every matrix row must have 6 columns (no commas in notes)');
   });
 }
 
