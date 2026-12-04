@@ -10,7 +10,7 @@ Local merge into main: **not done**.
 - Prior P2-131b/c tip (held, not merged): `211b90bc`
 - First merge of main into this branch (through `d3c97391` / P2-131a4b): `1d8d1ff4`
 - Merge of P2-131a5 contracts (`09e297d4`) and access-matrix notes (`6f2feaf2`): `412fd2f5`
-- Implementation + evidence tip: the tip of this branch after the evidence commit (see SUMMARY.txt)
+- Implementation + evidence tip: `1c4cf3c2` (`1c4cf3c24d14c8e13bed406e3243b35e230b86fb`). See SUMMARY.txt
 
 Contains `211b90bc`, `d3c97391`, `2d316873`, `09e297d4`, `6f2feaf2`, and Security matrix commits `1be85651` / `dc8a3371`. Those matrix files were not edited on this branch.
 
