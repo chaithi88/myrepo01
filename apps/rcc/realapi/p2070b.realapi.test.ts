@@ -29,6 +29,7 @@ import {
   type SessionCloseAck,
 } from '../src/lib/sessionClose.js';
 import { unusedSchoolDate } from './unusedSchoolDate.js';
+import { settleProvisionedRoster } from './rosterSetup.js';
 
 const OP_CREATOR = '33333333-3333-4333-8333-333333337001'; // exception_operator (test-local)
 const RECON = '0f0f0f0f-0000-4000-8000-000000007001';
@@ -88,6 +89,8 @@ async function sessionWithOpenCase(): Promise<{ sessionId: string; caseId: strin
   const admin = as(IDS.userOakAdmin);
   const created = await admin.createSession({ schoolId: IDS.schoolOak, schoolDate, mode: 'STANDARD', policyRevision: 1 });
   await admin.startSession(created.sessionId, created.version);
+  // P2-131b R2 provisioning (setup only): settle the provisioned roster so the closes under test is not stopped by DISPOSITION_INCOMPLETE.
+  await settleProvisionedRoster(db, created.sessionId);
   const opened = await as(OP_CREATOR).createException({
     sessionId: created.sessionId,
     type: 'unknown_tag',

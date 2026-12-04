@@ -31,6 +31,7 @@ import {
   planSessionReopen,
 } from '../src/lib/sessionClose.js';
 import { unusedSchoolDate } from './unusedSchoolDate.js';
+import { replaceDismissalRow, settleProvisionedRoster } from './rosterSetup.js';
 
 const db = await openCloudDb({ filePath: null, seed: seedSyntheticFixture });
 const app = await buildApp(db);
@@ -64,6 +65,7 @@ async function insertDismissal(
   state: string,
   extras?: { releaseCommitId?: string; version?: number },
 ): Promise<string> {
+  await replaceDismissalRow(db, sessionId, studentId);
   const id = randomUUID();
   await db.run(
     `INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, state, version)
@@ -226,6 +228,8 @@ describe('P2-124 (C) reopen Other / REASON_EXPLANATION_REQUIRED', () => {
     const admin = as(IDS.userOakAdmin);
     const sid = await createAndStart(unusedSchoolDate());
     await insertDismissal(sid, IDS.studentAlice, 'absent');
+    // P2-131b R2 provisioning (setup only): settle the provisioned roster so this close is not stopped by DISPOSITION_INCOMPLETE.
+    await settleProvisionedRoster(db, sid);
     let s = (await admin.listSessions()).sessions.find((x) => x.sessionId === sid)!;
     await admin.closeSession(sid, {
       expectedVersion: s.version,
