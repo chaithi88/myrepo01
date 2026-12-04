@@ -2,19 +2,20 @@
 
 Drives the **real HTTP cloud-api** (`AUTH_MODE=signed-synthetic`, `CLOUD_DB_DRIVER=pg`) on a **throwaway TCP
 PostgreSQL 18.4** (embedded-postgres binaries, `tests/acceptance/p2-085/throwaway-pg.sh`, 127.0.0.1:55480), plus the
-real Teacher web (`next dev` on :3185) driven by Playwright + Chrome (DISPLAY=:12) for J1B and J2B. NEXT_PUBLIC_RIDEGUARD_DEMO_HELPERS is never set. Synthetic data only.
+real Teacher web (`next dev` on :3185) driven by Playwright + Chrome (headless by default) for J1B and J2B. NEXT_PUBLIC_RIDEGUARD_DEMO_HELPERS is never set. Synthetic data only.
 
 ## One command
 ```
 bash tests/e2e-journeys/p2-091/run-p2091.sh <sha> [journeys-csv] [evidence-dir]
 # official run: bash tests/e2e-journeys/p2-091/run-p2091.sh <tip-sha> "" evidence/test-runs/<date>-p2-091-official
+# equivalent: ... run-p2091.sh <tip-sha> official3 <evidence-dir>  (official / official3 / all / '' all select the full suite; unknown ids fail the run)
 ```
 The script makes a detached scratch worktree of `<sha>` (from `/workspace/rideguard`), copies this harness in, runs
 `npm ci` (records + falls back to `npm install` with the lockfile reverted only if npm reports EUSAGE),
 `infra/tcp-postgres` `npm ci --ignore-scripts` + `hydrate-symlinks.js` (fails loudly if missing or postgres exits
 127), builds `@rideguard/domain`, starts the throwaway PG, records demo PIDs, runs `selftest.ts` then `main.ts`,
 writes evidence, and **always** tears down (API/teacher-web in the scratch tree, PG cluster, scratch worktree),
-then re-checks demo PIDs. Exit: 0 all passed, 1 failed steps or failed self-tests, 2 setup failure, 3 demo PIDs changed.
+then re-checks demo PIDs. Exit is derived from results.json counts: 0 only when failed=0, not-run=0, total>0, and every skip is in the declared Chandra allowlist; 1 if any failed / not-run / unexpected skip or failed self-tests; 2 setup failure or empty totals; 3 demo PIDs changed.
 
 ## Hard rules built in
 - Demo ports 5432/4000/3002/3003/5173 and DB `rideguard_cloud` are refused everywhere; QA ports: api 4185, teacher 3185
@@ -25,7 +26,7 @@ then re-checks demo PIDs. Exit: 0 all passed, 1 failed steps or failed self-test
   Log: `logs/migrate.txt`.
 - **One fresh DB per journey** (`rg_qa_p2091_<journey>_<ts>`: created, migrated, seeded, dropped). Nothing is shared
   between suites (the live suites all use seeded Jordan). Recorded in `results.json` under `dbIsolation`.
-- Statuses: `passed | failed | skipped | not-run` only.
+- Statuses: `passed | failed | skipped | not-run` only. A run with any `failed`, any `not-run`, a skip outside the declared Chandra allowlist (J1.15, J4.19, J5.10, J5.11, J8.09), or zero selected steps (unknown / empty journey filter such as a typo) exits non-zero.
 - **Evidence logs are `.txt`** (root `.gitignore` has `*.log`). Before committing evidence: `evidence-check.sh scan <dir>` must be CLEAN; `git add <dir>`; `evidence-check.sh git <dir>` must say MATCH.
 
 ## Layout
@@ -71,4 +72,12 @@ bash tests/acceptance/p2-085/throwaway-pg.sh start && eval "$(bash tests/accepta
 node --import tsx tests/e2e-journeys/p2-091/main.ts --sha $(git rev-parse --short HEAD) --out /tmp/p2091/x --journeys J1B
 bash tests/acceptance/p2-085/throwaway-pg.sh stop
 ```
-`P2091_HEADLESS=1` runs Chrome headless; `P2091_DISPLAY` overrides `:12`.
+Chrome is **headless by default**. There is no hardcoded `DISPLAY=:12`. Headed mode is opt-in:
+`RG_QA_HEADED=1` plus a live `DISPLAY` or `P2091_DISPLAY` (X socket must exist; `xdpyinfo` is checked when installed).
+A stale `DISPLAY` in the environment is ignored in the default headless path.
+
+**Exit codes are derived from counts**, not only the runner's raw exit: 0 only when `failed=0`, `not-run=0`, and every
+`skipped` ID is in the declared Chandra allowlist (J1.15, J4.19, J5.10, J5.11, J8.09). Any failure, any not-run
+(including browser-setup failure that leaves steps not-run), or an unexpected skip exits non-zero (1). Global setup
+failure (PG unreachable / API not pg) stays 2. A `SUMMARY passed=… failed=… skipped=… not-run=…` line is always printed.
+The QA control hook `P2091_QA_FORCE_NOT_RUN=<stepId>` injects a not-run (and therefore a non-zero exit) without changing oracles.
