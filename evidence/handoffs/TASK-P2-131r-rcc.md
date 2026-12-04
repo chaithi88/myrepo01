@@ -1,7 +1,10 @@
 # TASK-P2-131r (RCC) — absent / bus / walker dispositions, visit exit, batch clearing + close
 
-**Status: INTERIM — live wiring pending Backend P2-131b/c.** UI built against the P2-131a contract and fixtures; the
-real-API tests for the five new routes are capability-probed and report PENDING (it.todo) on this base.
+**Status: INTERIM — Backend P2-131b/c is NOT merged to main.** UI built against the P2-131a contract and fixtures. The
+real-API tests for the new routes are capability-probed: on a server without the routes they report PENDING (it.todo);
+on a server with them they are hard assertions. **Verified live against Backend `task/P2-131bc-dispositions-exit-close`
+tip `1902b4247ce4c7ad98c9efe7ab112408e5cf3a1e`** (see "Live verification against 1902b424"; not merged, not pushed). Stays
+INTERIM until Backend merges and the suite is rerun on main.
 Readiness: *implemented + simulated* (fixtures/mocks, real cloud-api for existing routes). Not production ready.
 
 | Field | Value |
@@ -95,7 +98,82 @@ TCP pg: throwaway embedded PostgreSQL 18.4 copied to `/tmp/pg-p2131r-*`, `initdb
 60711 (never 5432), stopped and deleted 19:30; no password in evidence (checked). Demo ports 4000/5173/5432 not touched.
 userOakRcc roles asserted unchanged (`pickup_staff`, `rcc_operator`).
 
-## Done vs pending on P2-131b/c
+## Live verification against Backend 1902b424 (Thu 2026-12-03, CST) — INTERIM, server not merged
+
+- Server tested: Backend `task/P2-131bc-dispositions-exit-close` tip `1902b4247ce4c7ad98c9efe7ab112408e5cf3a1e`
+  (read-only worktree `/workspace/rideguard-wt-backend-P2-131`, not touched).
+- RCC code tip tested: branch `task/P2-131r-rcc-dispositions` test/code commit `73d1372c` (fast-forwarded to main
+  `9d47b32c` first; this handoff + evidence are the next commit on top). RCC `src/` is unchanged by this wave; only
+  `apps/rcc/realapi/*` changed (RCC-only paths).
+- Combined trees (disposable, local, never pushed): `/workspace/rideguard-wt-rcc-p2131r-live` = main `9d47b32c` +
+  `git merge --no-ff 1902b424` (clean merge, detached HEAD); and the script's own `/tmp/rcc-pending-p2131r-*` worktree
+  (`1902b424` + RCC branch tip). Both removed/emptied at the end.
+- `apps/rcc/scripts/run-pending-p2131r-realapi.sh 1902b424` ran exactly as designed: forced, **13 passed / 0 failed**
+  (19:44:18–19:44:34). The first run, on the first revision of the tests (7 probe tests) was also green (19:35:29).
+- Throwaway DBs only: sql.js in-memory; TCP pg = embedded PostgreSQL 18.4 copy, `initdb` scram, OS-assigned port
+  (40707 on the final run; never 5432/4000/5173), stopped and deleted afterwards; no password in evidence.
+
+| Run (tree = main 9d47b32c + 1902b424) | Passed | Failed | Skipped | Todo / PENDING | CST |
+|---|---|---|---|---|---|
+| tsc (`apps/rcc`, rc 0) | clean | | | | 19:44:35–19:44:37 |
+| Unit `vitest run src` | 280 (27 files) | 0 | 0 | 0 | 19:44:37–19:44:41 |
+| Full suite sql.js (`RUN_ALL_REALAPI=1 RCC_EXPECT_P2094=1 RCC_EXPECT_P2094B=1`, no P2131 flag needed) | **370** (39 files) | 0 | 0 | **0** | 19:44:41–19:44:45 |
+| Real-API sql.js | 90 (12 files) | 0 | 0 | 0 | 19:44:45–19:44:48 |
+| Real-API TCP pg (`rcc-realapi-pg.sh`, fresh migrated DB per file, 12 files) | **90** | 0 | 0 | 0 | 19:44:48–19:45:14, rc 0 |
+| `run-pending-p2131r-realapi.sh 1902b424` (forced) | 13 | 0 | 0 | 0 | 19:44:18–19:44:34 |
+
+Previously (interim on main without 131b/c): 359 passed + 3 todo. Now 370 passed + 0 todo (= 359 + 11 net new live
+assertions; the three `it.todo` blocks became 11 hard tests).
+
+Probe results (all hard assertions, all PASS on sql.js and TCP pg): HAS_VISIT_EXIT present; HAS_BATCH_ROUTES present;
+HAS_DISPOSITIONS present; HAS_PROVISIONING present.
+
+| Behaviour | Result |
+|---|---|
+| Visit exit success (RCC plan -> 200, `state exited`, `version+1`), replay same key = stored response, student row + version unchanged, no `signal_command` written | PASS |
+| Exit refusals: school_admin / classroom_staff 403 `ROLE_DENIED`; missing / non-boolean `physicalExitConfirmed` and extra key (`plate`) 422 `VALIDATION`; `false` 400 `EXIT_NOT_CONFIRMED`; stale 409 `VERSION_CONFLICT` (conflict); same key + different body 409 `IDEMPOTENCY_KEY_REUSE` (refusal); second exit 409 `INVALID_TRANSITION`/`VERSION_CONFLICT`; unknown 404 `VISIT_NOT_FOUND`; non-terminal bound student 409 `BATCH_UNRESOLVED`; batch not exit_authorized/clearing 409 `INVALID_STATE`; nothing written on refusals | PASS |
+| Begin-clearing success + replay; close refused 409 `RECONCILIATION_INCOMPLETE` while a visit is open; exit then close 200 `closed` with `visitIds`; replay; session stays `active`; RCC cannot close the session; no signals | PASS |
+| Batch refusals: `ROLE_DENIED`, 422 `VALIDATION`, `EXIT_NOT_CONFIRMED`, `VERSION_CONFLICT`, `IDEMPOTENCY_KEY_REUSE`, `INVALID_TRANSITION` (close before clearing, re-clear/re-close a closed batch), 404 `BATCH_NOT_FOUND` | PASS |
+| Session-start provisioning: one `expected` row per active Oak student (4), version 1, visit null, `otherMethod` null; second start refused | PASS |
+| `otherMethod` rows: Bob `bus`, Riley `walker` (contract routes, classroom_staff), plus Alice `absent`; RCC `dispositionKind`/`dispositionLabel` read them as dispositions; `vehiclePickupReleases` 0; car pickup of each is 409 `STUDENT_UNAVAILABLE` (refusal) | PASS |
+| rcc_operator and school_admin recording absent/bus/walker: 403 `ROLE_DENIED` (Q1 fail-closed; RCC still renders no recording control) | PASS |
+| `METHOD_MISMATCH` (no plan / wrong plan / car plan / visit-bound row); `INVALID_TRANSITION` (already recorded, held; message "retain is the only exit from held"; hold stays); `VERSION_CONFLICT`; 400 `IDEMPOTENCY_KEY_MISSING` | PASS |
+| Seeded plans on the seeded school date (Alice none, Bob bus, Jordan car, Riley walker) | PASS (see mismatch note 3) |
+| Full lifecycle via product routes: absent/bus/walker/car -> exit -> clear -> batch close -> admin session close (server agrees with the RCC summary at each step: `RECONCILIATION_INCOMPLETE` before, 200 after) -> late writes 409 `SESSION_CLOSED` -> reopen leaves rows | PASS |
+| Existing `DISPOSITION_INCOMPLETE` close refusal now sees provisioned roster rows (RCC summary agrees) | PASS |
+
+Server vs contract mismatches: **none found that require a UI change.** Observations (flag, not guessed):
+1. Contract says missing `physicalExitConfirmed` is 422 `VALIDATION` and `false` is 400 `EXIT_NOT_CONFIRMED`; the server
+   does exactly that (the Backend test file in the same tip has the same expectation).
+2. The server checks the source state before the plan (contract item 11 before 12): Jordan's seeded row
+   (`ready_for_pickup`, bound to the seeded visit) gets 409 `INVALID_TRANSITION` for `dismiss-other-method`, not
+   `METHOD_MISMATCH`. `METHOD_MISMATCH` for a visit-bound row appears when that row is still `expected`.
+3. `mark-absent` on an `expected` row already bound to a queued car visit succeeds (200, state `absent`, `visitId` stays
+   bound). The contract says absent is unaffected by the plan check, so this follows it, but a bound absent row exists
+   in the snapshot with a visit. The RCC reads it as an absent disposition (not a release); the visit then needs its
+   normal exit/cancel. Architect/Backend may want to confirm this is intended.
+4. The seed session (`IDS.sessionOakEnhanced`, SEED_SCHOOL_DATE) is ENHANCED and has Jordan bound to a visit; the
+   plans only exist for SEED_SCHOOL_DATE, so tests on other dates insert their own plan rows (as Backend's tests do).
+
+Riley is now a WALKER (was car) and provisioning now adds `expected` rows. Earlier RCC real-API fixtures that broke were
+**test-setup only**; no oracle was weakened or changed:
+
+| File | What broke on 1902b424 | Setup change |
+|---|---|---|
+| p2096pending (module probe + (B)) | `UNIQUE (session_id, student_id)` on the fixture's own INSERT; extra non-terminal Jordan row made the list 6 not 5 | replace the provisioned row before inserting; settle the rest of the roster (Jordan) first |
+| p2124, p2124pending (A/B/C) | same UNIQUE; closes stopped by `DISPOSITION_INCOMPLETE` | replace-then-insert; settle provisioned roster before the close |
+| p2044 (close/reopen, reconciliation) | UNIQUE; `DISPOSITION_INCOMPLETE` came before `RECONCILIATION_INCOMPLETE` | replace-then-insert; settle all but the student under test |
+| p2048c (3 tests) | UNIQUE on inline INSERT | replace the provisioned row first |
+| p2070b (7), p2096 area 2 (2) | closes refused `DISPOSITION_INCOMPLETE` for provisioned students the test never meant to exercise | settle provisioned roster after session start (the DISPOSITION_INCOMPLETE test leaves exactly Alice open) |
+| p2118r, p2118r2, p2096f, p2048h | no break. p2118r2 and p2096f use Riley as a SQL-inserted car visit row; the server's plan is not consulted for those direct inserts, so Riley's new walker plan does not affect them. Not changed | — |
+
+Helpers: `apps/rcc/realapi/rosterSetup.ts` (`replaceDismissalRow`, `settleProvisionedRoster`; direct DB writes on the
+throwaway DB, setup only). Logs: `evidence/test-runs/2026-12-03-p2-131r-rcc/live-1902b424/` (script, prebuild, tsc,
+unit, full suite, real-API sql.js, TCP pg per file + lifecycle).
+
+When Backend merges: rerun the full suite on main (probes then pass automatically; no flag needed), then mark FINAL.
+
+## Done vs pending on P2-131b/c (as of the interim build; superseded by the live section above for 1902b424)
 
 - Done now: labels/visibility from contract fixtures; reconciliation section; rcc_operator controls and plans; client
   bindings; error copy/classification; probe-gated real-API tests; forced-run script.
