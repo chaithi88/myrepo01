@@ -1,0 +1,233 @@
+{
+  "$comment": "P2-131a (t529u, Thu 2026-12-03 6:49 PM CT, as reported by Coordinator; ADR-014): (b) NEW additive audit_event design ahead of Backend at ba009a1a. Success only; no refusal audits (Q-C OPEN); no replay audits; constant snake_case reasons, no free text; canonical ids from DB rows; shared forbiddenPayloadKeys identical to P2-120f/g. No retention, deletion or purge (Chandra decision 3). Recording a disposition never releases a student, clears holds, resolves cases, or grants guardian authority. See docs/architecture/P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md.",
+  "version": 1,
+  "table": "audit_event",
+  "outcome": "success",
+  "sameTransactionAsStateChange": true,
+  "refusalsAudited": false,
+  "replaysAudited": false,
+  "canonicalIdsOnly": true,
+  "freeTextReason": false,
+  "requiredFields": [
+    "actor_id",
+    "afterState.actorRole",
+    "recorded_at",
+    "entity_id",
+    "session_id",
+    "beforeState.state",
+    "beforeState.version",
+    "afterState.state",
+    "afterState.version",
+    "state_version",
+    "reason"
+  ],
+  "forbiddenPayloadKeys": [
+    "claimToken",
+    "acceptToken",
+    "opaqueToken",
+    "tokenHash",
+    "token_hash",
+    "accept_token_hash",
+    "delegateName",
+    "delegate_name",
+    "delegateContact",
+    "delegate_contact",
+    "guardianUserId",
+    "guardian_user_id",
+    "note",
+    "permissions",
+    "plate",
+    "custodyDetail",
+    "email",
+    "phone",
+    "address",
+    "nonceHash",
+    "nonce_hash",
+    "qrPayload",
+    "claimId",
+    "claim_id",
+    "acceptTokenHash",
+    "delegateDisplayName"
+  ],
+  "events": [
+    {
+      "action": "dismissal.marked_absent",
+      "gap": "P2-131a",
+      "entityType": "student_dismissal",
+      "entityId": "student_dismissal.id",
+      "actor": {
+        "actorId": "authenticated actor.actorId",
+        "kind": "user"
+      },
+      "actorRole": "classroom_staff",
+      "reason": "marked_absent",
+      "stateVersion": "post-change aggregate.version",
+      "sessionIdColumn": "session row id (canonical)",
+      "recordedAt": "server time in the write transaction",
+      "sameTransactionAsStateChange": true,
+      "changedRowsRequired": 1,
+      "beforeStateKeys": [
+        "state",
+        "version"
+      ],
+      "afterStateKeys": [
+        "state",
+        "version",
+        "studentId",
+        "visitId",
+        "actorRole"
+      ],
+      "outboxEventType": "dismissal.marked_absent",
+      "writtenWhen": "markAbsent: after CAS UPDATE changes === 1 (state expected|staging_requested -> absent), same transaction as the outbox insert and idempotency record"
+    },
+    {
+      "action": "dismissal.dismissed_other_method",
+      "gap": "P2-131a",
+      "entityType": "student_dismissal",
+      "entityId": "student_dismissal.id",
+      "actor": {
+        "actorId": "authenticated actor.actorId",
+        "kind": "user"
+      },
+      "actorRole": "classroom_staff",
+      "reason": "dismissed_bus | dismissed_walker",
+      "stateVersion": "post-change aggregate.version",
+      "sessionIdColumn": "session row id (canonical)",
+      "recordedAt": "server time in the write transaction",
+      "sameTransactionAsStateChange": true,
+      "changedRowsRequired": 1,
+      "beforeStateKeys": [
+        "state",
+        "version"
+      ],
+      "afterStateKeys": [
+        "state",
+        "version",
+        "studentId",
+        "otherMethod",
+        "actorRole"
+      ],
+      "outboxEventType": "dismissal.dismissed_other_method",
+      "writtenWhen": "dismissOtherMethod: after CAS UPDATE changes === 1 setting state dismissed_other_method and other_method, same transaction"
+    },
+    {
+      "action": "visit.exited",
+      "gap": "P2-131a",
+      "entityType": "vehicle_visit",
+      "entityId": "vehicle_visit.id",
+      "actor": {
+        "actorId": "authenticated actor.actorId",
+        "kind": "user"
+      },
+      "actorRole": "rcc_operator",
+      "reason": "visit_exit_confirmed",
+      "stateVersion": "post-change aggregate.version",
+      "sessionIdColumn": "session row id (canonical)",
+      "recordedAt": "server time in the write transaction",
+      "sameTransactionAsStateChange": true,
+      "changedRowsRequired": 1,
+      "beforeStateKeys": [
+        "state",
+        "version"
+      ],
+      "afterStateKeys": [
+        "state",
+        "version",
+        "batchId",
+        "physicalExitConfirmed",
+        "actorRole"
+      ],
+      "outboxEventType": "visit.exited",
+      "writtenWhen": "exitVisit: after CAS UPDATE changes === 1 (pickup_resolved -> exited), same transaction"
+    },
+    {
+      "action": "batch.clearing_started",
+      "gap": "P2-131a",
+      "entityType": "batch",
+      "entityId": "batch.id",
+      "actor": {
+        "actorId": "authenticated actor.actorId",
+        "kind": "user"
+      },
+      "actorRole": "rcc_operator",
+      "reason": "batch_clearing_started",
+      "stateVersion": "post-change aggregate.version",
+      "sessionIdColumn": "session row id (canonical)",
+      "recordedAt": "server time in the write transaction",
+      "sameTransactionAsStateChange": true,
+      "changedRowsRequired": 1,
+      "beforeStateKeys": [
+        "state",
+        "version"
+      ],
+      "afterStateKeys": [
+        "state",
+        "version",
+        "actorRole"
+      ],
+      "outboxEventType": "batch.clearing_started",
+      "writtenWhen": "beginBatchClearing: after CAS UPDATE changes === 1 (exit_authorized -> clearing), same transaction"
+    },
+    {
+      "action": "batch.closed",
+      "gap": "P2-131a",
+      "entityType": "batch",
+      "entityId": "batch.id",
+      "actor": {
+        "actorId": "authenticated actor.actorId",
+        "kind": "user"
+      },
+      "actorRole": "rcc_operator",
+      "reason": "batch_closed_exit_confirmed",
+      "stateVersion": "post-change aggregate.version",
+      "sessionIdColumn": "session row id (canonical)",
+      "recordedAt": "server time in the write transaction",
+      "sameTransactionAsStateChange": true,
+      "changedRowsRequired": 1,
+      "beforeStateKeys": [
+        "state",
+        "version"
+      ],
+      "afterStateKeys": [
+        "state",
+        "version",
+        "visitCount",
+        "physicalExitConfirmed",
+        "actorRole"
+      ],
+      "outboxEventType": "batch.closed",
+      "writtenWhen": "closeBatch: after CAS UPDATE changes === 1 (clearing -> closed) with every member visit exited|cancelled, same transaction"
+    }
+  ],
+  "amendedEvents": [
+    {
+      "action": "session.started",
+      "catalog": "audit-events.p2-120g.json",
+      "addAfterStateKeys": [
+        "rosterRowsProvisioned"
+      ],
+      "note": "Integer count of student_dismissal rows inserted by roster provisioning in the start transaction (ADR-014 R2). No per-row audit."
+    }
+  ],
+  "alreadyAudited": [
+    "session.started",
+    "session_close",
+    "session_reopen",
+    "create_session",
+    "hold_dismissal",
+    "retain_dismissal",
+    "dismissal_return_to_class",
+    "dismissal.release_authorized",
+    "dismissal.physical_handoff_confirmed",
+    "hold_batch"
+  ],
+  "invariants": {
+    "releasesStudent": false,
+    "clearsHolds": false,
+    "resolvesCases": false,
+    "grantsGuardianAuthority": false,
+    "writesSignalState": false,
+    "deletesAudit": false,
+    "changesRetention": false
+  }
+}

@@ -236,3 +236,37 @@ Pass types **P1–P8** and enforcement points **E1–E18** are inventoried in `d
 - parentStatus label (7), edge parity (8), demo token cleanup (13), worktree cleanup (17).
 
 | Evidence | `packages/contracts` (TASK-P2-120a); `evidence/handoffs/TASK-P2-120a.md`; Coordinator record `CHANDRA_DECISIONS_2026-11-07.md`. |
+
+## ADR-014 — Classroom dispositions (absent / bus / walker), visit exit, batch clearing + close (local synthetic)
+
+| Field | Value |
+|-------|-------|
+| Status | **accepted as contract** for the local synthetic build — authority Chandra message **t529u** (Thu 2026-12-03 6:49 PM CT), **as reported by Coordinator**; standing ADR-013 (decision 15; items 3, 7, 8, 10, 11). (b) NEW required behavior ahead of Backend (TASK-P2-131a). Contracts / ADR / docs only. |
+| Date | 2026-12-03 |
+| Owner | RG Architect |
+| Reviewers | RG Coordinator; RG Backend (P2-131b/c implement); RG Security (P2-131s); RG QA (P2-131q) |
+| Scope | Local synthetic. Standard and Enhanced only. No GPS, geofence, hardware or QR bypass. Out: bus routing, transport logistics, vehicle identification, new custody authority, displays, native, website, SMS, identity, analytics, publishing, cloud, pilot, live hardware. Untouched: audit retention, custody, offline policy, old Q1/Q2/Q4, QR bypass, delegate-without-QR; SEC-004 open; edge parity deferred. |
+| Problem | Session close is enforced but not achievable through product APIs: no route writes `absent`, bus/walker, visit `exited`, or batch `clearing`/`closed`; students without a car visit have no dismissal row. |
+| Decision | See `docs/architecture/P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md` and `packages/contracts` (OpenAPI paths, events, `audit/audit-events.p2-131a.json`). Summary below. |
+
+| # | Ruling |
+|---|--------|
+| R1 | Bus/walker **reuse** domain `dismiss_other` → `dismissed_other_method` plus a method tag `bus`/`walker` (`student_dismissal.other_method`, `DismissalRow.otherMethod`). Source states narrowed to `expected`/`staging_requested`; `held` refused (holds stay effective; retain is the only exit). No new dismissal state. |
+| R2 | **Roster provisioning at session start**: one `expected` row (visit null) per active student, inside the start transaction, idempotent (`NOT EXISTS` + `UNIQUE (session_id, student_id)`); car visit creation binds the provisioned row; an `absent`/`dismissed_other_method` row → visit creation 409 `STUDENT_UNAVAILABLE`. Once per school date under decision 15; reopen never re-provisions. |
+| R3 | **Additive migration 0020 needed** (Backend writes it): `student_dismissal.other_method TEXT NULL` with CHECK `IN ('bus','walker')` and CHECK `other_method IS NULL OR state = 'dismissed_other_method'`. Nothing else. |
+| R4 | **PRD-009.1 stays Not met / OPEN**: recording alone is not the "approved method-specific confirmation" (spec 08:19) until Chandra says so; Q3 mismatches cannot be recorded; no implementation/test evidence yet. |
+| Ops | `POST /dismissals/{id}/mark-absent`, `POST /dismissals/{id}/dismiss-other-method` (classroom_staff, assigned classroom only); `POST /visits/{id}/exit`, `POST /batches/{id}/begin-clearing`, `POST /batches/{id}/close` (rcc_operator). Existing session close/reopen reused unchanged. |
+| Invariants | Recording a disposition never releases a student, clears holds, resolves cases, or grants guardian authority. `absent`/`dismissed_other_method` block car pickup via 409 `STUDENT_UNAVAILABLE` (decision 15), also after close. No audit deletion or retention change. Bus/walker carry no vehicle fields (PRD-009.3). Visit exit / batch close never change a dismissal; batch close never exits visits. |
+| Codes | Reused: `VALIDATION`, `ROLE_DENIED`, `CLASSROOM_DENIED`, `DISMISSAL_NOT_FOUND`, `VISIT_NOT_FOUND`, `BATCH_NOT_FOUND`, `SESSION_CLOSED`, `SESSION_NOT_ACTIVE`, `VERSION_CONFLICT`, `STALE_VERSION`, `INVALID_TRANSITION`, `INVALID_STATE`, `BATCH_UNRESOLVED`, `EXIT_NOT_CONFIRMED`, `RECONCILIATION_INCOMPLETE`, `VISIT_DISASSOCIATED`, `IDEMPOTENCY_KEY_REUSE`, `STUDENT_UNAVAILABLE`. **NEW:** 409 `METHOD_MISMATCH` (bus/walker; plan missing or different, or row bound to a car visit). |
+
+**OPEN (asked of Chandra via Coordinator; contract is fail-closed, not final policy):**
+
+| ID | Question | Fail-closed default |
+|----|----------|---------------------|
+| Q1 | May `school_admin` and/or `rcc_operator` also record dispositions from RCC? | `classroom_staff` only; others 403 `ROLE_DENIED` |
+| Q2 | Who, if anyone, may correct a wrong disposition? | No correction route; terminal stays terminal; reopen does not revert |
+| Q3 | Method differs from the live plan, or no plan? | 409 `METHOD_MISMATCH`; use the existing plan-change workflow (pending) |
+
+Also for Coordinator to route (R4): whether the classroom record counts as the approved method-specific confirmation for PRD-009.1.
+
+| Evidence | `docs/architecture/P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md`; `evidence/handoffs/TASK-P2-131a-architect.md`; `packages/contracts` P2-131a validator block. |

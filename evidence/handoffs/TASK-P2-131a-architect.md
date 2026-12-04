@@ -1,0 +1,64 @@
+# TASK-P2-131a — Architect handoff: dispositions, visit exit, batch clearing + close
+
+- Authority: Chandra **t529u** (Thu 2026-12-03 6:49 PM CT), **as reported by Coordinator**; brief from Coordinator 6:58 PM CT. Standing ADR-013 (decision 15).
+- Branch `task/P2-131a-dispositions-contract` from main `ba009a1a`, fresh worktree `/workspace/rideguard-wt-architect-p131a`. Local only; not pushed; not merged.
+- Kind: **(b) NEW required behavior, contract ahead of Backend.** Contracts / ADR / docs / handoff only. No product code, no cloud-api, no apps, no migration file.
+- Design: `docs/architecture/P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md`; ADR-014 in `docs/architecture/DECISIONS.md`.
+- Contracts: `packages/contracts/openapi/openapi.yaml` (5 paths, 8 schemas, `DismissalRow.otherMethod`, `ParentTodayChild.otherMethod`, start/close notes), 5 event payload schemas + fixtures, `audit/audit-events.p2-131a.json`, response/request/error fixtures, validator block "P2-131a".
+- Written Thu 2026-12-03, 7:00–8:30 PM CST.
+
+## 1. Backend (P2-131b dispositions + provisioning; P2-131c visit/batch)
+
+1. **Migration `0020_p2_131_dismissal_other_method.sql` (additive only):** `ALTER TABLE student_dismissal ADD COLUMN other_method TEXT NULL`; CHECK `other_method IS NULL OR other_method IN ('bus','walker')`; CHECK `other_method IS NULL OR state = 'dismissed_other_method'`. Mirror in `schema.sql`, sql.js, PGlite. No backfill, no drop/rename. Edge parity deferred (item 8).
+2. **Roster provisioning in `startSession`:** in the same transaction, after the guarded start UPDATE `changes === 1`, insert `expected` rows (version 1, visit null, other_method null) for every `student.active = true` of the school/tenant lacking a row for the session (`INSERT … SELECT … WHERE NOT EXISTS`; `UNIQUE (session_id, student_id)` backstop; any error rolls the start back). Add `rosterRowsProvisioned` (int) to the `session.started` afterState. Not on create, reopen, close, read or timer. Seed: provision for sessions the seed marks active.
+3. **Car visit creation binds provisioned rows:** row `expected` + `visit_id IS NULL` → `UPDATE … SET visit_id = ?, version = version + 1 WHERE id = ? AND state = 'expected' AND visit_id IS NULL` (`changes === 1` else 409 `DISMISSAL_EXISTS`); row `absent`/`dismissed_other_method` → 409 `STUDENT_UNAVAILABLE` (checked first); any other existing row → 409 `DISMISSAL_EXISTS` (unchanged); no row → today's insert.
+4. **`POST /v1/dismissals/:dismissalId/mark-absent`** — `requireRole(['classroom_staff'])`; body allowlist `{expectedVersion}`; check order and codes exactly as OpenAPI; domain `mark_absent`; constant audit reason `marked_absent`; no reason field.
+5. **`POST /v1/dismissals/:dismissalId/dismiss-other-method`** — `classroom_staff`; body allowlist `{expectedVersion, method}`; any other key (vehicle/visit/batch/plate/lane/observation/QR/reservation/commit/delegation/driver/guardian/receiving staff) → 422 `VALIDATION`; source states `expected`/`staging_requested` only (service check; domain also allows retain's wider set — do not use it here); `held` → 409 `INVALID_TRANSITION`; live plan for (school, student, session school_date) must exist and match, and `visit_id` must be NULL, else 409 **`METHOD_MISMATCH`** (NEW; Q3 default); sets `other_method`; leaves hold/retain columns NULL.
+6. **Shared disposition write path:** `assertAssignedClassroomForStaging` (403 `CLASSROOM_DENIED`) before session/version/state checks and again on idempotent replay (as return-to-class); session status `active|reopened` only (`closed` → 409 `SESSION_CLOSED`; `draft|ready` → 409 `SESSION_NOT_ACTIVE`); `lockStudentRelease` + re-read + re-check inside the transaction; CAS on (id, school, version, state) → `changes === 1` else `dismissalRaceConflict`; then `insertSuccessAuditEvent` and outbox (raw outbox writer, core forbidden-key check) in the same transaction; idempotency via `createIdempotentInTx` so refusals store nothing. Never touch reservations, delegations, parties, verifications, cases, holds, signals.
+7. **`POST /v1/visits/:visitId/exit`** — `RCC_OPS_ROLES`; body `{expectedVersion, physicalExitConfirmed}`; `false` → 400 `EXIT_NOT_CONFIRMED`, missing → 422; 404 `VISIT_NOT_FOUND`; 409 `SESSION_CLOSED`/`SESSION_NOT_ACTIVE`; 409 `VERSION_CONFLICT`; domain `exit` from `pickup_resolved` (else `INVALID_TRANSITION`); batch must be `exit_authorized|clearing` (else 409 `INVALID_STATE`); every bound dismissal `handed_over|absent|dismissed_other_method` (else 409 `BATCH_UNRESOLVED`); CAS; audit + outbox `visit.exited`.
+8. **`POST /v1/batches/:batchId/begin-clearing`** — `RCC_OPS_ROLES`; `{expectedVersion}`; 404 `BATCH_NOT_FOUND`; session checks; `assertBatchHasNoDisassociatedVisit` (409 `VISIT_DISASSOCIATED`); version; domain `begin_clearing`; CAS (`batchRaceConflict`); audit + outbox `batch.clearing_started`; no signal command.
+9. **`POST /v1/batches/:batchId/close`** — `RCC_OPS_ROLES`; `{expectedVersion, physicalExitConfirmed}`; as 8 plus every member visit `exited|cancelled` else 409 `RECONCILIATION_INCOMPLETE`; domain `close` with `physicalExitConfirmed`; never exits visits; audit + outbox `batch.closed`; no signal.
+10. **Session close / reopen: no change.** Do not add a close route, alter preconditions, or let reopen revert/re-provision anything.
+11. **Reads:** `toDto` / snapshot / SSE add `otherMethod` (only on dismiss-other-method rows); `ParentTodayChild.otherMethod` for linked children only; `broadStatus` mapping unchanged.
+12. **Audit catalog** `packages/contracts/audit/audit-events.p2-131a.json`: five actions, constant reasons, `beforeState {state, version}`, listed afterState keys, `changedRowsRequired: 1`, success only, no refusal/replay audits, shared denylist. No retention/deletion change.
+13. **Tests:** three drivers + canonical TCP pg; T41 named test; PRD-009.3 vehicle-field negatives; decision-15 car-block after absent/bus/walker (also after close); held refusal; stale/concurrent CAS; idempotent replay + key reuse; product-API-only close of a mixed session; existing close tests will need roster-aware fixtures once provisioning lands (rule unchanged).
+
+## 2. Teacher, RCC and Parent status mapping
+
+| Row | Teacher (P2-131t) | RCC (P2-131r) | Parent (P2-131p) |
+|---|---|---|---|
+| `expected` (provisioned, no visit) | shows Absent / Bus / Walker actions for assigned classroom only | listed in remaining students | `broadStatus: expected` (unchanged) |
+| `absent` | "Absent" (terminal; no actions) | "Absent (disposition; not a vehicle pickup release)" | `broadStatus: other`, `dismissalState: absent`, `otherMethod: null` |
+| `dismissed_other_method` + `otherMethod: bus` | "Bus (recorded; not a vehicle pickup)" | "Bus (disposition; not a vehicle pickup release; not collected)" | `other` / `dismissed_other_method` / `otherMethod: bus` |
+| … + `walker` | "Walker (recorded; …)" | "Walker (disposition; …)" | `other` / `dismissed_other_method` / `otherMethod: walker` |
+| retained (`disposition: retained`, `otherMethod` null) | unchanged "Retained / other method (not collected)" | unchanged | unchanged, `otherMethod: null` |
+| `held` | no disposition actions (server refuses 409 `INVALID_TRANSITION`) | unchanged | `held` |
+| Visit `exited`, batch `clearing`/`closed` | — | RCC controls for rcc_operator: Exit visit, Begin clearing, Close batch; SessionClosePanel reconciliation flow | — |
+
+Rules: apps show the server outcome only; never infer collected/released from a disposition; no undo control (Q2); no RCC write control for dispositions (Q1); METHOD_MISMATCH shown as "Method differs from today's plan — change the plan first" (wording theirs). `broadStatus`/`parentStatus` meanings unchanged (item 7); `otherMethod` is additive. Labels above are suggestions.
+
+## 3. Open questions (asked of Chandra via Coordinator — not answered here)
+
+| ID | Question | Fail-closed default in the contract | Depends on it |
+|---|---|---|---|
+| **Q1** | May `school_admin` and/or `rcc_operator` also record absent/bus/walker from RCC? | `classroom_staff` only; others 403 `ROLE_DENIED` | role gates of mark-absent / dismiss-other-method; access-matrix rows; RCC write controls (none) |
+| **Q2** | Who, if anyone, may correct a wrong disposition? | No correction route; terminal; reopen does not revert | no undo path anywhere |
+| **Q3** | Method differs from the live plan, or there is no plan? | 409 `METHOD_MISMATCH` (pending); use the existing plan-change workflow | dismiss-other-method plan check |
+
+For Coordinator to route (not a new policy answer): whether the classroom record is the "approved method-specific confirmation" (spec 08:19). Until then **PRD-009.1 stays Not met / OPEN** (design R4).
+
+## 4. Rulings summary
+
+- **Reuse:** `dismiss_other` → `dismissed_other_method` + `other_method` (`bus|walker`); Coordinator recommendation adopted, narrowed to `expected`/`staging_requested`.
+- **Dismissal rows:** roster provisioning at start (R2); bind on car visit; idempotent; once per school date (decision 15); reopen does not re-provision.
+- **0020:** needed, additive: `student_dismissal.other_method` + two CHECKs.
+- **PRD-009.1:** not satisfied by recording alone; stays Not met / OPEN. Missing: approved method-specific confirmation decision; Q3 coverage; Backend/Teacher implementation; T41 + PRD-009.3 evidence on three drivers + TCP pg; QA/Security sign-off.
+- **Access-matrix line 4 fix** (`docs/security/access-matrix.csv`; the brief's `packages/contracts/access-matrix.csv` does not exist): the row `school_admin,create_start_close_session,…,W1-023 requireRole SESSION_MUTATION_ROLES (school_admin|rcc_operator)` was wrong — `SESSION_MUTATION_ROLES` gates only create/start (and includes `rcc_operator`, who had no row), while close and reopen use `SESSION_CLOSE_ROLES` = `school_admin` only (`roles.ts`, `register.ts` close/reopen, `sessionService.requireSchoolAdmin`). Replaced with four rows: school_admin + rcc_operator `create_start_session` yes; school_admin `close_reopen_session` yes; rcc_operator `close_reopen_session` no. Plus ten P2-131a rows.
+
+## 5. Not verified / caveats
+
+- No runtime check: contract only; nothing executed against cloud-api or any DB (5432 untouched).
+- `docs/security/access-matrix.csv` sits in the Security area; edited because the brief explicitly asked for the line-4 fix and new rows. It is a separate commit so Coordinator/Security can take or drop it.
+- Live DB migration ceiling (0019) not re-verified by me (baseline says UNVERIFIED).
+- Impact of provisioning on existing Backend/QA/RCC tests is predicted from code reading, not run.
+- SSE behaviour for new events assumed to follow snapshot re-reads (no new frame type); not exercised.

@@ -2892,6 +2892,184 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   });
 }
 
+// P2-131a: absent / bus / walker dispositions, visit exit, batch clearing + close (ADR-014). Base ba009a1a.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-131a ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-131a ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const errBody = ajv.getSchema('rideguard-openapi#/components/schemas/ErrorBody');
+  const sch = (n) => {
+    const v = ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`);
+    if (!v) throw new Error(`schema ${n} not registered`);
+    return v;
+  };
+  const P = {
+    absent: '/dismissals/{dismissalId}/mark-absent',
+    other: '/dismissals/{dismissalId}/dismiss-other-method',
+    exit: '/visits/{visitId}/exit',
+    clearing: '/batches/{batchId}/begin-clearing',
+    close: '/batches/{batchId}/close',
+  };
+  const INV = 'never releases a student, clears holds, resolves cases, or grants guardian authority';
+
+  run('five operations contracted with Idempotency-Key, school scope and request schemas', () => {
+    const want = { absent: 'MarkAbsentRequest', other: 'DismissOtherMethodRequest', exit: 'VisitExitRequest', clearing: 'BatchBeginClearingRequest', close: 'BatchCloseRequest' };
+    for (const [k, path] of Object.entries(P)) {
+      const op = doc.paths[path]?.post;
+      if (!op) throw new Error(`missing POST ${path}`);
+      const refs = (op.parameters || []).map((p) => p.$ref);
+      for (const r of ['#/components/parameters/SchoolIdHeader', '#/components/parameters/IdempotencyKey']) if (!refs.includes(r)) throw new Error(`${path} missing ${r}`);
+      if (op.requestBody.content['application/json'].schema.$ref !== `#/components/schemas/${want[k]}`) throw new Error(`${path} body schema`);
+      if (!flat(op.description).includes('P2-131a')) throw new Error(`${path} must cite P2-131a`);
+    }
+    if (Object.keys(doc.paths).some((p) => /\/(bus|walker)(\/|$)|correct-disposition|undo/.test(p))) throw new Error('no separate bus/walker or correction path (R1, Q2 default)');
+    return '5 paths';
+  });
+
+  run('dispositions: classroom_staff assigned only; Q1/Q2/Q3 OPEN with fail-closed defaults', () => {
+    for (const path of [P.absent, P.other]) {
+      const d = flat(doc.paths[path].post.description);
+      for (const k of ['`classroom_staff`', 'assigned classroom', 'CLASSROOM_DENIED', 'ROLE_DENIED', 'Q1 OPEN', 'Q2 OPEN', INV, 'STUDENT_UNAVAILABLE', 'decision 15', 'as reported by Coordinator']) if (!d.includes(k)) throw new Error(`${path}: ${k}`);
+      for (const k of ['SESSION_CLOSED', 'VERSION_CONFLICT', 'INVALID_TRANSITION', 'held student', 'IDEMPOTENCY_KEY_REUSE']) if (!d.includes(k)) throw new Error(`${path} check order: ${k}`);
+    }
+    const o = flat(doc.paths[P.other].post.description);
+    for (const k of ['Q3 OPEN', 'METHOD_MISMATCH', 'fail-closed default', 'Vehicle fields present', 'PRD-009.3', '`expected` / `staging_requested`', 'retain']) if (!o.includes(k)) throw new Error(`other: ${k}`);
+    // check order: closed session before stale version before held before plan mismatch
+    const order = ['422 `VALIDATION`', '404 `DISMISSAL_NOT_FOUND`', '403 `CLASSROOM_DENIED`', '409 `SESSION_CLOSED`', '409 `VERSION_CONFLICT`', '409 `INVALID_TRANSITION`', '409 `METHOD_MISMATCH`'];
+    const co = o.slice(o.indexOf('**Check order:**'));
+    let last = -1;
+    for (const k of order) { const i = co.indexOf(k); if (i <= last) throw new Error(`order at ${k}`); last = i; }
+  });
+
+  run('request schemas: strict allowlists; vehicle/release fields and free text rejected', () => {
+    const ma = sch('MarkAbsentRequest');
+    const dom = sch('DismissOtherMethodRequest');
+    const vx = sch('VisitExitRequest');
+    const bc = sch('BatchBeginClearingRequest');
+    const bz = sch('BatchCloseRequest');
+    const ok = [[ma, 'mark-absent-request.valid.json'], [dom, 'dismiss-other-method-request.bus.valid.json'], [dom, 'dismiss-other-method-request.walker.valid.json'], [vx, 'visit-exit-request.valid.json'], [bc, 'batch-begin-clearing-request.valid.json'], [bz, 'batch-close-request.valid.json']];
+    const bad = [[ma, 'mark-absent-request.reason-text.invalid.json'], [ma, 'mark-absent-request.method.invalid.json'],
+      [dom, 'dismiss-other-method-request.car.invalid.json'], [dom, 'dismiss-other-method-request.missing-method.invalid.json'],
+      [dom, 'dismiss-other-method-request.visit-id.invalid.json'], [dom, 'dismiss-other-method-request.plate.invalid.json'],
+      [dom, 'dismiss-other-method-request.batch-id.invalid.json'], [dom, 'dismiss-other-method-request.qr.invalid.json'],
+      [dom, 'dismiss-other-method-request.receiving-staff.invalid.json'], [dom, 'dismiss-other-method-request.no-version.invalid.json'],
+      [vx, 'visit-exit-request.missing-confirmation.invalid.json'], [vx, 'visit-exit-request.plate.invalid.json'],
+      [bc, 'batch-begin-clearing-request.extra.invalid.json'], [bz, 'batch-close-request.missing-confirmation.invalid.json'], [bz, 'batch-close-request.exit-visits.invalid.json']];
+    for (const [v, f] of ok) if (!v(loadJson(join(dir, f)))) throw new Error(`${f}: ${ajv.errorsText(v.errors)}`);
+    for (const [v, f] of bad) if (v(loadJson(join(dir, f)))) throw new Error(`${f} must be rejected`);
+    for (const n of ['MarkAbsentRequest', 'DismissOtherMethodRequest', 'VisitExitRequest', 'BatchBeginClearingRequest', 'BatchCloseRequest']) if (doc.components.schemas[n].additionalProperties !== false) throw new Error(`${n} allowlist`);
+    if (JSON.stringify(doc.components.schemas.DismissalOtherMethod.enum) !== JSON.stringify(['bus', 'walker'])) throw new Error('method enum bus|walker');
+    return `${ok.length} positive, ${bad.length} negative`;
+  });
+
+  run('DismissalRow.otherMethod additive and exclusive with retained/absent; ParentTodayChild additive', () => {
+    const row = sch('DismissalRow');
+    for (const f of ['dismissal-row.absent.response.json', 'dismissal-row.bus.response.json', 'dismissal-row.walker.response.json', 'dismissal-row.retained-null-method.response.json']) if (!row(loadJson(join(dir, f)))) throw new Error(`${f}: ${ajv.errorsText(row.errors)}`);
+    for (const f of ['dismissal-row.method-on-absent.invalid.json', 'dismissal-row.method-on-retained.invalid.json', 'dismissal-row.method-car.invalid.json']) if (row(loadJson(join(dir, f)))) throw new Error(`${f} must be rejected`);
+    if (!doc.components.schemas.DismissalRow.required.every((k) => k !== 'otherMethod')) throw new Error('otherMethod must stay optional');
+    const pc = sch('ParentTodayChild');
+    for (const f of ['parent-today-child.bus.response.json', 'parent-today-child.absent.response.json']) if (!pc(loadJson(join(dir, f)))) throw new Error(`${f}: ${ajv.errorsText(pc.errors)}`);
+    const bs = doc.components.schemas.ParentTodayChild.properties.broadStatus.enum;
+    if (JSON.stringify(bs) !== JSON.stringify(['expected', 'in-progress', 'completed', 'held', 'other'])) throw new Error('broadStatus meanings unchanged (item 7)');
+    if (JSON.stringify(doc.components.schemas.StudentDismissalState.enum) !== JSON.stringify(['expected', 'staging_requested', 'staging_acknowledged', 'ready_for_pickup', 'release_authorized', 'handed_over', 'absent', 'held', 'dismissed_other_method'])) throw new Error('state set unchanged (R1 reuse)');
+  });
+
+  run('visit exit + batch clearing/close: rcc_operator, physical exit, no signal, reuse session close', () => {
+    for (const path of [P.exit, P.clearing, P.close]) {
+      const d = flat(doc.paths[path].post.description);
+      for (const k of ['`rcc_operator`', 'ROLE_DENIED', 'SESSION_CLOSED', 'VERSION_CONFLICT', 'INVALID_TRANSITION', 'STALE_VERSION']) if (!d.includes(k)) throw new Error(`${path}: ${k}`);
+      if (!/no signal command|never writes a signal command/i.test(d)) throw new Error(`${path}: no signal`);
+    }
+    const x = flat(doc.paths[P.exit].post.description);
+    for (const k of ['`pickup_resolved` -> `exited`', 'EXIT_NOT_CONFIRMED', 'BATCH_UNRESOLVED', 'Never changes a dismissal']) if (!x.includes(k)) throw new Error(`exit: ${k}`);
+    const c = flat(doc.paths[P.close].post.description);
+    for (const k of ['RECONCILIATION_INCOMPLETE', 'never exits visits', 'existing** session close', 'EXIT_NOT_CONFIRMED']) if (!c.includes(k)) throw new Error(`close: ${k}`);
+    const tr = sch('BatchTransitionResponse');
+    for (const f of ['batch-transition.clearing.response.json', 'batch-transition.closed.response.json']) if (!tr(loadJson(join(dir, f)))) throw new Error(`${f}: ${ajv.errorsText(tr.errors)}`);
+    if (tr(loadJson(join(dir, 'batch-transition.signal.invalid.json')))) throw new Error('signal command must not appear');
+    const v = sch('Visit');
+    if (!v(loadJson(join(dir, 'visit.exited.response.json')))) throw new Error(`visit fixture: ${ajv.errorsText(v.errors)}`);
+    const sc = flat(doc.paths['/sessions/{sessionId}/close'].post.description);
+    for (const k of ['P2-131a', 'reuse, no new route', 'unchanged']) if (!sc.includes(k)) throw new Error(`session close: ${k}`);
+    if (Object.keys(doc.paths).filter((p) => /^\/sessions\/\{sessionId\}\/(close|reopen)$/.test(p)).length !== 2) throw new Error('exactly the existing close/reopen');
+    if (Object.keys(doc.paths).some((p) => /batch-close|reconcile|\/sessions\/\{sessionId\}\/(batch|finali)/.test(p))) throw new Error('no duplicate close route');
+    const st = flat(doc.paths['/sessions/{sessionId}/start'].post.description);
+    for (const k of ['roster provisioning', 'Idempotent', 'never on reopen', 'rosterRowsProvisioned', 'STUDENT_UNAVAILABLE', 'binds']) if (!st.includes(k)) throw new Error(`start: ${k}`);
+  });
+
+  run('event payload schemas + fixtures; effect flags const false; no vehicle fields on bus/walker', () => {
+    const names = ['dismissal-marked-absent', 'dismissal-dismissed-other-method', 'visit-exited', 'batch-clearing-started', 'batch-closed'];
+    for (const n of names) {
+      const s = loadJson(join(eventsDir, `${n}.payload.schema.json`));
+      for (const f of ['releasesStudent', 'clearsHolds', 'resolvesCases', 'grantsGuardianAuthority', 'writesSignalState']) if (s.properties[f]?.const !== false || !s.required.includes(f)) throw new Error(`${n}.${f}`);
+      if (s.additionalProperties !== false) throw new Error(`${n} allowlist`);
+      const vp = ajv.compile(s);
+      const ev = loadJson(join(fixturesDir, `${n}.event.json`));
+      assertNoBayFields(ev, n);
+      if (!validateEnvelope(ev)) throw new Error(`${n} envelope: ${ajv.errorsText(validateEnvelope.errors)}`);
+      if (!vp(ev.payload)) throw new Error(`${n} payload: ${ajv.errorsText(vp.errors)}`);
+    }
+    const other = loadJson(join(eventsDir, 'dismissal-dismissed-other-method.payload.schema.json'));
+    for (const k of ['visitId', 'batchId', 'vehicleId', 'plate', 'laneId', 'receivingStaffId']) if (other.properties[k]) throw new Error(`bus/walker event must not carry ${k}`);
+    const neg = [['dismissal-dismissed-other-method', 'dismissal-dismissed-other-method.vehicle-fields.invalid.payload.json'], ['dismissal-marked-absent', 'dismissal-marked-absent.releases-student.invalid.payload.json'], ['dismissal-marked-absent', 'dismissal-marked-absent.clears-holds.invalid.payload.json']];
+    for (const [s, f] of neg) if (ajv.compile(loadJson(join(eventsDir, `${s}.payload.schema.json`)))(loadJson(join(fixturesDir, f)))) throw new Error(`${f} must be rejected`);
+    return `${names.length} events, ${neg.length} negatives`;
+  });
+
+  run('audit catalog: success-only, same tx, changes===1, constant reasons, shared denylist, no retention change', () => {
+    const g = loadJson(join(root, 'audit', 'audit-events.p2-120g.json'));
+    const cat = loadJson(join(root, 'audit', 'audit-events.p2-131a.json'));
+    const want = ['dismissal.marked_absent', 'dismissal.dismissed_other_method', 'visit.exited', 'batch.clearing_started', 'batch.closed'];
+    if (JSON.stringify(cat.events.map((e) => e.action)) !== JSON.stringify(want)) throw new Error('event list');
+    if (cat.table !== 'audit_event' || cat.outcome !== 'success' || !cat.sameTransactionAsStateChange || cat.refusalsAudited || cat.replaysAudited || !cat.canonicalIdsOnly || cat.freeTextReason !== false) throw new Error('conventions');
+    if (JSON.stringify([...cat.forbiddenPayloadKeys].sort()) !== JSON.stringify([...g.forbiddenPayloadKeys].sort())) throw new Error('denylist must equal P2-120f/g');
+    const deny = new Set(cat.forbiddenPayloadKeys.map((k) => k.replace(/[^a-z0-9]/gi, '').toLowerCase()));
+    const existing = new Set([...g.events.map((e) => e.action), ...g.alreadyAudited]);
+    for (const e of cat.events) {
+      if (existing.has(e.action)) throw new Error(`${e.action} already audited`);
+      if (e.changedRowsRequired !== 1 || !e.sameTransactionAsStateChange) throw new Error(`${e.action} gate`);
+      if (e.actor.kind !== 'user' || !/actorId/.test(e.actor.actorId)) throw new Error(`${e.action} real actor`);
+      for (const r of e.reason.split(' | ')) if (!/^[a-z][a-z0-9_]*$/.test(r)) throw new Error(`${e.action} reason ${r}`);
+      if (JSON.stringify(e.beforeStateKeys) !== JSON.stringify(['state', 'version'])) throw new Error(`${e.action} from state/version`);
+      for (const k of ['state', 'version', 'actorRole']) if (!e.afterStateKeys.includes(k)) throw new Error(`${e.action} after ${k}`);
+      for (const k of [...e.beforeStateKeys, ...e.afterStateKeys]) if (deny.has(k.replace(/[^a-z0-9]/gi, '').toLowerCase())) throw new Error(`${e.action} forbidden key ${k}`);
+      if (/reason(Text|Explanation)|note|name/i.test(e.afterStateKeys.join(','))) throw new Error(`${e.action} free text`);
+    }
+    for (const [k, v] of Object.entries(cat.invariants)) if (v !== false) throw new Error(`invariant ${k}`);
+    if (cat.amendedEvents?.[0]?.action !== 'session.started' || cat.amendedEvents[0].addAfterStateKeys[0] !== 'rosterRowsProvisioned') throw new Error('session.started amendment');
+  });
+
+  run('error fixtures; METHOD_MISMATCH is the only NEW code', () => {
+    for (const f of ['method-mismatch.error.json', 'exit-not-confirmed.error.json', 'classroom-denied.error.json', 'session-closed.disposition.error.json', 'held-invalid-transition.error.json', 'batch-reconciliation-incomplete.error.json', 'visit-batch-unresolved.error.json']) {
+      const fx = loadJson(join(dir, f));
+      if (!errBody(fx)) throw new Error(f);
+    }
+    const ex = doc.paths[P.other].post.responses['409'].content['application/json'].examples.methodMismatch.value;
+    if (JSON.stringify(ex) !== JSON.stringify(loadJson(join(dir, 'method-mismatch.error.json')))) throw new Error('409 example = fixture');
+  });
+
+  run('ADR-014, design doc, handoff and access matrix carry the rulings', () => {
+    const repo = join(root, '..', '..');
+    const adr = readFileSync(join(repo, 'docs', 'architecture', 'DECISIONS.md'), 'utf8');
+    for (const k of ['## ADR-014', 't529u', 'as reported by Coordinator', 'METHOD_MISMATCH', '0020', 'PRD-009.1', 'Q1', 'Q2', 'Q3']) if (!adr.includes(k)) throw new Error(`ADR-014 ${k}`);
+    const dd = readFileSync(join(repo, 'docs', 'architecture', 'P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md'), 'utf8');
+    for (const k of ['R1', 'R2', 'R3', 'R4', 'other_method', 'Not met / OPEN', 'INV-DISP-1', 'INV-DISP-2', 'INV-DISP-3']) if (!dd.includes(k)) throw new Error(`design ${k}`);
+    const ho = readFileSync(join(repo, 'evidence', 'handoffs', 'TASK-P2-131a-architect.md'), 'utf8');
+    const iB = ho.indexOf('## 1. Backend'), iS = ho.indexOf('## 2. Teacher, RCC and Parent status mapping'), iQ = ho.indexOf('## 3. Open questions');
+    if (!(iB >= 0 && iB < iS && iS < iQ)) throw new Error('handoff order: Backend, status mapping, open questions');
+    const csv = readFileSync(join(repo, 'docs', 'security', 'access-matrix.csv'), 'utf8').trim().split('\n');
+    if (csv.some((l) => l.split(',')[1] === 'create_start_close_session')) throw new Error('line 4 still bundles close with create/start under SESSION_MUTATION_ROLES');
+    const rows = csv.map((l) => l.split(','));
+    const has = (role, action, allowed) => rows.some((r) => r[0] === role && r[1] === action && r[3] === allowed);
+    for (const [r, a, y] of [['school_admin', 'create_start_session', 'yes'], ['rcc_operator', 'create_start_session', 'yes'], ['school_admin', 'close_reopen_session', 'yes'], ['rcc_operator', 'close_reopen_session', 'no'],
+      ['classroom_staff', 'record_absent_disposition', 'yes'], ['classroom_staff', 'record_bus_walker_disposition', 'yes'], ['school_admin', 'record_student_disposition', 'no'], ['rcc_operator', 'record_student_disposition', 'no'],
+      ['pickup_staff', 'record_student_disposition', 'no'], ['any_authenticated', 'correct_recorded_disposition', 'no'], ['rcc_operator', 'confirm_visit_exit', 'yes'], ['rcc_operator', 'batch_begin_clearing_close', 'yes'],
+      ['pickup_staff', 'confirm_visit_exit', 'no'], ['school_admin', 'batch_begin_clearing_close', 'no']]) if (!has(r, a, y)) throw new Error(`access-matrix ${r},${a},${y}`);
+  });
+}
+
 console.log(`---\npassed=${passed} failed=${failed}`);
 
 

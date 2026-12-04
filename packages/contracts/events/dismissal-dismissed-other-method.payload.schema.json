@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DismissalDismissedOtherMethod payload",
+  "description": "P2-131a (ADR-014 R1). classroom_staff recorded bus or walker via dismiss_other + method tag. No vehicle, visit, batch, plate, QR or receiving-staff fields (PRD-009.3). Recording a disposition never releases a student, clears holds, resolves cases, or grants guardian authority; it blocks car pickup for the school date via 409 STUDENT_UNAVAILABLE (Chandra decision 15). No free text, no names, no bay fields.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "sessionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "schoolId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tenantId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "actorId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "auditId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "expectedVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 2
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "dismissalId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "studentId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "actorRole": {
+      "type": "string",
+      "const": "classroom_staff"
+    },
+    "fromState": {
+      "enum": [
+        "expected",
+        "staging_requested"
+      ]
+    },
+    "toState": {
+      "const": "dismissed_other_method"
+    },
+    "otherMethod": {
+      "enum": [
+        "bus",
+        "walker"
+      ]
+    },
+    "reasonCode": {
+      "enum": [
+        "dismissed_bus",
+        "dismissed_walker"
+      ]
+    },
+    "releasesStudent": {
+      "type": "boolean",
+      "const": false
+    },
+    "clearsHolds": {
+      "type": "boolean",
+      "const": false
+    },
+    "resolvesCases": {
+      "type": "boolean",
+      "const": false
+    },
+    "grantsGuardianAuthority": {
+      "type": "boolean",
+      "const": false
+    },
+    "writesSignalState": {
+      "type": "boolean",
+      "const": false
+    }
+  },
+  "required": [
+    "sessionId",
+    "schoolId",
+    "tenantId",
+    "actorId",
+    "actorRole",
+    "auditId",
+    "expectedVersion",
+    "version",
+    "occurredAt",
+    "dismissalId",
+    "studentId",
+    "fromState",
+    "toState",
+    "otherMethod",
+    "reasonCode",
+    "releasesStudent",
+    "clearsHolds",
+    "resolvesCases",
+    "grantsGuardianAuthority",
+    "writesSignalState"
+  ]
+}
