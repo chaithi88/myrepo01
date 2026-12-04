@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# usage: live.sh <label> <api-worktree> [suites: live,guardian,disp]  (tests always from teacher worktree)
+# TCP PG 55541; fresh DB per suite; APIs 4541 live, 4542 guardian, 4543 dispositions. Migrations via the API worktree's infra/tcp-postgres.
+set -u
+WT=/workspace/rideguard-wt-teacher-p2131t2; E=/tmp/p2131t2; L=$1; API=$2
+cd $WT
+export RG_QA_PG_PORT=55541 RG_QA_PG_ROOT=/tmp/p2131t2-pg RG_QA_PG_USER=rg_p2131t2 RG_QA_PG_NATIVE=$API/infra/tcp-postgres/node_modules/@embedded-postgres/linux-x64/native
+for p in 5432 4000 3002 3003 5173; do printf '%s ' $p; ss -ltnpH "sport = :$p" | grep -o 'pid=[0-9]*' | sort -u | tr '\n' ' '; echo; done > $E/$L-ports-before.txt
+bash tests/acceptance/p2-085/throwaway-pg.sh start > $E/$L-pg.txt 2>&1 || { echo "PG start failed"; cat $E/$L-pg.txt; exit 2; }
+PW=$(cat $RG_QA_PG_ROOT/pw)
+for pair in "4541 ${L//-/_}_live" "4542 ${L//-/_}_guardian" "4543 ${L//-/_}_disp" "4544 ${L//-/_}_a4"; do set -- $pair; db=$2
+  URL="postgresql://rg_p2131t2:$PW@127.0.0.1:55541/$db"
+  node -e "const {Client}=require('$API/node_modules/pg');const c=new Client({connectionString:process.argv[1]});c.connect().then(()=>c.query('CREATE DATABASE '+process.argv[2])).then(()=>c.end())" "postgresql://rg_p2131t2:$PW@127.0.0.1:55541/postgres" $db
+  (cd $API/infra/tcp-postgres && CLOUD_DATABASE_URL="$URL" node migrate.mjs > $E/$L-migrate-$db.txt 2>&1)
+  (cd $API && CLOUD_DB_DRIVER=pg CLOUD_DATABASE_URL="$URL" npm run seed -w @rideguard/cloud-api 2>&1 | perl -pe 's/eyJ[A-Za-z0-9_.-]{10,}(…|\.\.\.)?/<redacted-jwt>/g' > $E/$L-seed-$db.txt)
+  (cd $API && PORT=$1 HOST=127.0.0.1 AUTH_MODE=signed-synthetic SIGNAL_ACTUATION_ENABLED=false CLOUD_DB_DRIVER=pg CLOUD_DATABASE_URL="$URL" nohup npm start -w @rideguard/cloud-api > $E/$L-api-$1.txt 2>&1 &)
+done
+for i in $(seq 1 40); do curl -sf 127.0.0.1:4541/health >/dev/null && curl -sf 127.0.0.1:4542/health >/dev/null && curl -sf 127.0.0.1:4543/health >/dev/null && curl -sf 127.0.0.1:4544/health >/dev/null && break; sleep 1; done
+( cd $API; echo "API worktree $API @ $(git rev-parse HEAD)" ) > $E/$L-api-sha.txt
+tables=$(grep -o 'tables=[0-9]*' $E/$L-migrate-${L//-/_}_disp.txt | head -1); echo "migrate: $tables; $(grep -o '0020[^,]*' $E/$L-migrate-${L//-/_}_disp.txt | head -1)" >> $E/$L-api-sha.txt
+cd apps/teacher-web
+( date '+START %F %T %Z'; git log --oneline -1; NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:4541 npm run test:integration 2>&1; echo "exit $?"; date '+END %F %T %Z' ) > $E/$L-live.txt
+( date '+START %F %T %Z'; git log --oneline -1; NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:4542 npm run test:integration:guardian 2>&1; echo "exit $?"; date '+END %F %T %Z' ) > $E/$L-guardian.txt
+( date '+START %F %T %Z'; git log --oneline -1; for r in mark-absent dismiss-other-method; do printf 'route probe %s: ' $r; curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'content-type: application/json' -d '{}' 127.0.0.1:4543/v1/dismissals/00000000-0000-4000-8000-000000000000/$r; done; NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:4543 npm run test:integration:dispositions 2>&1; echo "exit $?"; date '+END %F %T %Z' ) > $E/$L-dispositions.txt
+( date '+START %F %T %Z'; git log --oneline -1; NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:4544 npm run test:integration:dispositions:a4 2>&1; echo "exit $?"; date '+END %F %T %Z' ) > $E/$L-a4-dispositions.txt
+cd $WT
+for port in 4541 4542 4543 4544; do for pid in $(ss -ltnpH "sport = :$port" | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u); do readlink /proc/$pid/cwd | grep -q "^$API" && kill $pid; done; done
+sleep 1; bash tests/acceptance/p2-085/throwaway-pg.sh stop >> $E/$L-pg.txt 2>&1
+for p in 5432 4000 3002 3003 5173; do printf '%s ' $p; ss -ltnpH "sport = :$p" | grep -o 'pid=[0-9]*' | sort -u | tr '\n' ' '; echo; done > $E/$L-ports-after.txt
+diff $E/$L-ports-before.txt $E/$L-ports-after.txt && echo "demo ports unchanged"
+cat $E/$L-api-sha.txt
+for f in live guardian dispositions a4-dispositions; do echo "== $f"; grep -E "^ℹ (tests|pass|fail|skipped|cancelled)|^exit|^route probe" $E/$L-$f.txt | tr '\n' ' '; echo; grep -oP "^✖ (?!teacher|failing)[^(]*" $E/$L-$f.txt | sort -u | head -20; done

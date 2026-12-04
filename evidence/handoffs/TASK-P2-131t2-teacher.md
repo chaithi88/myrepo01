@@ -59,3 +59,51 @@ Setup: QA `throwaway-pg.sh` (run only) with the API worktree's `infra/tcp-postgr
 ## Rollback / next
 
 Do not merge, or revert `b2124054`. Next: Coordinator merges `task/P2-131t2-teacher-live` (paths `apps/teacher-web`, `evidence/`) after or with Backend P2-131b/c. Still pending with Chandra: Q1, Q2, Q3, R4.
+
+---
+
+# a4 / a4b follow-up (Thu 2026-12-03, CST) — Teacher deltas vs Architect §10.2 / §11.4
+
+**Base:** local main `d3c97391` (Architect P2-131a4/a4b contracts; includes QA harness fix P2-126k `12fe2808`) **merged** (not rebased) into `task/P2-131t2-teacher-live` as `f9b2771c` (the branch had unmerged commits; history preserved). Code commit `3e92bd1c`; live-suite/script commit `250c5244`; this handoff + evidence is the tip commit (see final report).
+Approved (as relayed by Coordinator): Q1 school_admin may record from RCC with a reason code; Q2 school_admin revert at `POST /v1/dismissals/{dismissalId}/revert`; Q3 plan mismatch is refused.
+Not built (not assigned to teacher-web): RCC recording, admin revert UI. Teachers still get no undo.
+
+## Item-by-item
+
+| # | Contract item | Teacher-web change | Test (unit: `test/classroom-disposition-p2131t2-a4.test.tsx`, 17) |
+|---|---|---|---|
+| §10.2.1a | Optionally send `reasonCode`; do not require it | Optional closed-enum picker "Reason (optional)" in the confirm step (default **No reason code**; four codes; no free text); `buildMarkAbsentBody` / `buildDismissOtherMethodBody` / `markDismissalAbsent` / `dismissOtherMethod` / `attemptDisposition` take `reasonCode?`; omitted (never null/guessed) when unchosen; unknown code throws client-side | enum equals openapi `DispositionReasonCode`; no-reason bodies == existing fixtures; chosen-reason bodies == `*.reason-code.valid.json`; unknown-reason fixture refused; no `reason` text field; mock-fetch bodies both routes; attemptDisposition forwarding; panel render |
+| §10.2.1b | `METHOD_MISMATCH` as today, point to plan-change flow, not an override (Q3) | New copy: "…doesn't match the student's pickup plan for today (or there is no plan). Use the plan-change process, then try again; there is no override. Nothing recorded." | copy test (plan-change, no override, no release/authorise words) |
+| §10.2.2 | No teacher revert control; 403 ROLE_DENIED on /revert expected | Nothing added. Source scan asserts no `/revert` call, no `recorded_in_error`/`plan_changed`, no Undo/Revert/Correct button; school_admin gets no panel in teacher-web | source-scan + render tests (3) |
+| §10.2.3 / §11.4 | Reverted row renders as any `expected` row; `otherMethod` null; `visitId` null | Existing state-first rendering already did this; **added fail-closed**: an open (`expected`/`staging_requested`) row carrying a leftover `otherMethod` shows no tag and **no actions** ("Unexpected method tag on an open row — refresh the roster") | reverted fixtures (`dismissal-row.reverted-expected*.json`): no tag, `supervisionView` none, actions offered again; leftover-tag fail-closed |
+| §11.4 | Drop "visitId still set after revert → in-flow state" rendering | Not present (never built; asserted absent in holdDisplay/classroomDisposition source and on the `reverted-expected-bound` fixture, which renders as a plain expected row) | 1 test |
+| §11.4 | Still-bound absent keeps the absent tag | Unchanged: `absent` + `visitId` → "Recorded: absent", no actions | 1 test |
+| new codes | Handle new error codes, fail closed | `INVALID_STATE` (revert blocker; teacher never triggers) has refusal copy; unknown codes keep the generic "Not recorded — the server refused (CODE). Nothing recorded."; `ROLE_DENIED` copy unchanged | 1 test |
+
+Red evidence: `red-against-old-a4.txt` — new file vs pre-a4 `src`: 17 tests, 8 pass / **9 fail** (the 8 passes are preservation guards: no-revert scans, reverted-fixture render, absent-bound tag — behaviour that was already correct and must stay so).
+
+## Ambiguities / fail-closed defaults / server pieces not built
+- **reasonCode is a teacher choice, not a default.** §10.2 says "optionally send". A mandatory/auto-filled code would be inventing an audit reason. Coordinator may prefer "never send" (then remove the picker) — one-line change.
+- The server `classroom_staff` + `reasonCode` acceptance and `/revert` do **not exist on any Backend build I could see** (Backend branch `task/P2-131bc-dispositions-exit-close` tip `211b90bc`, and `1902b424`: no revert route, no reasonCode; neither contains `d3c97391`). Main `d3c97391` has the contract only: `mark-absent`/`dismiss-other-method` routes are also 404 on main (P2-131b/c unmerged).
+- Q-A15 / Q-C10 open: no teacher impact.
+
+## Commands and counts (CST; evidence `evidence/test-runs/2026-12-03-p2-131t2-a4-teacher/`; DB driver `pg` (embedded PG 18.4, TCP 127.0.0.1:55541/55480), fresh DB per suite)
+
+| Run | passed | failed | skipped | not-run | CT |
+|---|---|---|---|---|---|
+| typecheck / lint | exit 0 / exit 0 | | | | 20:07 |
+| `npm test` (incl. 17 new) | 443 | 0 | 0 | 0 | 20:07:45–20:07:49 |
+| Live Std+Enh (`test:integration`) vs **main `d3c97391`** API | 15 | 0 | 0 | 0 | 20:07:33–20:07:40 |
+| Live guardian vs main `d3c97391` | 22 | 0 | 0 | 0 | same |
+| Live dispositions (20) vs main `d3c97391` | 0 | 20 | 0 | 0 | routes 404 on main (expected: Backend P2-131b/c not merged) — **NOT a regression; reported as not-run for the real result** |
+| Live a4 suite (`test:integration:dispositions:a4`, 6) vs main | 0 | 6 | 0 | 0 | needs Backend a4 — **not-run** until Backend merges a4 |
+| Fail-loud (unused port, all 4 live scripts) | exit 1 ×4, 0 pass / 0 skip | | | | 20:08:35 |
+| QA `run-p2091.sh` J1B,J2B,J6, `env -u DISPLAY`, tip `250c5244`, harness incl. P2-126k | 30 | 0 | 0 | 0 | 20:07:55–20:08:30; exit 0 |
+
+- Disposition live results vs Backend `1902b424` (20/20, earlier today) are in `evidence/test-runs/2026-12-03-p2-131t2-teacher/`; the a4 request changes are additive (no reasonCode sent unless the teacher picks one), so those remain valid for a4-free servers.
+- QA harness: DISPLAY unset ⇒ headless by default (P2-126k). A browser-setup failure would now leave not-run > 0 ⇒ derived exit 1 (per harness header: "1 failed / not-run / unexpected skip") — not provoked here.
+- **The 7:38 PM display-:12 run (`qa-be-display-failure-*.txt` in the earlier evidence dir) is NOT evidence** — it was the pre-P2-126k hardcoded `DISPLAY=:12` failure (8/0/0/22 not-run, exit 0); kept only as the defect record.
+- Demo ports 5432/4000/3002/3003/5173 unchanged (before/after files in evidence). APIs on temp ports 4541–4544; API checkout `/workspace/rideguard-wt-teacher-p2131t2-main` (detached `d3c97391`, read-only use).
+
+## What remains for the live run
+When Backend merges P2-131b/c **and** a4/a4b: run `/tmp/p2131t2/live-a4.sh <label> <api-checkout>` copy (saved as `live-a4.sh.txt` in the evidence dir): expect dispositions 20/20 and a4 suite 6/6 (Q3 mismatch copy, reasonCode closed/optional, teacher+rcc `/revert` → 403 ROLE_DENIED, admin revert → teacher sees plain expected row, admin record requires reasonCode). The a4 suite's school_admin user id (`…3304`) is assumed to be the seeded Oak admin — verify against the seed on first run.
