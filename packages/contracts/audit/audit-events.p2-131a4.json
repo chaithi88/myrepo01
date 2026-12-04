@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "table": "audit_event",
+  "outcome": "success",
+  "sameTransactionAsStateChange": true,
+  "refusalsAudited": false,
+  "replaysAudited": false,
+  "canonicalIdsOnly": true,
+  "freeTextReason": false,
+  "requiredFields": [
+    "actor_id",
+    "afterState.actorRole",
+    "recorded_at",
+    "entity_id",
+    "session_id",
+    "beforeState.state",
+    "beforeState.version",
+    "afterState.state",
+    "afterState.version",
+    "state_version",
+    "reason"
+  ],
+  "forbiddenPayloadKeys": [
+    "claimToken",
+    "acceptToken",
+    "opaqueToken",
+    "tokenHash",
+    "token_hash",
+    "accept_token_hash",
+    "delegateName",
+    "delegate_name",
+    "delegateContact",
+    "delegate_contact",
+    "guardianUserId",
+    "guardian_user_id",
+    "note",
+    "permissions",
+    "plate",
+    "custodyDetail",
+    "email",
+    "phone",
+    "address",
+    "nonceHash",
+    "nonce_hash",
+    "qrPayload",
+    "claimId",
+    "claim_id",
+    "acceptTokenHash",
+    "delegateDisplayName"
+  ],
+  "$comment": "P2-131a4 (Chandra 2026-12-03 7:47 PM CT as reported by Coordinator (t529s2288); Security review 6638d10b; P2-131s plan 9eda4401). Additive catalog: revert event; amended afterState for record routes (actorRole may be school_admin; staffReasonCode); Q-A10c attribution for false_detection unbind is studentCount + unboundDismissalCount on visit.cancelled, no per-row dismissal audit. Same conventions as p2-131a (success only, no refusal/replay audits, no free text, no retention change).",
+  "events": [
+    {
+      "action": "dismissal.disposition_reverted",
+      "gap": "P2-131a4",
+      "entityType": "student_dismissal",
+      "entityId": "student_dismissal.id",
+      "actor": {
+        "actorId": "authenticated actor.actorId",
+        "kind": "user"
+      },
+      "actorRole": "school_admin",
+      "reason": "recorded_in_error | plan_changed (closed enum; never free text)",
+      "stateVersion": "post-change aggregate.version",
+      "sessionIdColumn": "session row id (canonical)",
+      "recordedAt": "server time in the write transaction",
+      "sameTransactionAsStateChange": true,
+      "changedRowsRequired": 1,
+      "beforeStateKeys": [
+        "state",
+        "version"
+      ],
+      "afterStateKeys": [
+        "state",
+        "version",
+        "reasonCode",
+        "visitId",
+        "visitBindingKept",
+        "actorRole"
+      ],
+      "outboxEventType": "dismissal.disposition_reverted",
+      "writtenWhen": "revertDismissalDisposition: after CAS UPDATE changes === 1 (absent|dismissed_other_method -> expected), after lockStudentRelease and release-exists re-check, same transaction"
+    }
+  ],
+  "amendedEvents": [
+    {
+      "action": "dismissal.marked_absent",
+      "gap": "P2-131a4",
+      "note": "afterState.actorRole is classroom_staff or school_admin; afterState.staffReasonCode when the request carried reasonCode (required for school_admin). Action reason stays marked_absent."
+    },
+    {
+      "action": "dismissal.dismissed_other_method",
+      "gap": "P2-131a4",
+      "note": "Same actorRole / staffReasonCode amendment as marked_absent. Action reason stays dismissed_bus or dismissed_walker."
+    },
+    {
+      "action": "visit.cancelled",
+      "gap": "P2-131a4 Q-A10c",
+      "note": "false_detection unbind is attributed by the single visit.cancelled audit/event (studentCount, unboundDismissalCount). No per-dismissal audit and no student ids."
+    }
+  ],
+  "invariants": [
+    "Success only; a refused revert writes no audit and no outbox (Q-C OPEN).",
+    "A revert never grants pickup authority, never releases a student, never clears holds, never resolves cases, never invalidates a reservation or commit, and never revives a cancelled visit.",
+    "No free text: reason is a closed enum; no student names, plate or custody data in before/after state.",
+    "Q-A10c: unbind is not a per-row dismissal audit."
+  ]
+}
