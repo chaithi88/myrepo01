@@ -24,6 +24,11 @@ const vis = (sid: string, k: string, extra: object = {}) => post('/v1/visits', R
 const jit = async <T,>(f: () => Promise<T>) => { await sleep(Math.random() * JIT); const t0 = Date.now(); const r: any = await f(); r.__ms = Date.now() - t0; return r; };
 const tally = (o: Record<string, number>, k: string) => { o[k] = (o[k] ?? 0) + 1; };
 const sess = () => openSession(freshDate(Date.UTC(2052, 0, 1))).then((s) => s.sid);
+// P2-131bc ruling (RG Security, 2026-12-03 CT): same ADR-014 oracle change as p2-125s6-nf24 -- session start provisions an 'expected' dismissal row per active student, so
+// 'total dismissal rows for the session === 1' is replaced by: rows for the CONTESTED student === 1 AND total unchanged from the provisioned baseline (original ===1 when nothing was provisioned).
+const dRows = (sid: string) => count(`SELECT COUNT(*) AS c FROM student_dismissal WHERE session_id=?`, [sid]);
+const jRows = (sid: string) => count(`SELECT COUNT(*) AS c FROM student_dismissal WHERE session_id=? AND student_id=?`, [sid, J]);
+const norm1 = async (sid: string, base: number) => ((await jRows(sid)) === 1 && (await dRows(sid)) === (base > 0 ? base : 1) ? 1 : -1);
 const stats = (a: number[]) => { if (!a.length) return { n: 0 }; const s = [...a].sort((x, y) => x - y); const q = (p: number) => s[Math.min(s.length - 1, Math.ceil(p * s.length) - 1)]; return { n: s.length, min: s[0], med: q(0.5), p95: q(0.95), max: s[s.length - 1] }; };
 
 describe(`P2-125s7 NF-24c/NF-29 [${DRIVER}/${process.env.PROBE_EXPECT ?? 'fixed'}] N=${N} M=${M}`, { concurrency: 1 }, () => {
@@ -51,9 +56,9 @@ describe(`P2-125s7 NF-24c/NF-29 [${DRIVER}/${process.env.PROBE_EXPECT ?? 'fixed'
   it('B visits same-key same-body x2 concurrent', async () => {
     const t: Record<string, number> = {}; let five = 0, dom = 0, dup = 0, idemBad = 0, mismatch = 0; const lat: number[] = [];
     for (let n = 0; n < N; n++) {
-      const sid = await sess(); const k = randomUUID();
+      const sid = await sess(); const k = randomUUID(); const base = await dRows(sid);
       const rs = await Promise.all([0, 1].map(() => jit(() => vis(sid, k)))); lat.push(...rs.map((r: any) => r.__ms));
-      const v = await count(`SELECT COUNT(*) AS c FROM vehicle_visit WHERE session_id=?`, [sid]); const d = await count(`SELECT COUNT(*) AS c FROM student_dismissal WHERE session_id=?`, [sid]);
+      const v = await count(`SELECT COUNT(*) AS c FROM vehicle_visit WHERE session_id=?`, [sid]); const d = await norm1(sid, base);
       const idem = await count(`SELECT COUNT(*) AS c FROM idempotency_record WHERE key=?`, [k]);
       const ids = rs.map((r) => js(r).visitId ?? js(r).id); const vid = (await db().get(`SELECT id FROM vehicle_visit WHERE session_id=?`, [sid]))?.id;
       if (rs.some((r) => r.statusCode >= 500)) five++; if (rs.some((r) => r.statusCode === 409 && DOMAIN.test(code(r)))) dom++;
@@ -75,9 +80,9 @@ describe(`P2-125s7 NF-24c/NF-29 [${DRIVER}/${process.env.PROBE_EXPECT ?? 'fixed'
       if (rs.some((r) => code(r) === 'IDEMPOTENCY_CONFLICT')) conflictCode++;
       if (!(rs.filter((r) => r.statusCode === 201).length === 1 && rs.filter((r) => r.statusCode === 409 && code(r) === 'IDEMPOTENCY_KEY_REUSE').length === 1 && rows === 1 && idem === 1)) badI++;
       tally(t, `inv ${rs.map(cm).sort().join('+')} rows=${rows} idem=${idem}`);
-      const sid = await sess(); const k2 = randomUUID();
+      const sid = await sess(); const k2 = randomUUID(); const base = await dRows(sid);
       const vs = await Promise.all([jit(() => vis(sid, k2)), jit(() => vis(sid, k2, { laneId: 'L2' }))]);
-      const vrows = await count(`SELECT COUNT(*) AS c FROM vehicle_visit WHERE session_id=?`, [sid]); const drows = await count(`SELECT COUNT(*) AS c FROM student_dismissal WHERE session_id=?`, [sid]); const videm = await count(`SELECT COUNT(*) AS c FROM idempotency_record WHERE key=?`, [k2]);
+      const vrows = await count(`SELECT COUNT(*) AS c FROM vehicle_visit WHERE session_id=?`, [sid]); const drows = await norm1(sid, base); const videm = await count(`SELECT COUNT(*) AS c FROM idempotency_record WHERE key=?`, [k2]);
       if (vs.some((r) => r.statusCode >= 500)) fiveV++; if (vs.some((r) => r.statusCode === 409 && DOMAIN.test(code(r)))) domV++; if (vrows !== 1 || drows !== 1 || videm !== 1) extraV++;
       if (vs.some((r) => code(r) === 'IDEMPOTENCY_CONFLICT')) conflictCode++;
       if (!(vs.filter((r) => r.statusCode === 201).length === 1 && vs.filter((r) => r.statusCode === 409 && code(r) === 'IDEMPOTENCY_KEY_REUSE').length === 1 && vrows === 1 && drows === 1 && videm === 1)) badV++;
@@ -97,9 +102,9 @@ describe(`P2-125s7 NF-24c/NF-29 [${DRIVER}/${process.env.PROBE_EXPECT ?? 'fixed'
       if (rs.every((r) => r.statusCode < 300)) maskedI++; if (rs.some((r) => r.statusCode >= 500)) { fiveI++; lat5.push(...rs.filter((r) => r.statusCode >= 500).map((r: any) => r.__ms)); } if (rows !== 1) rowsI++;
       const lI = rs.filter((r) => r.statusCode !== 201); if (lI.length !== 1 || lI[0].statusCode !== 409 || code(lI[0]) !== 'INVITATION_OPEN') wrongI++; latI.push(...lI.map((r: any) => r.__ms));
       tally(t, `inv ${rs.map(cm).sort().join('+')} rows=${rows}`);
-      const sid = await sess();
+      const sid = await sess(); const base = await dRows(sid);
       const vs = await Promise.all([jit(() => vis(sid, randomUUID())), jit(() => vis(sid, randomUUID()))]);
-      const vrows = await count(`SELECT COUNT(*) AS c FROM student_dismissal WHERE session_id=?`, [sid]); const vv = await count(`SELECT COUNT(*) AS c FROM vehicle_visit WHERE session_id=?`, [sid]);
+      const vrows = await norm1(sid, base); const vv = await count(`SELECT COUNT(*) AS c FROM vehicle_visit WHERE session_id=?`, [sid]);
       if (vs.every((r) => r.statusCode < 300)) maskedV++; if (vs.some((r) => r.statusCode >= 500)) { fiveV++; lat5.push(...vs.filter((r) => r.statusCode >= 500).map((r: any) => r.__ms)); } if (vrows !== 1 || vv !== 1) rowsV++;
       const lV = vs.filter((r) => r.statusCode !== 201); if (lV.length !== 1 || lV[0].statusCode !== 409 || code(lV[0]) !== 'DISMISSAL_EXISTS') wrongV++; latV.push(...lV.map((r: any) => r.__ms));
       tally(t, `vis ${vs.map(cm).sort().join('+')} dis=${vrows} visits=${vv}`);
