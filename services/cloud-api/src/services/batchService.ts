@@ -16,6 +16,7 @@ import { getSessionScoped, assertSessionAcceptsLiveWrites } from './sessionServi
 import { getVisitScoped } from './visitService.js';
 import { insertRawAuditEvent, insertRawOutboxEvent } from '../util/rawAudit.js';
 import { beginIdempotent, createIdempotentInTx } from './idempotency.js';
+import { collectReconciliationDetails, throwReconciliationIncomplete } from './reconciliationDetails.js';
 
 export interface BatchRow {
   id: string;
@@ -129,7 +130,15 @@ async function batchRaceConflict(
     const fromNow = transitionBatch(
       now.state as BatchState,
       command,
-      buildCtx(actor, String(now.session_id), mode, Number(now.version), Number(now.version), idempotencyKey),
+      buildCtx(
+        actor,
+        String(now.session_id),
+        mode,
+        Number(now.version),
+        Number(now.version),
+        idempotencyKey,
+        command === 'discard' ? { allMemberVisitsCancelled: true } : {},
+      ),
     );
     if (!fromNow.ok) {
       return new ApiError(
@@ -947,12 +956,14 @@ export async function closeBatch(
         'All visit dispositions must be resolved before exit authorization (INV-07)',
       );
     }
-    const openVisit = await batchHasOpenVisit(db, actor, batchId);
-    if (openVisit) {
-      throw new ApiError(
-        409,
-        'RECONCILIATION_INCOMPLETE',
+    const recon = await collectReconciliationDetails(db, actor, {
+      sessionId: String(row.session_id),
+      batchId,
+    });
+    if (recon) {
+      throwReconciliationIncomplete(
         'Every visit in the batch must be exited or cancelled before close',
+        recon,
       );
     }
     const result = transitionBatch(
@@ -1033,6 +1044,195 @@ export async function closeBatch(
           visitCount,
           physicalExitConfirmed: true,
           reasonCode: 'batch_closed',
+          ...BATCH_EFFECT_FLAGS,
+        },
+      });
+      return await toDto(db, await getBatchScoped(db, actor, batchId));
+    },
+    (created) => created,
+  );
+  return done.body;
+}
+
+
+async function memberVisitsCancelled(
+  db: DbClient,
+  actor: ActorContext,
+  batchId: string,
+): Promise<boolean> {
+  const rows = await db.all<{ state: string }>(
+    `SELECT v.state FROM vehicle_visit v
+     JOIN batch_visit bv ON bv.visit_id = v.id
+     WHERE bv.batch_id = ? AND v.school_id = ? AND v.tenant_id = ?`,
+    [batchId, actor.schoolId, actor.tenantId],
+  );
+  return rows.every((r) => String(r.state) === 'cancelled');
+}
+
+async function lockBatchAndMembersForUpdate(
+  db: DbClient,
+  actor: ActorContext,
+  batchId: string,
+): Promise<void> {
+  if (db.driver === 'sqljs') return;
+  await db.get(
+    `SELECT id FROM batch WHERE id = ? AND school_id = ? AND tenant_id = ? FOR UPDATE`,
+    [batchId, actor.schoolId, actor.tenantId],
+  );
+  await db.all(
+    `SELECT v.id FROM vehicle_visit v
+     JOIN batch_visit bv ON bv.visit_id = v.id
+     WHERE bv.batch_id = ? AND v.school_id = ? AND v.tenant_id = ?
+     ORDER BY v.id FOR UPDATE`,
+    [batchId, actor.schoolId, actor.tenantId],
+  );
+}
+
+/**
+ * P2-131c / P2-131a3: rcc_operator discards a batch whose member visits are all cancelled.
+ * S3 / Q-A11: re-read membership inside the write transaction after locking the batch
+ * and member visits, then CAS. VISIT_DISASSOCIATED is not part of this route.
+ */
+export async function discardBatch(
+  db: DbClient,
+  actor: ActorContext,
+  batchId: string,
+  raw: unknown,
+  idempotencyKey: string,
+) {
+  const route = 'POST /v1/batches/:batchId/discard';
+  const idem = {
+    actorId: actor.actorId,
+    route,
+    target: batchId,
+    key: idempotencyKey,
+    requestBody: raw,
+  };
+  const early = await beginIdempotent(db, idem);
+  if (early) return early.body;
+  const body = requireJsonObject(raw, 'batch-discard');
+  for (const key of Object.keys(body)) {
+    if (key !== 'expectedVersion') {
+      throw new ApiError(422, 'VALIDATION', `Unexpected field ${key}`);
+    }
+  }
+  const expectedVersion = requirePositiveInt(body.expectedVersion, 'expectedVersion');
+
+  const preflight = async (inTx: boolean) => {
+    if (inTx) await lockBatchAndMembersForUpdate(db, actor, batchId);
+    const row = await getBatchScoped(db, actor, batchId);
+    const session = await getSessionScoped(db, actor, String(row.session_id));
+    assertSessionAcceptsLiveWrites(session);
+    if (Number(row.version) !== expectedVersion) {
+      throw new ApiError(
+        409,
+        inTx ? 'STALE_VERSION' : 'VERSION_CONFLICT',
+        `expected version ${expectedVersion} but aggregate is at ${row.version}`,
+      );
+    }
+    // P2-131a5: held is not a discard source. Refuse with the other
+    // INVALID_TRANSITION source-state misses, before RECONCILIATION_INCOMPLETE.
+    if (String(row.state) === 'held') {
+      throw new ApiError(409, 'INVALID_TRANSITION', "Batch cannot 'discard' from 'held'");
+    }
+    const allMemberVisitsCancelled = await memberVisitsCancelled(db, actor, batchId);
+    const result = transitionBatch(
+      row.state as BatchState,
+      'discard',
+      batchTransitionCtx(actor, session, row, expectedVersion, idempotencyKey, {
+        allMemberVisitsCancelled,
+      }),
+    );
+    if (!result.ok) {
+      if (result.code === 'RECONCILIATION_INCOMPLETE') {
+        const recon = await collectReconciliationDetails(db, actor, {
+          sessionId: String(row.session_id),
+          batchId,
+        });
+        if (recon) {
+          throwReconciliationIncomplete(result.message, recon);
+        }
+        throw new ApiError(409, result.code, result.message);
+      }
+      throw new ApiError(409, result.code, result.message);
+    }
+    return { row, session, result, allMemberVisitsCancelled };
+  };
+
+  await preflight(false);
+  const done = await createIdempotentInTx(
+    db,
+    { ...idem, status: 200 },
+    async () => {
+      const { row, session, result } = await preflight(true);
+      const run = await db.run(
+        `UPDATE batch SET state = ?, version = ?
+         WHERE id = ? AND school_id = ? AND version = ? AND state = ?`,
+        [result.to, result.version, batchId, actor.schoolId, expectedVersion, String(row.state)],
+      );
+      if (run.changes !== 1) {
+        throw await batchRaceConflict(
+          db,
+          actor,
+          batchId,
+          String(row.state),
+          'discard',
+          expectedVersion,
+          session.mode as OperatingMode,
+          idempotencyKey,
+        );
+      }
+      const visitRows = await db.all<{ visit_id: string }>(
+        `SELECT visit_id FROM batch_visit WHERE batch_id = ? ORDER BY ordinal`,
+        [batchId],
+      );
+      const visitIds = visitRows.map((v) => String(v.visit_id));
+      const visitCount = visitIds.length;
+      const occurredAt = new Date().toISOString();
+      const auditId = uuidv4();
+      await insertRawAuditEvent(db, {
+        id: auditId,
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        actorId: actor.actorId,
+        action: 'batch.discarded',
+        entityType: 'batch',
+        entityId: batchId,
+        reason: 'all_member_visits_cancelled',
+        stateVersion: result.version,
+        sessionId: String(row.session_id),
+        recordedAt: occurredAt,
+        beforeState: { state: String(row.state), version: Number(row.version) },
+        afterState: {
+          state: result.to,
+          version: result.version,
+          visitCount,
+          actorRole: 'rcc_operator',
+        },
+      });
+      await insertRawOutboxEvent(db, {
+        eventId: uuidv4(),
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        sessionId: String(row.session_id),
+        aggregateId: batchId,
+        aggregateVersion: result.version,
+        eventType: 'batch.discarded',
+        payload: {
+          sessionId: String(row.session_id),
+          schoolId: actor.schoolId,
+          tenantId: actor.tenantId,
+          actorId: actor.actorId,
+          actorRole: 'rcc_operator',
+          auditId,
+          expectedVersion,
+          version: result.version,
+          occurredAt,
+          batchId,
+          visitIds,
+          fromState: String(row.state),
+          toState: 'closed',
+          reasonCode: 'all_member_visits_cancelled',
           ...BATCH_EFFECT_FLAGS,
         },
       });

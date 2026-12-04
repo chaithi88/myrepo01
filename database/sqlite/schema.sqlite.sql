@@ -244,7 +244,8 @@ CREATE TABLE IF NOT EXISTS student_dismissal (
   other_method TEXT,            -- P2-131b ADR-014: bus|walker only on dismissed_other_method
   UNIQUE (session_id, student_id),
   CHECK (other_method IS NULL OR other_method IN ('bus', 'walker')),
-  CHECK (other_method IS NULL OR state = 'dismissed_other_method')
+  CHECK (other_method IS NULL OR state = 'dismissed_other_method'),
+  CHECK (other_method IS NULL OR visit_id IS NULL)
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS student_dismissal_one_handoff

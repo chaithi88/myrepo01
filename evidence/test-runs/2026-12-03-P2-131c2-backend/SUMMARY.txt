@@ -1,0 +1,78 @@
+P2-131c2 Backend verification  2026-12-03  America/Chicago (UTC-6)
+
+SHAs
+  Prior P2-131b/c tip (not merged; Coordinator holding): 211b90bc
+  First merge of main into this branch (through d3c97391 / P2-131a4b): 1d8d1ff4
+  Merge of P2-131a5 contracts 09e297d4 + matrix notes 6f2feaf2: 412fd2f5
+  Final evidence tip: the tip of task/P2-131c2-cancel-discard after the evidence commit
+  Local merge into main: NOT DONE
+
+S1 design: keep visit_student / Visit.studentIds historical; close, unresolved, and roster
+  are driven by student_dismissal only (rows are not deleted). Matches OpenAPI and RCC §10.3.
+S2: false_detection uses contract blocker student_not_expected (on main via P2-131a4 /
+  6638d10b). The whole cancel is refused; no partial unbind.
+S3: pg FOR UPDATE on the batch then member visits, in-tx cancelled re-check, then CAS.
+Q-A1 / Q-VC2: stay OPEN. Held batch has no discard or member-cancel path and no force-close.
+Q-A9: grepped services/edge; no disposition/cancel/discard/revert writers; edge not touched.
+Access-matrix (1be85651, dc8a3371, 6f2feaf2): Security's; not edited on this branch.
+
+Targeted P2-131c2 file after P2-131a5 (plus 131bc canary)
+  Domain (tests/state-machine, full @rideguard/domain): 55/55/0 at 20:27:37 CST
+  tsc domain + cloud-api: EXIT 0 at 20:28 CST
+  device-adapters: 19/19/0 after package build (20:17 CST; package unchanged by this work)
+  contracts validate-schemas.mjs: 302 passed, 1 failed
+    The failure is the contracts-ahead pin at packages/contracts/scripts/validate-schemas.mjs:3163
+    ("domain already has discard; update the Backend delta in the handoff"). Contracts were not
+    edited. All other P2-131a4 / a4b / a5 fixture and OpenAPI checks in that file passed.
+  Canary sql.js+PGlite (c2 file only): 13/13/0 + 13/13/0 = 26/26/0, 20:27:51–20:27:55 CST
+  Canary 131bc + c2 on all 3 drivers (RG_TEST_TCP_PG=1, throwaway 127.0.0.1:55951):
+    20:28:02–20:28:08 CST  73/73/0  duration_ms 5037
+    sql.js and PGlite: 131bc + 13 c2 tests; TCP pg: 131bc + 14 c2 tests (includes S3 race)
+
+pg race tallies (TCP pg, 55951)
+  S3 in-tx re-check: discard refused 409 RECONCILIATION_INCOMPLETE when a live member is
+    inserted under a held batch lock — 1/1
+  revert vs car reserve/commit (visit created before mark-absent, so the binding stayed live):
+    revert 409/INVALID_STATE (visit_binding_live), reserve 409/STUDENT_UNAVAILABLE
+
+Full sql.js+PGlite cloud-api suite (33 chunks of 2–3 files)
+  20:28:18–20:30:39 CST on post-a5 working tree (merged HEAD 412fd2f5 + uncommitted impl at the time)
+  97 files, 1632 tests, 1631 pass, 0 fail, 1 skip, all CHUNK_OK
+  Skip: P2-094b sql.js "NULL school.timezone -> null" (schema keeps NOT NULL; same skip as prior waves)
+
+Full throwaway TCP pg suite (18 chunks of 2–3 files)
+  20:31:20–20:33:23 CST  127.0.0.1:55951 (Postgres 18.4, never 5432 / 55480 / rideguard_cloud)
+  54 files actually ran a pg leg:
+    39 honor RG_TEST_TCP_PG=1 via TEST_DRIVERS
+    15 use private RG_P2088/P2094/P2094B/P2099/P2101_DRIVERS; those were set to include pg
+  1579 tests, 1578 pass, 0 fail, 1 skip (same P2-094b sql.js timezone skip, because those files
+    still also run sql.js+PGlite when their driver list includes them)
+  43 files not-run on TCP pg: no multi-driver / openTestDb / openTcpPgStore harness
+    (list: tcp-notrun.txt; harness-capable list: tcp-run-files.txt)
+
+Security regressions unmodified  PROBE_EXPECT=fixed  PROBE_ROOT=this worktree/services/cloud-api
+  20:34:05–20:40:29 CST  throwaway 127.0.0.1:55951
+  PASS all 3 drivers: NF-14 5/5/0, authz-revision 10/10/0, NF-18 24/24/0, NF-20 delegate 2/2/0,
+    NF-21 repro 1/1/0, NF-20 races 16/16/0, P2-123e 5/5/0, NF-21 consistency 8/8/0,
+    s4 NF-22 2/2/0, s4 NF-23 1/1/0, s5-ar 8/8/0, s5-c11 1/1/0, s5-inv-ar-terminal 2/2/0, s5-obs10 2/2/0,
+    s6-nf25 3/3/0, s6-nf26 4/4/0, s6-nf27 2/2/0
+  Known-open (unchanged; Security tests not edited):
+    s4-audit 6/5/1 EXIT 1  C9 Q-AUD-READ held
+    lazy-expiry 15/14/1 EXIT 1  A1/A2/B2/B4/B5/B7/B9 as P2-123j
+    s5-c10 4/3/1 EXIT 1  N near-miss keys (exact normalised match only)
+    s5-rawrow 4/3/1 EXIT 1  NF-28 evidenceReference only (W1 RTC allowlist PASS)
+    s6-c11 7/6/1 EXIT 1  C11-OBS-1 Info (cased idempotency target); canonical C11 PASS
+  Collisions from start-time rows / new emitters (Security tests not edited, not known-open policy):
+    s5-au3 4/0/4 EXIT 1 all 3 drivers: probe setup INSERT INTO student_dismissal after session start
+      hits UNIQUE (session_id, student_id) because start provisions expected rows
+    s6-nf24 5/4/1 EXIT 1 all 3 drivers: D different-key visit path still returns 201+409 DISMISSAL_EXISTS
+      with 0 5xx / 0 masked, but counts 4 provisioned dismissal rows instead of 1
+    s6-rraw 6/5/1 EXIT 1 all 3 drivers: L live pin violations=0 PASS; S frozen site count expected
+      17 insertRawAuditEvent + 3 insertRawOutboxEvent, observed 22 + 8 because of the P2-131 writers
+
+Local merge into main: NOT DONE
+  Reason: unmodified Security probes are not fully green (known-open plus s5-au3, s6-nf24 D, s6-rraw S).
+  Coordinator is holding the 211b90bc merge for those collisions; this tip is not merged either.
+
+Teardown: recorded after the evidence commit (own pg 55951, /tmp helpers, worktree node_modules).
+  Demo ports 4000/4100/3002/3003/5173 and 5432 were not touched.

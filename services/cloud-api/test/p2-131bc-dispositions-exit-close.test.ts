@@ -397,7 +397,10 @@ for (const driver of TEST_DRIVERS) {
       const { sessionId, schoolDate } = await newSession();
       const alice = await rowFor(sessionId, IDS.studentAlice);
       const bob = await rowFor(sessionId, IDS.studentBob);
-      for (const actor of [IDS.userOakAdmin, IDS.userOakRcc, IDS.userOakGuardianAvery, IDS.userOakVerifier]) {
+      // Q1 approved: school_admin may record (required reasonCode). Missing reason is 422, not 403.
+      const adminMissing = await markAbsent(alice.id, 1, randomUUID(), IDS.userOakAdmin);
+      assert.equal(code(adminMissing), '422/VALIDATION', adminMissing.body);
+      for (const actor of [IDS.userOakRcc, IDS.userOakGuardianAvery, IDS.userOakVerifier]) {
         const r = await markAbsent(alice.id, 1, randomUUID(), actor);
         assert.equal(code(r), '403/ROLE_DENIED', `${actor} ${r.body}`);
         const d = await dismissMethod(alice.id, 1, 'bus', randomUUID(), actor);

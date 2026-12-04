@@ -617,6 +617,9 @@ export async function validateQrPresentation(
     [grant.id],
   );
 
+  // Q-A3 fail-closed: an unavailable student cannot be validated; nothing is written.
+  await assertStudentAvailable(db, actor.schoolId, String(visit.session_id), String(grant.student_id));
+
   // P2-059c: successful validate records the delegate as arriving party (c2). No consume.
   if(readOnlyReplay){
     const party=await db.get<{delegation_id:string|null;guardian_user_id:string|null}>(`SELECT delegation_id,guardian_user_id FROM visit_party WHERE school_id=? AND visit_id=? AND student_id=?`,[actor.schoolId,body.visitId,String(grant.student_id)]);

@@ -17,6 +17,7 @@ import { randomUUID } from 'node:crypto';
 import type { ActorContext } from '../auth/actor.js';
 import type { DbClient } from '../db/types.js';
 import { ApiError } from '../util/errors.js';
+import { assertStudentAvailable } from './releaseAvailability.js';
 import { activeRelationships, guardianEligibility } from './guardianService.js';
 import { beginIdempotent, createIdempotentInTx } from './idempotency.js';
 import { lockStudentRelease } from './studentDateRelease.js';
@@ -183,6 +184,8 @@ export async function confirmGuardianArrival(
   // 8) existing row
   const existing = await loadParty(db, visitId, studentId);
   if (existing) return resolveExisting(existing, guardianUserId, role);
+
+  await assertStudentAvailable(db, actor.schoolId, String(visit.session_id), studentId);
 
   const id = randomUUID();
   const recordedAt = now.toISOString();
