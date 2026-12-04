@@ -40,6 +40,7 @@ import {
   planSessionClose,
   planSessionReopen,
 } from '../src/lib/sessionClose.js';
+import { unusedSchoolDate } from './unusedSchoolDate.js';
 
 const OP_PROPOSER = '33333333-3333-4333-8333-333333334401'; // exception_operator (test-local)
 const OP_REVIEWER = '33333333-3333-4333-8333-333333334402'; // exception_operator (test-local)
@@ -149,7 +150,7 @@ describe('P2-044 real cloud-api: harness', () => {
 
 describe('P2-044 real cloud-api: session close and reopen', () => {
   it('gates close/reopen to school_admin, shows 409 requirement codes, and keeps cases open', async () => {
-    const sessionId = await newSession('2026-11-16');
+    const sessionId = await newSession(unusedSchoolDate());
     const admin = as(IDS.userOakAdmin);
     const rcc = as(IDS.userOakRcc);
     const operator = as(OP_REVIEWER);
@@ -334,7 +335,7 @@ async function approvePlanFor(actorId: string, exceptionId: string) {
 
 describe('P2-044b real cloud-api: resolution proposal and secondary approval', () => {
   it('exception_operator proposes; a different eligible person approves with {expectedVersion, proposalId}; GET secondary-review shows it after reload', async () => {
-    const { exceptionId } = await newDisagreement(OP_PROPOSER, '2026-11-17', { secondaryReviewerUserId: OP_REVIEWER });
+    const { exceptionId } = await newDisagreement(OP_PROPOSER, unusedSchoolDate(), { secondaryReviewerUserId: OP_REVIEWER });
 
     // A named reviewer is never approval.
     let review = await readReview(OP_REVIEWER, exceptionId);
@@ -397,7 +398,7 @@ describe('P2-044b real cloud-api: resolution proposal and secondary approval', (
   });
 
   it('a new proposal supersedes the old one: GET secondary-review after reload shows the approval invalidated; approving the old id is PROPOSAL_SUPERSEDED', async () => {
-    const { exceptionId } = await newDisagreement(OP_PROPOSER, '2026-11-18');
+    const { exceptionId } = await newDisagreement(OP_PROPOSER, unusedSchoolDate());
     const first = await proposeVia(OP_PROPOSER, exceptionId, 'retain_missing_student');
     const plan = await approvePlanFor(OP_REVIEWER, exceptionId);
     if (!plan.send) throw new Error(plan.message);
@@ -448,7 +449,7 @@ describe('P2-044b real cloud-api: resolution proposal and secondary approval', (
   });
 
   it('TEST-ONLY raw calls with server-owned fields return PROPOSAL_SERVER_OWNED / EVIDENCE_REVISION_SERVER_OWNED (the RCC client never sends them)', async () => {
-    const { exceptionId } = await newDisagreement(OP_PROPOSER, '2026-11-21');
+    const { exceptionId } = await newDisagreement(OP_PROPOSER, unusedSchoolDate());
     await proposeVia(OP_PROPOSER, exceptionId, 'retain_missing_student');
     const review = await readReview(OP_REVIEWER, exceptionId);
     const approvalPath = `/v1/exceptions/${exceptionId}/secondary-approvals`;
@@ -484,7 +485,7 @@ describe('P2-044b real cloud-api: resolution proposal and secondary approval', (
   });
 
   it('only exception_operator is offered propose; school_admin and rcc_operator are refused by the planner and by the server', async () => {
-    const { exceptionId } = await newDisagreement(OP_PROPOSER, '2026-11-22');
+    const { exceptionId } = await newDisagreement(OP_PROPOSER, unusedSchoolDate());
     const item = apiExceptionToView(await as(OP_PROPOSER).getException(exceptionId))!;
     for (const actor of [IDS.userOakAdmin, IDS.userOakRcc]) {
       const plan = planResolutionProposal({
@@ -519,7 +520,7 @@ describe('P2-044b real cloud-api: resolution proposal and secondary approval', (
 
   it('the case creator and the case owner cannot approve (SELF_APPROVAL_FORBIDDEN); the proposer as the only eligible person also gets SELF_APPROVAL_FORBIDDEN', async () => {
     // Creator: OP_REVIEWER creates, OP_PROPOSER proposes, OP_REVIEWER approving is refused by the server.
-    const { exceptionId } = await newDisagreement(OP_REVIEWER, '2026-11-23');
+    const { exceptionId } = await newDisagreement(OP_REVIEWER, unusedSchoolDate());
     await proposeVia(OP_PROPOSER, exceptionId, 'retain_missing_student');
     const creatorPlan = await approvePlanFor(OP_REVIEWER, exceptionId);
     if (!creatorPlan.send) throw new Error('creator is not known client-side; the server decides');
@@ -543,7 +544,7 @@ describe('P2-044b real cloud-api: resolution proposal and secondary approval', (
     expect(ownerErr.code).toBe('SELF_APPROVAL_FORBIDDEN');
 
     // Proposer as the only active eligible person: SELF_APPROVAL_FORBIDDEN is checked first on db97209.
-    const solo = await newDisagreement(OP_PROPOSER, '2026-11-24');
+    const solo = await newDisagreement(OP_PROPOSER, unusedSchoolDate());
     await proposeVia(OP_PROPOSER, solo.exceptionId, 'retain_missing_student');
     const eligible = await db.all<{ user_id: string; roles_json: string }>(
       `SELECT user_id, roles_json FROM membership WHERE school_id = ? AND deactivated_at IS NULL`,
@@ -609,7 +610,7 @@ describe('P2-044b real cloud-api: resolution proposal and secondary approval', (
 
 describe('P2-044b real cloud-api: reconciliation computed at close', () => {
   it('a queued visit or an open batch gives 409 RECONCILIATION_INCOMPLETE through the admin plan; the reference id does not bypass it', async () => {
-    const sessionId = await newSession('2026-11-26');
+    const sessionId = await newSession(unusedSchoolDate());
     const admin = as(IDS.userOakAdmin);
     const adminRoles = await rolesOf(admin);
     const visitId = await insertVisit(sessionId, 'queued');
@@ -662,7 +663,7 @@ describe('P2-044b real cloud-api: reconciliation computed at close', () => {
 
 describe('P2-044b real cloud-api: disassociated visit cannot be batched', () => {
   it('POST /v1/batches with a disassociated visit gives 409 VISIT_DISASSOCIATED, shown as a reason (not a refresh conflict)', async () => {
-    const sessionId = await newSession('2026-11-25');
+    const sessionId = await newSession(unusedSchoolDate());
     const rcc = as(IDS.userOakRcc);
     const visitId = await insertVisit(sessionId, 'needs_resolution');
     const disassociated = await rcc.resolveVisitUnknown(visitId, 1);
@@ -677,7 +678,7 @@ describe('P2-044b real cloud-api: disassociated visit cannot be batched', () => 
 
 describe('P2-044 real cloud-api: mismatched_tag_plate visit disassociation', () => {
   it('disassociates the visit observation and leaves the exception unresolved', async () => {
-    const sessionId = await newSession('2026-11-19');
+    const sessionId = await newSession(unusedSchoolDate());
     const rcc = as(IDS.userOakRcc);
     const visitId = await insertVisit(sessionId, 'needs_resolution');
     const created = await rcc.createException({
@@ -732,7 +733,7 @@ describe('P2-044 real cloud-api: mismatched_tag_plate visit disassociation', () 
   });
 
   it('maps a server 422 WORKFLOW_TARGET_MISSING to a visible reason', async () => {
-    const sessionId = await newSession('2026-11-20');
+    const sessionId = await newSession(unusedSchoolDate());
     const visitId = await insertVisit(sessionId, 'exited');
     const operator = as(OP_REVIEWER);
     const created = await operator.createException({

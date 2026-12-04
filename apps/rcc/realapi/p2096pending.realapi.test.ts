@@ -31,6 +31,7 @@ import { SessionClosePanel } from '../src/components/SessionClosePanel.js';
 import { remainingStudentsFromError } from '../src/lib/remainingStudents.js';
 import { canOpenSession, resolveSchoolDate, schoolTimezoneFromServer } from '../src/lib/schoolDate.js';
 import { planSessionClose } from '../src/lib/sessionClose.js';
+import { unusedSchoolDate } from './unusedSchoolDate.js';
 
 const RECON = '0f0f0f0f-0000-4000-8000-000000009701';
 const NON_TERMINAL = ['expected', 'staging_requested', 'staging_acknowledged', 'ready_for_pickup', 'release_authorized'];
@@ -49,13 +50,11 @@ afterAll(async () => {
   await db.close();
 });
 
-let dateSeq = 0;
 async function newSession(): Promise<string> {
-  dateSeq += 1;
   const admin = as(IDS.userOakAdmin);
   const created = await admin.createSession({
     schoolId: IDS.schoolOak,
-    schoolDate: `2027-03-${String(dateSeq).padStart(2, '0')}`,
+    schoolDate: unusedSchoolDate(),
     mode: 'STANDARD',
     policyRevision: 1,
   });

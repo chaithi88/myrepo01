@@ -27,6 +27,7 @@ import { BatchCard } from '../src/components/BatchCard.js';
 import { handoffOrBlock } from '../src/lib/handoffBlock.js';
 import { classifyLiveError } from '../src/lib/liveErrorClass.js';
 import { explainAlreadyConsumed } from '../src/lib/serverCodes.js';
+import { unusedSchoolDate } from './unusedSchoolDate.js';
 
 let db: DbClient;
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -177,7 +178,7 @@ describe('P2-118r2 F1 real cloud-api: Advance disabled on any ALREADY_CONSUMED r
   });
 
   it('confirm-physical (release_authorized row): one POST → 409, nothing changes, Advance disabled with the reason; no further call', async () => {
-    const date = '2027-06-14';
+    const date = unusedSchoolDate();
     await releasedInSessionA(date, IDS.studentRiley);
     const sessionB = await closedSessionFixture(date);
     const visitB = await insertVisit(sessionB, [IDS.studentRiley]);
@@ -205,7 +206,7 @@ describe('P2-118r2 F1 real cloud-api: Advance disabled on any ALREADY_CONSUMED r
   });
 
   it('handoff (ready_for_pickup row): one POST → 409, Advance disabled with the reason', async () => {
-    const date = '2027-06-15';
+    const date = unusedSchoolDate();
     await releasedInSessionA(date, IDS.studentJordan);
     const sessionB = await closedSessionFixture(date);
     const visitB = await insertVisit(sessionB, [IDS.studentJordan]);

@@ -33,6 +33,7 @@ import {
   planOwnerAssign,
   shouldFetchEligibleOwners,
 } from '../src/lib/ownerAssign.js';
+import { unusedSchoolDate } from './unusedSchoolDate.js';
 
 const OP_A = '33333333-3333-4333-8333-33333348a301'; // exception_operator (test-local)
 const OP_B = '33333333-3333-4333-8333-33333348a302'; // exception_operator + classroom_staff (test-local)
@@ -46,7 +47,6 @@ let db: DbClient;
 let app: Awaited<ReturnType<typeof buildApp>>;
 let baseUrl = '';
 let port = 0;
-let dateSeq = 0;
 
 const as = (actorId: string, schoolId: string = IDS.schoolOak) => new CloudApiClient({ baseUrl, actorId, schoolId });
 
@@ -60,9 +60,8 @@ async function insertUser(id: string, roles: string[], school: string = IDS.scho
 }
 
 async function newCase(): Promise<string> {
-  dateSeq += 1;
   const admin = as(IDS.userOakAdmin);
-  const s = await admin.createSession({ schoolId: IDS.schoolOak, schoolDate: `2027-06-${String(dateSeq).padStart(2, '0')}`, mode: 'STANDARD', policyRevision: 1 });
+  const s = await admin.createSession({ schoolId: IDS.schoolOak, schoolDate: unusedSchoolDate(), mode: 'STANDARD', policyRevision: 1 });
   await admin.startSession(s.sessionId, s.version);
   const c = await as(OP_A).createException({ sessionId: s.sessionId, type: 'unknown_tag', severity: 'high', reason: 'Synthetic P2-048h case.' });
   return c.exceptionId;

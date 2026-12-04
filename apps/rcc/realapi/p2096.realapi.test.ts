@@ -38,6 +38,7 @@ import { NAMED_REVIEWER_NOT_APPROVAL, approvalStatusText, planResolutionProposal
 import { explainServerCode } from '../src/lib/serverCodes.js';
 import { REOPEN_REASONS, explainSessionError, planSessionClose, planSessionReopen } from '../src/lib/sessionClose.js';
 import { remainingStudentsFromError } from '../src/lib/remainingStudents.js';
+import { unusedSchoolDate } from './unusedSchoolDate.js';
 
 const OP_PROPOSER = '33333333-3333-4333-8333-333333339601'; // exception_operator (test-local)
 const OP_NAMED = '33333333-3333-4333-8333-333333339602'; // exception_operator, named reviewer (test-local)
@@ -49,7 +50,6 @@ let db: DbClient;
 let app: Awaited<ReturnType<typeof buildApp>>;
 let baseUrl = '';
 let port = 0;
-let dateSeq = 0;
 
 type Call = { method: string; url: string; body: unknown };
 const calls: Call[] = [];
@@ -90,11 +90,10 @@ async function serverSession(c: CloudApiClient, sessionId: string): Promise<Sess
 }
 
 async function newStandardSession(): Promise<string> {
-  dateSeq += 1;
   const admin = as(IDS.userOakAdmin);
   const created = await admin.createSession({
     schoolId: IDS.schoolOak,
-    schoolDate: `2027-01-${String(dateSeq).padStart(2, '0')}`,
+    schoolDate: unusedSchoolDate(),
     mode: 'STANDARD',
     policyRevision: 1,
   });
