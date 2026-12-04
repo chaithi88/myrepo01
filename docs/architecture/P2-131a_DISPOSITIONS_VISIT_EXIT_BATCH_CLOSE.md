@@ -1,0 +1,264 @@
+# P2-131a — Absent / bus / walker dispositions, visit exit, batch clearing + close (contract design)
+
+| Field | Value |
+|---|---|
+| Task | P2-131a (RG Architect), from Coordinator Thu 2026-12-03 6:58 PM CT |
+| Authority | Chandra message **t529u** (Thu 2026-12-03 6:49 PM CT), **as reported by Coordinator**; standing t461u batch 1–17 (ADR-013), esp. decision 15, items 3, 7, 8, 10, 11 |
+| Base | main `ba009a1a` (runtime identical to `a826b8c1`; migration ceiling 0019) |
+| Kind | **(b) NEW required behavior, contract ahead of Backend.** Contracts / ADR / docs only. No product code, no migration file. |
+| ADR | ADR-014 in `docs/architecture/DECISIONS.md` |
+| Scope | Local synthetic. Standard and Enhanced only. No GPS, geofence, hardware or QR bypass. |
+| Out of scope | Bus routing, transport logistics, vehicle identification, new custody authority, displays (PRD-006.4), native apps, website, SMS, identity integration, analytics, publishing, cloud, pilot, live hardware. Audit retention, custody, offline policy, old Q1/Q2/Q4, QR bypass, delegate-without-QR untouched. SEC-004 stays open. Edge parity deferred (item 8). |
+
+Written Thu 2026-12-03, 7:00–7:15 PM CST (America/Chicago).
+
+---
+
+## 0. What exists today (verified at `ba009a1a`, read-only)
+
+| Fact | Where |
+|---|---|
+| Domain `mark_absent` only from `expected` / `staging_requested`; `absent` terminal | `packages/domain/src/states/studentDismissal.ts:20-58` |
+| Domain `dismiss_other` from `expected`, `staging_requested`, `staging_acknowledged`, `ready_for_pickup`, `release_authorized`, **`held`**; `dismissed_other_method` terminal | same file |
+| Only product writer of `dismiss_other` is retain (`pickup_staff`, `rcc_operator`) | `dismissalService.ts` `retainDismissal`; `auth/roles.ts` `DISMISSAL_HOLD_RETAIN_ROLES` |
+| No API writes `absent` | grep |
+| Visit domain `pickup_resolved --exit--> exited`; no route | `packages/domain/src/states/vehicleVisit.ts:10` |
+| Batch domain `exit_authorized --begin_clearing--> clearing --close--> closed` (close needs `physicalExitConfirmed`, else `EXIT_NOT_CONFIRMED`); authorize-exit stops at `exit_authorized` | `packages/domain/src/states/batch.ts`; `batchService.ts` `authorizeBatchExit` |
+| authorize-exit moves member visits to `pickup_resolved` only when every bound dismissal is `handed_over` / `absent` / `dismissed_other_method` | `batchService.ts` `resolveVisitsWhenStudentsDone` |
+| Session close (school_admin only) requires: every dismissal terminal (`handed_over`/`dismissed_other_method`/`absent`/`held`) else 409 `DISPOSITION_INCOMPLETE`; held needs named staff (409 `HELD_STAFF_REQUIRED`); every visit `exited`/`cancelled` and every batch `closed` else 409 `RECONCILIATION_INCOMPLETE`; case owner + ack | `sessionService.ts` `closeSessionInTransaction` |
+| Reopen: `closed → reopened`, school_admin, reason list + `Other`; does not touch dismissals/visits/batches | `sessionService.ts` `reopenSessionInTransaction` |
+| Dismissal rows are created **only** per car visit (`INSERT … 'expected'`, 409 `DISMISSAL_EXISTS` if a row exists) and by seed; `startSession` creates none | `visitService.ts` create visit; `db/seed.ts` |
+| Car availability guard: any `absent` / `dismissed_other_method` row for the student on the same **school date** → 409 `STUDENT_UNAVAILABLE` | `services/releaseAvailability.ts` `assertStudentAvailable` |
+| Classroom scope: `assertAssignedClassroomForStaging` → 403 `CLASSROOM_DENIED` | `classroomAssignmentService.ts` |
+| `student_dismissal.state`, `vehicle_visit.state`, `batch.state`, `audit_event.action`, `outbox_event.event_type` are TEXT with **no CHECK** | `database/schema.sql` |
+| `pickup_plan.method` CHECK `car|bus|walker`, unique per (school, student, plan_date) | `database/schema.sql` |
+
+Consequence (baseline §2): a session with any car visit cannot be closed through product APIs, and students with no car visit are invisible to close and to Teacher.
+
+---
+
+## 1. Rulings
+
+### R1 — Bus / walker reuse decision: **reuse `dismiss_other` → `dismissed_other_method` + method tag** (Coordinator recommendation adopted)
+
+Reasons:
+1. No state-set change: `StudentDismissalState` enum, the close terminal set, the remaining-students list, `assertStudentAvailable`, `mapDismissalToBroad` and every read label keep working unchanged.
+2. Decision 15 already names `dismissed_other_method` as the non-vehicle, car-blocking disposition, so the block comes for free through the existing `STUDENT_UNAVAILABLE` path.
+3. New states (`dismissed_bus` / `dismissed_walker`) would touch domain, close, three apps, edge parity (deferred) and every exhaustive switch, for no safety gain.
+
+Narrowing on top of the domain (service-level, not a domain edit):
+- Allowed source states for the new route are **`expected` and `staging_requested` only** (the same set the domain allows for `mark_absent`). The domain's wider `dismiss_other` set (incl. `held`, `ready_for_pickup`, `release_authorized`) stays reserved for retain. Rationale: from `staging_acknowledged` on the student is already in a car flow; switching method there is a plan change, not a classroom disposition (Q3, fail closed). From `held`, holds remain effective (t529u); retain stays the only path out of `held` (item 10).
+- The method is stored on the row (`other_method`, R3) and in the audit/event; a retained row keeps `other_method = NULL` and `hold_disposition = 'retained'`. The two are mutually exclusive.
+
+### R2 — Dismissal rows for students with no car visit: **roster provisioning at session start**
+
+- **Mechanism.** Inside the existing `startSession` transaction, after the guarded `draft|ready → active` UPDATE has written exactly one row (`changes === 1`) and before the `session.started` audit insert, insert one `student_dismissal` row per **active student of the session's school/tenant** (`student.active = true`) that has no row for this session:
+  `state = 'expected'`, `version = 1`, `visit_id = NULL`, `other_method = NULL`, canonical ids from the session and student rows.
+  Implement as `INSERT … SELECT … WHERE NOT EXISTS (SELECT 1 FROM student_dismissal WHERE session_id = ? AND student_id = s.id)`; the existing `UNIQUE (session_id, student_id)` is the backstop (a unique violation rolls back the whole start).
+- **When it runs.** Once, at start. It does **not** run on create (draft), on reopen, on close, on reads, or on a timer. A failure rolls the start back (no half-provisioned active session).
+- **Idempotency.** Start itself runs once per session (CAS on status/version; a replayed start returns the stored response). Provisioning is additionally idempotent by `NOT EXISTS` + the unique key, so re-running cannot create a second row per (session, student) — INV-01 unchanged.
+- **Car visit creation then binds, not inserts.** When a car visit names a student whose row is `expected` with `visit_id IS NULL`, Backend **binds** it: `UPDATE student_dismissal SET visit_id = ?, version = version + 1 WHERE id = ? AND state = 'expected' AND visit_id IS NULL` (`changes === 1`, else 409 `DISMISSAL_EXISTS`). A row that is `absent` or `dismissed_other_method` → 409 **`STUDENT_UNAVAILABLE`** (decision 15, checked before `DISMISSAL_EXISTS`). A row bound to another visit or in any other state → 409 `DISMISSAL_EXISTS` (unchanged). A student with no row (inactive, or enrolled after start) keeps today's insert path.
+- **Audit.** No per-row audit. The existing `session.started` audit (P2-120g) gains one additive afterState key `rosterRowsProvisioned` (integer count). No PII.
+- **Decision 15 interaction.** At most one active session per school date, so provisioning happens at most once per school date: a competing start is refused 409 `SESSION_DATE_ACTIVE` **before** provisioning; starting a replacement for a closed dated session is refused (`INVALID_STATE`, "Reopen the existing dated session") **before** provisioning. Reopen reuses the same session and its rows; it never re-provisions or reverts a disposition. The car-availability guard stays school-date wide, so an `absent` / bus / walker row recorded in a session that is later closed keeps blocking car pickup for that date (closed-session dispositions count).
+- **Consequences to flag.** (a) Close now sees the whole roster: a car student whose family never arrived stays `expected` and blocks close until held (T42 path) or marked absent — intended (RG-016 "all remaining students have explicit disposition"). (b) Sessions already active before this lands are **not** backfilled (no data migration; fail closed = today's behaviour for those sessions); the P2-131d demo refresh must start a fresh session date. (c) Seed sessions inserted directly as `active` bypass `startSession`; Backend must provision in seed for synthetic sessions it marks active. (d) Existing tests that close a session with unvisited seeded students will see `DISPOSITION_INCOMPLETE` once provisioning lands; Backend updates fixtures, not the rule. (e) Students enrolled or reactivated after start are not provisioned (known limitation; no policy invented).
+
+### R3 — Migration verdict: **an additive `0020` is needed** (specified here, not written)
+
+`database/migrations/0020_p2_131_dismissal_other_method.sql` (Backend P2-131b writes it):
+
+```
+ALTER TABLE student_dismissal ADD COLUMN other_method TEXT NULL;
+ALTER TABLE student_dismissal ADD CONSTRAINT student_dismissal_other_method_values
+  CHECK (other_method IS NULL OR other_method IN ('bus', 'walker'));
+ALTER TABLE student_dismissal ADD CONSTRAINT student_dismissal_other_method_state
+  CHECK (other_method IS NULL OR state = 'dismissed_other_method');
+```
+
+- Additive only: one nullable column, two CHECKs that every existing row satisfies (all existing rows are NULL). No drop, rename, type change, default backfill, index drop or data rewrite. `schema.sql` mirrors it. sql.js/PGlite get the same DDL.
+- "Enum" = the CHECK value set `bus | walker` (TEXT + CHECK, matching `pickup_plan.method`; no PostgreSQL ENUM type, so edge parity is a plain column when item 8 is picked up).
+- Nothing else needs schema: visit `exited`, batch `clearing`/`closed`, the new audit actions and event types are TEXT values already allowed.
+- Pre-apply check for DevOps/Security (read-only): `SELECT count(*) FROM student_dismissal` succeeds and `information_schema.columns` has no `other_method` yet.
+
+### R4 — PRD-009.1 verdict: **recording dispositions alone does not satisfy PRD-009.1; the row stays Not met / OPEN**
+
+PRD-009.1: "Car pickup, bus, and walker dismissal are supported." Spec 08:19: "Bus and walker dismissals use their **approved method-specific confirmation**."
+
+This contract delivers, once built and tested: a classroom record of bus/walker/absent; no vehicle evidence (PRD-009.3); car pickup blocked; visible to RCC/Teacher/Parent; counted as terminal at close. It does **not** deliver:
+1. An **approved method-specific confirmation** of the student actually leaving by bus or on foot. t529u authorized classroom *recording*; it did not approve a bus-side or walker-point confirmation, a confirming role (P2-121a Q-BW2) or receiving staff (Q-BW3, "not added" per baseline). A classroom record made before the student boards is a disposition, not a dismissal confirmation. Whether the classroom record *is* the approved confirmation is Chandra's call (route via Coordinator); this contract does not decide it.
+2. Students whose live plan differs or is missing (Q3) cannot be dismissed by bus/walker at all under the fail-closed default.
+3. Evidence: Backend P2-131b routes, Teacher P2-131t control, T41 named test on sql.js + PGlite + TCP pg, PRD-009.3 negatives (QA P2-131q, Security P2-131s). None exist yet.
+
+After this wave the row can move at most to **"Partly met — recording/visibility only"** on evidence; **Not met / OPEN** until item 1 is decided and items 2–3 are evidenced. RG-016 stays OPEN regardless (PRD-006.4 displays Blocked).
+
+---
+
+## 2. Operations (contract)
+
+Common to all five operations:
+- `X-School-Id` required; `Idempotency-Key` required; bodies are **strict allowlists** (`additionalProperties: false`); any other key → 422 `VALIDATION`, nothing written.
+- **Idempotency (existing convention).** `beginIdempotent` / `createIdempotentInTx`: same actor + route + target + key + same body → the stored 200 response, no new audit, no new event, no write; same key + different body → 409 `IDEMPOTENCY_KEY_REUSE`. The record is written in the **same transaction** as the state change, so any refusal or rollback stores nothing. A *new* key against an already-moved row is not a replay: it gets the refusal for the current state (e.g. 409 `INVALID_TRANSITION`), never a silent 200. Disposition replays re-run the role and classroom-scope checks first (as return-to-class does), so a teacher unassigned since gets 403 `CLASSROOM_DENIED`, not the stored body.
+- **Write discipline (P2-058 / P2-073 / P2-120f/g).** Pre-checks, then one transaction: re-read row, re-run every check, guarded CAS `UPDATE … WHERE id = ? AND school_id = ? AND version = ? AND state = ?`; `changes !== 1` → 409 `STALE_VERSION` (or `INVALID_TRANSITION` if the row moved to a state the command cannot run from — `dismissalRaceConflict` / `batchRaceConflict`); then audit insert (`insertSuccessAuditEvent`, same transaction) and outbox insert (raw outbox writer with the core forbidden-key check, same transaction). Response is the row re-read inside the transaction.
+- **No refusal audits** (Q-C OPEN) and no replay audits.
+- **Never** writes `signal_command`, never touches `release_reservation`, `delegation`, `visit_party`, `driver_verification`, `exception_case`, holds, guardian relationships or authority.
+
+### 2.1 Mark absent — `POST /dismissals/{dismissalId}/mark-absent`
+
+| Item | Contract |
+|---|---|
+| Domain | `mark_absent`: `expected` / `staging_requested` → `absent` |
+| Roles | `classroom_staff`, **assigned classroom of the student only**. All other roles 403 `ROLE_DENIED` (Q1 OPEN, default). |
+| Body | `{ expectedVersion }` (`MarkAbsentRequest`). No reason field: the audit reason is the server constant `marked_absent` (no free text, C9 / NF-28). |
+| Session | session status `active` or `reopened`; `closed` → 409 `SESSION_CLOSED`; `draft`/`ready` → 409 `SESSION_NOT_ACTIVE` |
+| Effects | `state = absent`, `version + 1`. `visit_id` left as is (never cleared; history kept). Nothing else. |
+| Audit | `dismissal.marked_absent` (§3) |
+| Event | `dismissal.marked_absent` (`events/dismissal-marked-absent.payload.schema.json`) |
+| 200 | `DismissalRow` (state `absent`, no hold detail, `otherMethod` null/absent) |
+
+### 2.2 Bus / walker — `POST /dismissals/{dismissalId}/dismiss-other-method`
+
+| Item | Contract |
+|---|---|
+| Domain | `dismiss_other`, narrowed: `expected` / `staging_requested` → `dismissed_other_method` |
+| Roles | `classroom_staff`, assigned classroom only (Q1 OPEN, default) |
+| Body | `{ expectedVersion, method: bus \| walker }` (`DismissOtherMethodRequest`). **No vehicle or release fields**: `visitId`, `batchId`, `vehicleId`, `plate`, `licensePlate`, `laneId`, `observationId`, `rfidTag`, `opaqueToken`, `qrPayload`, `presentationId`, `reservationId`, `releaseCommitId`, `delegationId`, `driverPersonId`, `guardianUserId`, `receivingStaffId` (or any other key) → 422 `VALIDATION`. |
+| Plan (Q3 OPEN, fail-closed default) | Live `pickup_plan` for (school, student, session `school_date`) must exist **and** `method` must equal the request `method`; else 409 **`METHOD_MISMATCH`**. A row with `visit_id` not NULL (car visit bound) → 409 `METHOD_MISMATCH` (PRD-009.3: bus/walker rows keep `visit_id` NULL). |
+| Effects | `state = dismissed_other_method`, `other_method = method`, `version + 1`; `hold_disposition`, `hold_reason`, `retain_*` untouched (NULL). |
+| Audit | `dismissal.dismissed_other_method`, reason `dismissed_bus` / `dismissed_walker` |
+| Event | `dismissal.dismissed_other_method` |
+| 200 | `DismissalRow` with `otherMethod` |
+
+### 2.3 Visit exit — `POST /visits/{visitId}/exit`
+
+| Item | Contract |
+|---|---|
+| Domain | `exit`: `pickup_resolved` → `exited` |
+| Roles | `rcc_operator` (`RCC_OPS_ROLES`, existing visit/batch lifecycle permission). Others 403 `ROLE_DENIED` (incl. `pickup_staff`, `school_admin`, `exception_operator`). |
+| Body | `{ expectedVersion, physicalExitConfirmed }` (`VisitExitRequest`). `physicalExitConfirmed: false` → 400 `EXIT_NOT_CONFIRMED` (mirrors authorize-exit's 400 `MOVEMENT_NOT_CONFIRMED`); missing / non-boolean → 422 `VALIDATION`. |
+| Preconditions | visit `pickup_resolved`; its batch in `exit_authorized` or `clearing` (held or other → 409 `INVALID_STATE`); every `student_dismissal` bound to the visit is `handed_over` / `absent` / `dismissed_other_method` (re-checked in the transaction; else 409 `BATCH_UNRESOLVED`, INV-07). |
+| Effects | visit `state = exited`, `version + 1`. Does **not** change any dismissal, mark anyone collected, or write a signal. No sensor (T15 stays open). |
+| Audit / event | `visit.exited` |
+| 200 | `Visit` |
+
+### 2.4 Batch begin-clearing — `POST /batches/{batchId}/begin-clearing`
+
+| Item | Contract |
+|---|---|
+| Domain | `begin_clearing`: `exit_authorized` → `clearing` |
+| Roles | `rcc_operator` only |
+| Body | `{ expectedVersion }` (`BatchBeginClearingRequest`) |
+| Preconditions | batch has no disassociated visit (409 `VISIT_DISASSOCIATED`, same defense-in-depth as authorize-exit) |
+| Effects | batch `state = clearing`, `version + 1`. No visit or dismissal change; no signal command. |
+| Audit / event | `batch.clearing_started` |
+| 200 | `BatchTransitionResponse` |
+
+### 2.5 Batch close — `POST /batches/{batchId}/close`
+
+| Item | Contract |
+|---|---|
+| Domain | `close`: `clearing` → `closed` (needs `physicalExitConfirmed`) |
+| Roles | `rcc_operator` only |
+| Body | `{ expectedVersion, physicalExitConfirmed }` (`BatchCloseRequest`); `false` → 400 `EXIT_NOT_CONFIRMED`; missing → 422 `VALIDATION` |
+| Preconditions | every member visit `exited` or `cancelled` (else 409 `RECONCILIATION_INCOMPLETE`, the code session close already uses). **Batch close never exits visits** (explicit per-visit exit; P2-121a Q-VX1 option A, the stricter default). |
+| Effects | batch `state = closed`, `version + 1`. No signal, no visit/dismissal change. |
+| Audit / event | `batch.closed` |
+| 200 | `BatchTransitionResponse` |
+
+### 2.6 Integration with the EXISTING session close / reopen (reuse; no new route)
+
+- **No new session route, no change to close preconditions, roles (school_admin only), closure report, reopen reasons or reopen effects.** Close simply becomes reachable: provisioning (R2) makes every roster student visible; Teacher records absent/bus/walker; pickup_staff/rcc_operator hold/retain stay as they are; RCC exits visits and clears/closes batches; school_admin closes.
+- Order for a clean close: dispositions → authorize-exit (existing) → visit exit (each) → begin-clearing → batch close → session close.
+- **Reopen** (`closed → reopened`) does not revert, re-provision or re-open dispositions, visits or batches. In a reopened session the disposition routes are available (status `reopened`) for any still non-terminal row; in practice there are none, because close required every row terminal, and **Q2** (correction) has no route.
+- **Closed sessions**: disposition / exit / batch routes → 409 `SESSION_CLOSED`. Dispositions recorded before close keep blocking car pickup for the date.
+
+---
+
+## 3. Refusal codes and check order
+
+Codes reused unless marked NEW. Each refusal writes nothing and stores no idempotency record.
+
+**Dispositions (2.1, 2.2):**
+1. 400 `VALIDATION` (unparseable JSON), 413 `PAYLOAD_TOO_LARGE` — framework.
+2. 403 `CROSS_SCHOOL_DENIED` (no active membership at `X-School-Id`).
+3. 403 `ROLE_DENIED` (not `classroom_staff`; Q1 default).
+4. 400 `IDEMPOTENCY_KEY_MISSING`.
+5. 409 `IDEMPOTENCY_KEY_REUSE` / stored replay (replay re-runs 8 first).
+6. 422 `VALIDATION` — body: unknown key, **any vehicle/release field (bus/walker: "vehicle fields present")**, `expectedVersion` not a positive integer, `method` missing / not `bus|walker` (2.2), `method` present (2.1).
+7. 404 `DISMISSAL_NOT_FOUND` (school/tenant scope; non-uuid id too).
+8. 403 `CLASSROOM_DENIED` (student's classroom not assigned to the actor).
+9. 409 `SESSION_CLOSED` (session `closed`) / 409 `SESSION_NOT_ACTIVE` (`draft`/`ready`) — **closed session**.
+10. 409 `VERSION_CONFLICT` — **stale version** at pre-check (`STALE_VERSION` if lost in the transaction CAS).
+11. 409 `INVALID_TRANSITION` — **held student** (state `held`: hold stays effective; retain is the only exit, item 10) and any other state outside `expected`/`staging_requested` (incl. already `absent`/`dismissed_other_method`/`handed_over`).
+12. (2.2 only) 409 `METHOD_MISMATCH` **NEW** — **plan mismatch**: no live plan for the date, plan method ≠ request method, or row bound to a car visit. Q3 OPEN; fail-closed default.
+13. In-transaction: per-student release lock (`lockStudentRelease`, as return-to-class) so a concurrent reserve/commit/return-to-class serialises; re-check 8–12; CAS → 409 `STALE_VERSION` / `INVALID_TRANSITION`.
+
+**Visit exit (2.3):** 1–5 as above with `rcc_operator`; 6 422 `VALIDATION`; 7 400 `EXIT_NOT_CONFIRMED`; 8 404 `VISIT_NOT_FOUND`; 9 409 `SESSION_CLOSED` / `SESSION_NOT_ACTIVE`; 10 409 `VERSION_CONFLICT`; 11 409 `INVALID_TRANSITION` (not `pickup_resolved`); 12 409 `INVALID_STATE` (batch held / not exit-authorized); 13 409 `BATCH_UNRESOLVED` (bound student not terminal); in-tx CAS → `STALE_VERSION`.
+
+**Begin-clearing (2.4):** 1–6 as visit exit; 404 `BATCH_NOT_FOUND`; 409 `SESSION_CLOSED` / `SESSION_NOT_ACTIVE`; 409 `VISIT_DISASSOCIATED`; 409 `VERSION_CONFLICT`; 409 `INVALID_TRANSITION`; in-tx CAS → `STALE_VERSION` / `INVALID_TRANSITION`.
+
+**Batch close (2.5):** 1–6; 400 `EXIT_NOT_CONFIRMED`; 404 `BATCH_NOT_FOUND`; 409 `SESSION_CLOSED` / `SESSION_NOT_ACTIVE`; 409 `VISIT_DISASSOCIATED`; 409 `VERSION_CONFLICT`; 409 `INVALID_TRANSITION` (not `clearing`); 409 `RECONCILIATION_INCOMPLETE` (member visit not `exited`/`cancelled`); in-tx CAS.
+
+"Vehicle fields present" applies to dispositions; visit/batch bodies are allowlists too, so any extra key (incl. `plate`) → 422 `VALIDATION`.
+
+---
+
+## 4. Audit (catalog `packages/contracts/audit/audit-events.p2-131a.json`)
+
+Conventions (P2-120f/g): `audit_event` row in the same transaction as the change, only after the guarded write `changes === 1`; success only (no refusal, no replay); real authenticated actor (`actor_id`); constant snake_case `reason`; canonical ids from DB rows; allowlisted JSON `before_state` / `after_state`; shared `forbiddenPayloadKeys` denylist (identical to P2-120f/g). Required fields: actor (`actor_id`), role (`afterState.actorRole`), time (`recorded_at`), ids (`entity_id`, `session_id`, plus student/visit/batch ids in afterState), from/to states and versions (`beforeState.{state,version}`, `afterState.{state,version}`, `state_version`), reason code. **No free text, no names, no plate, no guardian data.**
+
+| Action | entity | reason | before | after |
+|---|---|---|---|---|
+| `dismissal.marked_absent` | `student_dismissal` | `marked_absent` | state, version | state, version, studentId, visitId, actorRole |
+| `dismissal.dismissed_other_method` | `student_dismissal` | `dismissed_bus` \| `dismissed_walker` | state, version | state, version, studentId, otherMethod, actorRole |
+| `visit.exited` | `vehicle_visit` | `visit_exit_confirmed` | state, version | state, version, batchId, physicalExitConfirmed, actorRole |
+| `batch.clearing_started` | `batch` | `batch_clearing_started` | state, version | state, version, actorRole |
+| `batch.closed` | `batch` | `batch_closed_exit_confirmed` | state, version | state, version, visitCount, physicalExitConfirmed, actorRole |
+| `session.started` (amended) | `dismissal_session` | `session_started` | unchanged | + `rosterRowsProvisioned` |
+
+No audit deletion, purge or retention change (decision 3).
+
+## 5. Events (outbox, same transaction)
+
+`dismissal.marked_absent`, `dismissal.dismissed_other_method`, `visit.exited`, `batch.clearing_started`, `batch.closed` — payload schemas under `packages/contracts/events/`, each with `additionalProperties: false`, canonical ids, `actorRole`, `expectedVersion`/`version`, and `const false` effect flags (`releasesStudent`, `clearsHolds`, `resolvesCases`, `grantsGuardianAuthority`, `writesSignalState`). Bus/walker payload has no vehicle fields. SSE snapshot consumers read the row; no new SSE frame type.
+
+## 6. Hard invariants (written into OpenAPI, events and catalog)
+
+- **INV-DISP-1** Recording a disposition never releases a student, clears holds, resolves cases, or grants guardian authority (also: never writes signal, reservation, delegation, verification, party).
+- **INV-DISP-2** `absent` and `dismissed_other_method` block car pickup for the school date via the existing 409 `STUDENT_UNAVAILABLE` path (decision 15), including after close; they are not vehicle releases.
+- **INV-DISP-3** No audit deletion or retention change.
+- **INV-DISP-4** Bus/walker rows carry no vehicle evidence; `visit_id` stays NULL (PRD-009.3).
+- **INV-DISP-5** Visit exit and batch close never change a dismissal or mark a student collected; batch close never exits a visit.
+
+## 7. Status mapping (Teacher / RCC / Parent)
+
+| Row | Teacher (`domainOutcomeLabel`) | RCC (`dispositionTagLabel`) | Parent `broadStatus` / `dismissalState` | Parent additive |
+|---|---|---|---|---|
+| `absent` | Absent | Absent (disposition; not a vehicle pickup release) | `other` / `absent` (unchanged) | — |
+| `dismissed_other_method` + `otherMethod: bus` | Bus (recorded; not a vehicle pickup) | Bus (disposition; not a vehicle pickup release; not collected) | `other` / `dismissed_other_method` (unchanged) | `otherMethod: bus` |
+| … + `walker` | Walker (recorded; …) | Walker (disposition; …) | `other` / `dismissed_other_method` | `otherMethod: walker` |
+| … retained (`disposition: retained`, `otherMethod` null) | Retained / other method (not collected) — unchanged | unchanged | unchanged | `otherMethod` null |
+
+Item 7: existing `parentStatus`/`broadStatus` meanings are not redefined; `otherMethod` is additive (`ParentTodayChild.otherMethod`, `DismissalRow.otherMethod`). Labels are suggestions for app owners; wording is theirs.
+
+## 8. Acceptance criteria (for Backend/QA/Security)
+
+1. Start provisions exactly one `expected` row per active student; replay or second start writes none; car visit binds the provisioned row (version + 1); absent/bus/walker row → visit create 409 `STUDENT_UNAVAILABLE`.
+2. classroom_staff (assigned) can mark absent from `expected`/`staging_requested`; unassigned 403 `CLASSROOM_DENIED`; pickup_staff/rcc_operator/school_admin 403 `ROLE_DENIED`.
+3. bus/walker with matching live plan → `dismissed_other_method` + `otherMethod`; mismatch, no plan, or bound visit → 409 `METHOD_MISMATCH`; any vehicle field → 422 `VALIDATION`; `visit_id` stays NULL (T41, PRD-009.3).
+4. `held` → 409 `INVALID_TRANSITION`, hold unchanged; closed session → 409 `SESSION_CLOSED`; stale → 409 `VERSION_CONFLICT`.
+5. After absent/bus/walker: reserve/commit/handoff/confirm → 409 `STUDENT_UNAVAILABLE` (also after session close).
+6. Visit exit only from `pickup_resolved`, rcc_operator, `physicalExitConfirmed: true`; batch begin-clearing then close; close refused while a member visit is not `exited`/`cancelled`.
+7. A session with car visits, absent, bus and walker students closes through product APIs only (no SQL), closure report lists every student.
+8. Exactly one audit row and one outbox row per successful transition, none on refusal or replay; payloads pass the denylist; no signal command written by the new routes.
+9. Replay with same key → stored 200, no new audit; same key different body → 409 `IDEMPOTENCY_KEY_REUSE`.
+10. Reopen leaves dispositions, visits and batches unchanged.
+11. Three drivers (sql.js, PGlite) + canonical TCP pg; `0020` additive check.
+
+## 9. OPEN questions (asked of Chandra via Coordinator; not answered here)
+
+| ID | Question | Fail-closed default in this contract | Contract elements that depend on it |
+|---|---|---|---|
+| **Q1** | May `school_admin` and/or `rcc_operator` also record absent/bus/walker (e.g. from RCC)? | **classroom_staff only**; others 403 `ROLE_DENIED` | role gate of 2.1/2.2; access-matrix rows; RCC write controls (none) |
+| **Q2** | Who, if anyone, may correct a wrong disposition? | **No correction route**; terminal rows stay terminal; reopen does not revert | absence of any correction path; Teacher/RCC show no undo |
+| **Q3** | What happens when the method differs from the live plan, or there is no plan? | **Refuse 409 `METHOD_MISMATCH`** (pending); use the existing plan-change workflow; absent unaffected | 2.2 plan check; `METHOD_MISMATCH` code; Teacher shows refusal |
+
+Also not decided here (Coordinator to route): whether the classroom record is the "approved method-specific confirmation" (R4 item 1). Untouched: audit retention, custody, offline, old Q1/Q2/Q4, QR bypass, delegate-without-QR, SEC-004, edge parity.

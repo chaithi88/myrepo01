@@ -22,6 +22,7 @@ info:
     P2-120c (2026-11-07): docs/contract prose only — revoke 404; as-built AUTHORIZATION_INVALID on verification/confirm; NF-14 driverPersonId binding (P2-123b); approve lazy-sweep in-tx (P2-123a); ungated by-id / verbatim-replay superseded by P2-120a fail-closed; invitation-revoke HTTP OPEN gap; C1/RF-5 E1–E18 prose. No behaviour change.
     P2-120f (2026-11-12, base `89383f39`): (b) NEW ahead of Backend — server-derived `authorizationRevision` on recordDriverVerification (optional; delegate compare against `delegation.authorization_revision` → 409 STALE_AUTHORIZATION; non-integer / out of int32 range → 422 VALIDATION; guardian stores 0); additive `audit_event` coverage design (delegation.created / revoked / expired, delegation-route release.reserve / commit, guardian_invitation.expired); P2-120e block relabelled as built (Backend P2-123e `617f41cd`). No retention or purge change. Additive; no role change.
     P2-120a (Chandra decision batch 1–17, 2026-11-07 2:45 PM CT, as recorded by Coordinator; ADR-013; local synthetic only): contract/ADR deltas for items 1, 2, 4, 5, 6, 10, 11, 12, 14, 15, 16 and P2-097t. Each delta is marked (a) documenting as-built or (b) NEW required behavior ahead of Backend. Codes: 409 VISIT_PARTY_CONFLICT on QR validate for any different party (Q3); 409 INVITATION_NOT_ACCEPTED before school approve (Q5); 409 SESSION_DATE_ACTIVE on competing session start; POST /dismissals/{id}/return-to-class; POST /visits/{visitId}/guardian-takeover (O2); 409 STUDENT_UNAVAILABLE for absent/dismissed_other_method on car-pickup routes; C1 Standard per-person checks; RF-5 unusable-pass use points; PF-2 identity binding; Standard confirm split resolved (no split); rcc_operator Hold/Retain documented with conflicts flagged; reopen reasons enum + Other; NF-14 validated driverPersonId; 404 RESERVATION_UNKNOWN/GRANT_UNKNOWN on delegation commit. Still UNAPPROVED: Q1, Q2, Q4, custody, QR bypass, delegate-without-QR.
+    P2-131a (t529u, Thu 2026-12-03 6:49 PM CT, as reported by Coordinator; ADR-014; (b) NEW ahead of Backend; contracts/docs only): POST /dismissals/{dismissalId}/mark-absent and POST /dismissals/{dismissalId}/dismiss-other-method (method bus|walker; classroom_staff, assigned classroom only; Q1/Q2/Q3 OPEN, fail closed; NEW 409 METHOD_MISMATCH), POST /visits/{visitId}/exit, POST /batches/{batchId}/begin-clearing and POST /batches/{batchId}/close (rcc_operator). Roster provisioning at session start. Reuses the existing session close/reopen unchanged. Recording a disposition never releases a student, clears holds, resolves cases, or grants guardian authority; absent and dismissed_other_method block car pickup via STUDENT_UNAVAILABLE. Additive DismissalRow.otherMethod / ParentTodayChild.otherMethod. Design: docs/architecture/P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md.
     P2-076b (additive read for ADR-012): GET /visits/{visitId}/students/{studentId}/guardians lists linked active guardians (names only) for pickup_staff / enhanced_verifier; restricted guardians carry an opaque restricted flag and "See office", never restrictionDetail. No new error codes. Implemented in cloud-api by P2-077b (merged to main at fececc5); not in the running demo.
 servers:
   - url: http://localhost:4100/v1
@@ -80,6 +81,20 @@ paths:
       operationId: startSession
       summary: Start intake after preflight checks
       description: |
+        **P2-131a roster provisioning ((b) NEW, ADR-014 R2).** In the same
+        transaction as the guarded `draft|ready -> active` write (after
+        `changes === 1`, before the `session.started` audit), insert one
+        `student_dismissal` row (`expected`, version 1, `visitId` null) for
+        every active student of the school that has no row for this session.
+        Idempotent (`NOT EXISTS` + `UNIQUE (session_id, student_id)`); runs
+        only at start, never on reopen, close or read. A failure rolls the
+        start back. `session.started` afterState gains `rosterRowsProvisioned`.
+        A later car visit **binds** the provisioned row; an `absent` /
+        `dismissed_other_method` row makes visit creation 409
+        `STUDENT_UNAVAILABLE`. Decision 15: one active session per school
+        date, so provisioning happens at most once per date; reopen never
+        re-provisions.
+
         **P2-120a item 15 (Chandra decision 15, 2026-11-07, as recorded by
         Coordinator; ADR-013; (b) NEW required behavior).** At most one
         **active** dismissal session per (school, school-local date). A
@@ -145,6 +160,14 @@ paths:
       operationId: closeSession
       summary: Close a dismissal session (school_admin only)
       description: |
+        **P2-131a (ADR-014; reuse, no new route).** Close and reopen are
+        unchanged: same role (`school_admin`), same preconditions, same codes,
+        same closure report. P2-131a only makes them reachable through product
+        APIs: roster provisioning at start, classroom `mark-absent` /
+        `dismiss-other-method`, `POST /visits/{visitId}/exit`, and
+        `POST /batches/{batchId}/begin-clearing` + `/close`. Reopen never
+        reverts or re-provisions a disposition, visit or batch.
+
         **P2-041 / RG-016 A2 contract** (not a cloud-api change). Specs/18
         `POST /v1/sessions/{id}/close`. Paths here omit the `/v1` prefix.
 
@@ -5274,6 +5297,414 @@ paths:
             refetch and retry. Nothing is written (P2-059c).
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+  /dismissals/{dismissalId}/mark-absent:
+    post:
+      operationId: markDismissalAbsent
+      summary: Record a student as absent (classroom disposition; never a release)
+      description: |
+        **P2-131a (t529u, Thu 2026-12-03 6:49 PM CT, as reported by
+        Coordinator; ADR-014; (b) NEW required behavior ahead of Backend).**
+        Domain `mark_absent`: `expected` / `staging_requested` -> `absent`.
+
+        **Roles:** `classroom_staff`, for students of an **assigned classroom
+        only** (403 `CLASSROOM_DENIED` otherwise). Every other role 403
+        `ROLE_DENIED` (`school_admin`, `rcc_operator`, `pickup_staff`,
+        `exception_operator`, `enhanced_verifier`, `guardian`). **Q1 OPEN**
+        (asked of Chandra): whether `school_admin` / `rcc_operator` may also
+        record; fail-closed default is classroom_staff only. **Q2 OPEN**: no
+        correction route; `absent` is terminal.
+
+        **Body:** `{ expectedVersion }` only (strict allowlist). No reason
+        field: the audit reason is the constant `marked_absent` (no free
+        text). Any other key -> 422 `VALIDATION`.
+
+        **Check order:** 400 `VALIDATION` (unparseable JSON) / 413; 403
+        `CROSS_SCHOOL_DENIED`; 403 `ROLE_DENIED`; 400
+        `IDEMPOTENCY_KEY_MISSING`; 409 `IDEMPOTENCY_KEY_REUSE` or stored 200
+        replay (replay re-runs the classroom check first); 422 `VALIDATION`
+        (body); 404 `DISMISSAL_NOT_FOUND`; 403 `CLASSROOM_DENIED`; 409
+        `SESSION_CLOSED` (session closed) / 409 `SESSION_NOT_ACTIVE` (draft or
+        ready); 409 `VERSION_CONFLICT` (stale version); 409
+        `INVALID_TRANSITION` (held student - the hold stays effective - or
+        any state other than `expected` / `staging_requested`); in-transaction
+        per-student release lock, re-check, CAS -> 409 `STALE_VERSION` /
+        `INVALID_TRANSITION`. Every refusal writes nothing and stores no
+        idempotency record.
+
+        **Effects (one transaction):** state `absent`, version + 1; `visitId`
+        unchanged; audit `dismissal.marked_absent` (changes === 1 gate) and
+        outbox `dismissal.marked_absent`; idempotency record in the same
+        transaction. **Recording a disposition never releases a student,
+        clears holds, resolves cases, or grants guardian authority.** It is
+        not a vehicle release and **blocks car pickup** for the school date
+        via the existing 409 `STUDENT_UNAVAILABLE` path (Chandra decision 15),
+        also after the session closes. No audit deletion or retention change.
+      tags: [Students]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - $ref: '#/components/parameters/DismissalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkAbsentRequest'
+      responses:
+        '200':
+          description: Recorded absent (terminal; not collected; not a release)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DismissalRow'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
+        '403':
+          description: '`CROSS_SCHOOL_DENIED`, `ROLE_DENIED`, `CLASSROOM_DENIED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '404':
+          description: '`DISMISSAL_NOT_FOUND` in school scope.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          description: |
+            `SESSION_CLOSED`, `SESSION_NOT_ACTIVE`, `VERSION_CONFLICT`,
+            `INVALID_TRANSITION`, `STALE_VERSION`, `IDEMPOTENCY_KEY_REUSE`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          description: '`VALIDATION`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /dismissals/{dismissalId}/dismiss-other-method:
+    post:
+      operationId: dismissOtherMethod
+      summary: Record a bus or walker dismissal (classroom disposition; no vehicle evidence)
+      description: |
+        **P2-131a (t529u, as reported by Coordinator; ADR-014; (b) NEW).**
+        Reuses domain `dismiss_other` with a method tag (ADR-014 R1), narrowed
+        to source states `expected` / `staging_requested` -> 
+        `dismissed_other_method`, `otherMethod` = `bus` | `walker`. Retain
+        (`/dismissals/{dismissalId}/retain`) is unchanged and remains the only
+        path out of `held`.
+
+        **Roles:** `classroom_staff`, assigned classroom only (403
+        `CLASSROOM_DENIED`); all other roles 403 `ROLE_DENIED`. **Q1 OPEN**,
+        default classroom_staff only. **Q2 OPEN**, no correction route.
+
+        **Body:** `{ expectedVersion, method }` (strict allowlist). **Vehicle
+        fields present** -> 422 `VALIDATION`: `visitId`, `batchId`,
+        `vehicleId`, `plate`, `licensePlate`, `laneId`, `observationId`,
+        `rfidTag`, `opaqueToken`, `qrPayload`, `presentationId`,
+        `reservationId`, `releaseCommitId`, `delegationId`, `driverPersonId`,
+        `guardianUserId`, `receivingStaffId`, or any other key (PRD-009.3:
+        bus and walker never borrow vehicle identification).
+
+        **Plan (Q3 OPEN, pending Chandra; fail-closed default):** the live
+        `pickup_plan` for (school, student, session `school_date`) must exist
+        and its `method` must equal `method`; otherwise 409
+        **`METHOD_MISMATCH`** (NEW). A row already bound to a car visit
+        (`visitId` not null) is also 409 `METHOD_MISMATCH`. Change the plan
+        through the existing plan-change workflow first. Absent is not
+        plan-checked.
+
+        **Check order:** 400 / 413; 403 `CROSS_SCHOOL_DENIED`; 403
+        `ROLE_DENIED`; 400 `IDEMPOTENCY_KEY_MISSING`; 409
+        `IDEMPOTENCY_KEY_REUSE` or stored replay (classroom re-checked first);
+        422 `VALIDATION` (body, incl. vehicle fields, `method` not
+        `bus`/`walker`); 404 `DISMISSAL_NOT_FOUND`; 403 `CLASSROOM_DENIED`;
+        409 `SESSION_CLOSED` / `SESSION_NOT_ACTIVE`; 409 `VERSION_CONFLICT`;
+        409 `INVALID_TRANSITION` (held student or any other state); 409
+        `METHOD_MISMATCH`; in-transaction lock + re-check + CAS -> 409
+        `STALE_VERSION` / `INVALID_TRANSITION`. Refusals write nothing.
+
+        **Effects (one transaction):** state `dismissed_other_method`,
+        `other_method` set, version + 1, `visitId` stays null; hold/retain
+        detail untouched; audit `dismissal.dismissed_other_method` (reason
+        `dismissed_bus` / `dismissed_walker`) and outbox event in the same
+        transaction. **Recording a disposition never releases a student,
+        clears holds, resolves cases, or grants guardian authority.** Blocks
+        car pickup via 409 `STUDENT_UNAVAILABLE` (decision 15). No routing,
+        logistics, vehicle identification or receiving-staff field.
+      tags: [Students]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - $ref: '#/components/parameters/DismissalId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DismissOtherMethodRequest'
+      responses:
+        '200':
+          description: Recorded bus/walker (terminal; not collected; not a release)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DismissalRow'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
+        '403':
+          description: '`CROSS_SCHOOL_DENIED`, `ROLE_DENIED`, `CLASSROOM_DENIED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '404':
+          description: '`DISMISSAL_NOT_FOUND` in school scope.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          description: |
+            `SESSION_CLOSED`, `SESSION_NOT_ACTIVE`, `VERSION_CONFLICT`,
+            `INVALID_TRANSITION`, `METHOD_MISMATCH`, `STALE_VERSION`,
+            `IDEMPOTENCY_KEY_REUSE`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                methodMismatch:
+                  value: { code: METHOD_MISMATCH, message: Method does not match the live pickup plan for this date, requestId: req_synthetic_p2_131a_method_mismatch }
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          description: '`VALIDATION` (incl. any vehicle or release field).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /visits/{visitId}/exit:
+    post:
+      operationId: exitVisit
+      summary: Confirm a resolved visit has physically exited (staff confirmation, no sensor)
+      description: |
+        **P2-131a (ADR-014; (b) NEW).** Domain `exit`: `pickup_resolved` ->
+        `exited`. **Role:** `rcc_operator` (`RCC_OPS_ROLES`); all others 403
+        `ROLE_DENIED`.
+
+        **Body:** `{ expectedVersion, physicalExitConfirmed }` (allowlist).
+        `physicalExitConfirmed: false` -> 400 `EXIT_NOT_CONFIRMED`; missing or
+        non-boolean -> 422 `VALIDATION`.
+
+        **Check order:** 400 / 413; 403 `CROSS_SCHOOL_DENIED`; 403
+        `ROLE_DENIED`; 400 `IDEMPOTENCY_KEY_MISSING`; 409
+        `IDEMPOTENCY_KEY_REUSE` / stored replay; 422 `VALIDATION`; 400
+        `EXIT_NOT_CONFIRMED`; 404 `VISIT_NOT_FOUND`; 409 `SESSION_CLOSED` /
+        `SESSION_NOT_ACTIVE`; 409 `VERSION_CONFLICT`; 409 `INVALID_TRANSITION`
+        (not `pickup_resolved`); 409 `INVALID_STATE` (its batch is not
+        `exit_authorized` / `clearing`, e.g. held); 409 `BATCH_UNRESOLVED`
+        (a bound student is not `handed_over` / `absent` /
+        `dismissed_other_method`; INV-07); in-transaction CAS -> 409
+        `STALE_VERSION`.
+
+        **Effects:** visit `exited`, version + 1; audit + outbox `visit.exited`
+        in the same transaction. Never changes a dismissal, never marks a
+        student collected, never writes a signal command. Not a sensor path
+        (T15 stays open).
+      tags: [Operations]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - $ref: '#/components/parameters/VisitId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VisitExitRequest'
+      responses:
+        '200':
+          description: Visit exited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Visit'
+        '400':
+          description: '`VALIDATION` (unparseable JSON, as components/responses/MalformedJsonBody), `IDEMPOTENCY_KEY_MISSING`, `EXIT_NOT_CONFIRMED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: '`VISIT_NOT_FOUND`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          description: |
+            `SESSION_CLOSED`, `SESSION_NOT_ACTIVE`, `VERSION_CONFLICT`,
+            `INVALID_TRANSITION`, `INVALID_STATE`, `BATCH_UNRESOLVED`,
+            `STALE_VERSION`, `IDEMPOTENCY_KEY_REUSE`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          description: '`VALIDATION`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /batches/{batchId}/begin-clearing:
+    post:
+      operationId: beginBatchClearing
+      summary: Move an exit-authorized batch to clearing
+      description: |
+        **P2-131a (ADR-014; (b) NEW).** Domain `begin_clearing`:
+        `exit_authorized` -> `clearing`. **Role:** `rcc_operator` only.
+        **Body:** `{ expectedVersion }` (allowlist).
+
+        **Check order:** 400 / 413; 403 `CROSS_SCHOOL_DENIED` / `ROLE_DENIED`;
+        400 `IDEMPOTENCY_KEY_MISSING`; 409 `IDEMPOTENCY_KEY_REUSE` / replay;
+        422 `VALIDATION`; 404 `BATCH_NOT_FOUND`; 409 `SESSION_CLOSED` /
+        `SESSION_NOT_ACTIVE`; 409 `VISIT_DISASSOCIATED`; 409
+        `VERSION_CONFLICT`; 409 `INVALID_TRANSITION`; in-transaction CAS ->
+        409 `STALE_VERSION` / `INVALID_TRANSITION`.
+
+        **Effects:** batch `clearing`, version + 1; audit + outbox
+        `batch.clearing_started`. No visit or dismissal change; no signal
+        command.
+      tags: [Operations]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - $ref: '#/components/parameters/BatchId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchBeginClearingRequest'
+      responses:
+        '200':
+          description: Batch clearing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchTransitionResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: '`BATCH_NOT_FOUND`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          description: |
+            `SESSION_CLOSED`, `SESSION_NOT_ACTIVE`, `VISIT_DISASSOCIATED`,
+            `VERSION_CONFLICT`, `INVALID_TRANSITION`, `STALE_VERSION`,
+            `IDEMPOTENCY_KEY_REUSE`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          description: '`VALIDATION`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /batches/{batchId}/close:
+    post:
+      operationId: closeBatch
+      summary: Close a clearing batch after confirmed physical exit
+      description: |
+        **P2-131a (ADR-014; (b) NEW).** Domain `close`: `clearing` ->
+        `closed`, requires `physicalExitConfirmed` (timeout alone never
+        closes). **Role:** `rcc_operator` only.
+        **Body:** `{ expectedVersion, physicalExitConfirmed }`; `false` -> 400
+        `EXIT_NOT_CONFIRMED`; missing -> 422 `VALIDATION`.
+
+        **Precondition:** every member visit is `exited` or `cancelled`, else
+        409 `RECONCILIATION_INCOMPLETE` (the code session close uses). **Batch
+        close never exits visits** (explicit `POST /visits/{visitId}/exit`).
+
+        **Check order:** 400 / 413; 403 `CROSS_SCHOOL_DENIED` / `ROLE_DENIED`;
+        400 `IDEMPOTENCY_KEY_MISSING`; 409 `IDEMPOTENCY_KEY_REUSE` / replay;
+        422 `VALIDATION`; 400 `EXIT_NOT_CONFIRMED`; 404 `BATCH_NOT_FOUND`; 409
+        `SESSION_CLOSED` / `SESSION_NOT_ACTIVE`; 409 `VISIT_DISASSOCIATED`;
+        409 `VERSION_CONFLICT`; 409 `INVALID_TRANSITION` (not `clearing`); 409
+        `RECONCILIATION_INCOMPLETE`; in-transaction CAS -> 409 `STALE_VERSION`.
+
+        **Effects:** batch `closed`, version + 1; audit + outbox
+        `batch.closed`. No signal command; no visit or dismissal change.
+        Integrates with the **existing** session close (no new close route).
+      tags: [Operations]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - $ref: '#/components/parameters/BatchId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchCloseRequest'
+      responses:
+        '200':
+          description: Batch closed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchTransitionResponse'
+        '400':
+          description: '`VALIDATION` (unparseable JSON, as components/responses/MalformedJsonBody), `IDEMPOTENCY_KEY_MISSING`, `EXIT_NOT_CONFIRMED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: '`BATCH_NOT_FOUND`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          description: |
+            `SESSION_CLOSED`, `SESSION_NOT_ACTIVE`, `VISIT_DISASSOCIATED`,
+            `VERSION_CONFLICT`, `INVALID_TRANSITION`,
+            `RECONCILIATION_INCOMPLETE`, `STALE_VERSION`,
+            `IDEMPOTENCY_KEY_REUSE`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          description: '`VALIDATION`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
 components:
   securitySchemes:
     bearerAuth:
@@ -6258,6 +6689,15 @@ components:
           enum: [expected, in-progress, completed, held, other]
           nullable: true
         dismissalState: { type: string, nullable: true }
+        otherMethod:
+          type: string
+          enum: [bus, walker, null]
+          nullable: true
+          description: |
+            P2-131a (additive; t461u item 7 keeps `broadStatus` meanings).
+            `bus` / `walker` when the linked child's row was recorded by
+            dismiss-other-method; null otherwise (incl. retained). Read-only;
+            grants nothing.
         familyId:
           type: string
           format: uuid
@@ -7109,6 +7549,17 @@ components:
             retain action (`safeDisposition`, a required non-blank free string
             on that action; cloud-api defines no enum, so none is defined here).
             Null when not recorded. Absent or null on held rows.
+        otherMethod:
+          type: string
+          enum: [bus, walker, null]
+          nullable: true
+          description: |
+            P2-131a (ADR-014, additive). `bus` or `walker` only on a
+            `dismissed_other_method` row recorded by
+            `POST /dismissals/{dismissalId}/dismiss-other-method`
+            (`student_dismissal.other_method`, migration 0020). Null or absent
+            on every other row, including retained rows. Never a vehicle
+            release, never collected; blocks car pickup (`STUDENT_UNAVAILABLE`).
         responsibleStaffId:
           type: string
           format: uuid
@@ -7118,6 +7569,14 @@ components:
             as set by `POST /dismissals/{dismissalId}/hold` (null when not named).
             Retained: the staff named on the retain action.
       allOf:
+        - if:
+            required: [otherMethod]
+            properties: { otherMethod: { enum: [bus, walker] } }
+          then:
+            properties:
+              state: { const: dismissed_other_method }
+            not:
+              required: [disposition]
         - if:
             required: [disposition]
             properties: { disposition: { const: held } }
@@ -8184,3 +8643,70 @@ components:
           required: [staffMovementConfirmation]
           properties:
             staffMovementConfirmation: { type: boolean }
+    DismissalOtherMethod:
+      type: string
+      description: P2-131a. Method tag on a dismissed_other_method row (bus or walker only).
+      enum: [bus, walker]
+    MarkAbsentRequest:
+      type: object
+      additionalProperties: false
+      description: P2-131a. Strict allowlist; no reason or free text (audit reason is the constant `marked_absent`).
+      required: [expectedVersion]
+      properties:
+        expectedVersion: { type: integer, minimum: 1 }
+    DismissOtherMethodRequest:
+      type: object
+      additionalProperties: false
+      description: |
+        P2-131a. Strict allowlist. No vehicle, visit, batch, plate, lane,
+        observation, QR, reservation, commit, delegation, driver, guardian or
+        receiving-staff field (422 `VALIDATION`).
+      required: [expectedVersion, method]
+      properties:
+        expectedVersion: { type: integer, minimum: 1 }
+        method:
+          $ref: '#/components/schemas/DismissalOtherMethod'
+    VisitExitRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion, physicalExitConfirmed]
+      properties:
+        expectedVersion: { type: integer, minimum: 1 }
+        physicalExitConfirmed:
+          type: boolean
+          description: Must be true; false is 400 `EXIT_NOT_CONFIRMED`.
+    BatchBeginClearingRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion]
+      properties:
+        expectedVersion: { type: integer, minimum: 1 }
+    BatchCloseRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion, physicalExitConfirmed]
+      properties:
+        expectedVersion: { type: integer, minimum: 1 }
+        physicalExitConfirmed:
+          type: boolean
+          description: Must be true; false is 400 `EXIT_NOT_CONFIRMED`.
+    BatchState:
+      type: string
+      description: packages/domain BatchState.
+      enum: [forming, locked, staging, loading, release_ready, exit_authorized, clearing, closed, held]
+    BatchTransitionResponse:
+      type: object
+      additionalProperties: false
+      description: P2-131a begin-clearing / close response. No bay fields; no signal command.
+      required: [batchId, sessionId, schoolId, laneId, state, version, visitIds]
+      properties:
+        batchId: { type: string, format: uuid }
+        sessionId: { type: string, format: uuid }
+        schoolId: { type: string, format: uuid }
+        laneId: { type: string }
+        state:
+          $ref: '#/components/schemas/BatchState'
+        version: { type: integer, minimum: 1 }
+        visitIds:
+          type: array
+          items: { type: string, format: uuid }
