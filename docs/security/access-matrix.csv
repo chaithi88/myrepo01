@@ -1,7 +1,10 @@
 role,action,school_tenant_scope,allowed,enforcement,notes_spec_refs
 district_admin,manage_district_policy_templates,tenant,yes,UI-only-until-API,specs/18; not pickup verifier by default
 district_admin,confirm_physical_handoff,school,no,API-required,must not inherit pickup without explicit role
-school_admin,create_start_close_session,school,yes,API-enforced,W1-023 requireRole SESSION_MUTATION_ROLES (school_admin|rcc_operator); SEC-001 closed
+school_admin,create_start_session,school,yes,API-enforced,P2-131a line-4 fix: requireRole SESSION_MUTATION_ROLES (school_admin|rcc_operator) on POST /v1/sessions and /start (cloud-api auth/roles.ts SESSION_MUTATION_ROLES; routes/register.ts); close is NOT in this set; SEC-001 closed
+rcc_operator,create_start_session,school,yes,API-enforced,P2-131a line-4 fix: same SESSION_MUTATION_ROLES gate as school_admin (delegated ops); previously unlisted
+school_admin,close_reopen_session,school,yes,API-enforced,P2-131a line-4 fix: SESSION_CLOSE_ROLES = school_admin only (roles.ts; register.ts close/reopen; sessionService requireSchoolAdmin); P2-042 / RG-016 A2
+rcc_operator,close_reopen_session,school,no,API-enforced,delegated RCC close disabled (A2); 403 ROLE_DENIED; exception_operator likewise denied
 school_admin,manage_roster_memberships_policy,school,yes,specified-not-built,specs/05 /18
 school_admin,live_mode_change,school,conditional,specified,requires pause/reconcile/audit
 rcc_operator,resolve_visit_lock_batch_stage,assigned_session,yes,API-enforced,W1-023 requireRole RCC_OPS / VISIT_RESOLVE; school scope unchanged; SEC-001 closed
@@ -42,3 +45,13 @@ temporary_delegate,staff_operational_commands,session,no,API-required,delegateâ‰
 temporary_delegate,consume_grant,n/a,no,cloud-authz-service,consumption is RG-011 commit â€” SEC-002 closed on synthetic; mint/claim SEC-014 open
 parent_web_session,store_long_lived_token_in_localStorage,n/a,conditional,specified-not-built,prefer HttpOnly cookie or memory bearer; CSRF if cookies (SEC-016)
 parent_mobile_session,store_refresh_in_os_secure_storage,device,yes,specified-not-built,Keychain/Keystore; not plaintext AsyncStorage as final (SEC-016)
+classroom_staff,record_absent_disposition,assigned_students,yes,specified-not-built,P2-131a POST /dismissals/{id}/mark-absent; t529u (as reported by Coordinator); assigned classroom only (403 CLASSROOM_DENIED); never a release; blocks car pickup (STUDENT_UNAVAILABLE)
+classroom_staff,record_bus_walker_disposition,assigned_students,yes,specified-not-built,P2-131a POST /dismissals/{id}/dismiss-other-method method bus|walker; no vehicle fields (422); plan mismatch/no plan 409 METHOD_MISMATCH (Q3 OPEN fail-closed)
+school_admin,record_student_disposition,school,no,API-required,P2-131a Q1 OPEN (asked of Chandra); fail-closed default classroom_staff only; 403 ROLE_DENIED
+rcc_operator,record_student_disposition,session,no,API-required,P2-131a Q1 OPEN; fail-closed default; hold/retain unchanged (item 10)
+pickup_staff,record_student_disposition,session,no,API-required,P2-131a; hold/retain unchanged (item 10); 403 ROLE_DENIED
+any_authenticated,correct_recorded_disposition,school,no,API-required,P2-131a Q2 OPEN; no correction route; absent/dismissed_other_method stay terminal; reopen does not revert
+rcc_operator,confirm_visit_exit,assigned_session,yes,specified-not-built,P2-131a POST /visits/{id}/exit pickup_resolved->exited; physicalExitConfirmed; no signal; RCC_OPS_ROLES
+rcc_operator,batch_begin_clearing_close,assigned_session,yes,specified-not-built,P2-131a POST /batches/{id}/begin-clearing and /close; every member visit exited|cancelled; no signal; RCC_OPS_ROLES
+pickup_staff,confirm_visit_exit,session,no,API-required,P2-131a rcc_operator only; 403 ROLE_DENIED
+school_admin,batch_begin_clearing_close,school,no,API-required,P2-131a rcc_operator only; school_admin closes the session (existing route) not batches
