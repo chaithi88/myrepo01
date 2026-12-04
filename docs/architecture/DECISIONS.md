@@ -255,7 +255,7 @@ Pass types **P1–P8** and enforcement points **E1–E18** are inventoried in `d
 | R2 | **Roster provisioning at session start**: one `expected` row (visit null) per active student, inside the start transaction, idempotent (`NOT EXISTS` + `UNIQUE (session_id, student_id)`); car visit creation binds the provisioned row; an `absent`/`dismissed_other_method` row → visit creation 409 `STUDENT_UNAVAILABLE`. Once per school date under decision 15; reopen never re-provisions. |
 | R3 | **Additive migration 0020 needed** (Backend writes it): `student_dismissal.other_method TEXT NULL` with CHECK `IN ('bus','walker')` and CHECK `other_method IS NULL OR state = 'dismissed_other_method'`. Nothing else. |
 | R4 | **PRD-009.1 stays Not met / OPEN**: recording alone is not the "approved method-specific confirmation" (spec 08:19) until Chandra says so; Q3 mismatches cannot be recorded; no implementation/test evidence yet. |
-| Ops | `POST /dismissals/{id}/mark-absent`, `POST /dismissals/{id}/dismiss-other-method` (classroom_staff, assigned classroom only); `POST /visits/{id}/exit`, `POST /batches/{id}/begin-clearing`, `POST /batches/{id}/close` (rcc_operator). Existing session close/reopen reused unchanged. |
+| Ops | `POST /dismissals/{id}/mark-absent`, `POST /dismissals/{id}/dismiss-other-method` (classroom_staff assigned, school_admin school-scoped with required reasonCode); `POST /dismissals/{id}/revert` (school_admin); `POST /visits/{id}/exit`, `POST /batches/{id}/begin-clearing`, `POST /batches/{id}/close` (rcc_operator). Existing session close/reopen reused unchanged. |
 | Invariants | Recording a disposition never releases a student, clears holds, resolves cases, or grants guardian authority. `absent`/`dismissed_other_method` block car pickup via 409 `STUDENT_UNAVAILABLE` (decision 15), also after close. No audit deletion or retention change. Bus/walker carry no vehicle fields (PRD-009.3). Visit exit / batch close never change a dismissal; batch close never exits visits. |
 | Codes | Reused: `VALIDATION`, `ROLE_DENIED`, `CLASSROOM_DENIED`, `DISMISSAL_NOT_FOUND`, `VISIT_NOT_FOUND`, `BATCH_NOT_FOUND`, `SESSION_CLOSED`, `SESSION_NOT_ACTIVE`, `VERSION_CONFLICT`, `STALE_VERSION`, `INVALID_TRANSITION`, `INVALID_STATE`, `BATCH_UNRESOLVED`, `EXIT_NOT_CONFIRMED`, `RECONCILIATION_INCOMPLETE`, `VISIT_DISASSOCIATED`, `IDEMPOTENCY_KEY_REUSE`, `STUDENT_UNAVAILABLE`. **NEW:** 409 `METHOD_MISMATCH` (bus/walker; plan missing or different, or row bound to a car visit). |
 
@@ -263,10 +263,37 @@ Pass types **P1–P8** and enforcement points **E1–E18** are inventoried in `d
 
 | ID | Question | Fail-closed default |
 |----|----------|---------------------|
-| Q1 | May `school_admin` and/or `rcc_operator` also record dispositions from RCC? | `classroom_staff` only; others 403 `ROLE_DENIED` |
-| Q2 | Who, if anyone, may correct a wrong disposition? | No correction route; terminal stays terminal; reopen does not revert |
-| Q3 | Method differs from the live plan, or no plan? | 409 `METHOD_MISMATCH`; use the existing plan-change workflow (pending) |
+| Q1 | May `school_admin` and/or `rcc_operator` also record dispositions from RCC? | **Approved (Chandra, 2026-12-03 7:47 PM CT, as reported by Coordinator (t529s2288)):** `school_admin` may also record, school-scoped, with a required closed `reasonCode`. `classroom_staff` stays assigned-only; `reasonCode` optional for them. `rcc_operator` stays denied. |
+| Q2 | Who, if anyone, may correct a wrong disposition? | **Approved (same authority):** `school_admin` may revert absent/bus/walker to `expected` via `POST /dismissals/{id}/revert` (closed reason, history kept, refused if any release exists on the school date). Never grants pickup authority; never revives a cancelled visit. |
+| Q3 | Method differs from the live plan, or no plan? | **Approved (same authority):** 409 `METHOD_MISMATCH`; use the existing plan-change workflow. |
 
 Also for Coordinator to route (R4): whether the classroom record counts as the approved method-specific confirmation for PRD-009.1.
 
 | Evidence | `docs/architecture/P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md`; `evidence/handoffs/TASK-P2-131a-architect.md`; `packages/contracts` P2-131a validator block. |
+
+**P2-131a3 notes (Thu 2026-12-03 7:32 PM CT; authority t529u as reported by Coordinator; RCC P2-131r; contracts and docs only):**
+
+| # | Ruling |
+|---|--------|
+| R5 | **Reconciliation gaps closed by cancel, not by extending exit.** `POST /visits/{visitId}/cancel` (`rcc_operator`; source `detected\|needs_resolution\|queued\|assigned_to_batch\|loading`; closed `reasonCode` `all_students_non_car\|false_detection`, server-verified) and `POST /batches/{batchId}/discard` (`rcc_operator`; every member visit cancelled; new domain batch command `discard`, no new state). Exit still means a confirmed physical exit. Refuses with 409 `INVALID_STATE` + closed `details.blockers` when a student is held, committed, in a live reservation, handed over or staging. Never releases a student, clears holds, resolves cases or grants authority. No new error codes. |
+| R6 | `RECONCILIATION_INCOMPLETE` gains optional closed `details` (ids, states, versions, closed blocking codes; no PII). |
+| R7 | `SessionSnapshot.visits` = `Visit`, `batches` = `BatchRow`, both `additionalProperties:false`; no drift found by key. |
+| R8 | No student label on dismissal rows (Q-LBL1 OPEN; Q-ID1/Q-ID2 undecided). |
+
+**OPEN (fail-closed, asked of Chandra via Coordinator):** **Q-VC1** may staff cancel a visit whose students are still `expected` because the pickup was abandoned? Default: no. **Q-VC2** a `pickup_resolved` visit in a `held` batch (or a batch mixing cancelled and live visits) has no terminal path; default: session stays unclosable, `details` names it. **Q-LBL1** student label on dismissal rows; default: none. Evidence: `docs/architecture/P2-131a3_RECONCILIATION_GAPS.md`; `evidence/handoffs/TASK-P2-131a-architect.md` section 7; `packages/contracts` P2-131a3 validator block.
+
+
+**P2-131a4 notes (Thu 2026-12-03 7:47–7:52 PM CT; Chandra t529s2288 as reported by Coordinator; Security review `6638d10b`; P2-131s plan `9eda4401`):**
+
+| # | Ruling |
+|---|--------|
+| R9 | **Q1 approved, Q2 approved, Q3 approved** as in the table above. Closed enums only; no free text. |
+| R10 | **Check precedence (ruling 1):** `INVALID_TRANSITION` before `METHOD_MISMATCH` was already the contract and matches Backend `1902b424`. No Backend change. |
+| R11 | **mark-absent keeps `visitId` (ruling 2).** Intended; `all_students_non_car` depends on the binding; sibling visits continue; absent student stays blocked by `STUDENT_UNAVAILABLE` on reserve/commit/handoff/confirm. Exit/batch must not release them. No Backend change for the binding. |
+| R12 | Security `6638d10b`: close/roster driven by `student_dismissal` (not leftover `visit_student` / `Visit.studentIds`); `student_not_expected` refuses a whole `false_detection` cancel (no partial unbind); discard re-checks membership in-transaction. |
+| R13 | **Q-A1 = Q-VC2 OPEN** (fail-closed: no new terminal path for a held batch/visit). **Q-A2 / Q-C4 OPEN** (no close override; school_admin can record). **Q-A3 OPEN** (fail-closed default: `STUDENT_UNAVAILABLE` also on driver-verification, QR validate, presentation mint/renew, guardian-arrival). **Q-A4:** do not auto-invalidate a commit; revert is refused while a release exists. **Q-A5–Q-A11** technical, in the design doc. |
+
+**Still OPEN:** Q4 / PRD-009.1, Q-VC1, Q-VC2 / Q-A1, Q-LBL1, Q-A2/Q-C4, Q-A3, Q-A15 (breadth of "any release"; fail-closed default ships), Q-C10 (extra revert safeguards; Q2 stays approved with none added). Evidence: `docs/architecture/P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md` §§10–13; `evidence/handoffs/TASK-P2-131a-architect.md` §§8–11.
+
+**P2-131a4b notes (Thu 2026-12-03 7:58 PM CT; Coordinator folding Security plan `e7cd2fe4`):** Adopted route `POST /dismissals/{dismissalId}/revert` = Security placeholder `POST /v1/dismissals/{id}/revert` (OpenAPI omits `/v1`). Q-A12: one shared record schema; `school_admin` required closed `reasonCode`; `classroom_staff` may omit. Q-A13: refuse 409 `INVALID_STATE` / `visit_binding_live` while a live visit is bound; after cancel, revert clears `visit_id`; a revert never re-binds (overrides the P2-131a4 keep-live-binding effect). Q-A14: `held` / retained / `handed_over` are 409 `INVALID_TRANSITION`. Q-A15 fail-closed default (OPEN for Chandra): any reservation, commit, handover or QR-validate row for that student and school date, whatever its status including expired or invalidated, blocks revert. **INV-REVERT-1:** a revert never clears a hold, never releases a student, and never re-binds a visit. Q2 remains exactly as approved; no extra safeguards; Q-C10 pending.
+

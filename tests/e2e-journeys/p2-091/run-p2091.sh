@@ -7,10 +7,15 @@
 # 4. build domain, api-client, device-adapters, ui, edge, cloud-api; throwaway PG (tests/acceptance/p2-085/throwaway-pg.sh) on 127.0.0.1:55480
 # 5. demo PIDs before; harness self-tests (selftest.ts); journeys (main.ts); demo PIDs after (must be identical)
 # 6. copy evidence; ALWAYS tear down servers, PG and the scratch worktree (trap)
-# Never touches 5432/4000/3002/3003/5173 or rideguard_cloud. Local only (no push). Exit: 0 ok, 1 failed steps, 2 setup.
+# Never touches 5432/4000/3002/3003/5173 or rideguard_cloud. Local only (no push).
+# Exit is derived from results.json counts (not only the runner's exit): 0 ok; 1 failed / not-run / unexpected skip; 2 setup.
 set -uo pipefail
 SHA_IN="${1:?usage: run-p2091.sh <sha> [journeys] [evidence-dir]}"
 JOURNEYS="${2:-}"
+# official / official3 / all means the full official suite (omit --journeys so main.ts runs ALL).
+case "${JOURNEYS,,}" in
+  official|official3|all|\*) JOURNEYS="" ;;
+esac
 HARNESS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 QA_TREE="$(cd "$HARNESS/../../.." && pwd)"
 MAIN_REPO="${P2091_MAIN_REPO:-/workspace/rideguard}"
@@ -87,8 +92,20 @@ log "self-tests exit $ST"
 CMD="bash tests/e2e-journeys/p2-091/run-p2091.sh $SHA_IN${JOURNEYS:+ $JOURNEYS}"
 log "journeys: node --import tsx tests/e2e-journeys/p2-091/main.ts --sha $SHA --out \$EVID ${JOURNEYS:+--journeys $JOURNEYS}"
 P2091_COMMAND="$CMD" node --import tsx tests/e2e-journeys/p2-091/main.ts --sha "$SHA" --out "$EVID" ${JOURNEYS:+--journeys "$JOURNEYS"} 2>&1 | tee "$EVID/logs/main.txt"; MR=${PIPESTATUS[0]}
-log "journeys exit $MR"
+log "journeys runner_exit $MR"
 git -C "$WT" status --porcelain > "$EVID/logs/scratch-tree-status.txt"
 cd "$QA_TREE"
+# Derive the process exit from results.json counts (failed, not-run, unexpected skip), not only the runner's exit.
+if [ -f "$EVID/results.json" ]; then
+  DERIVE_OUT=$(node --import tsx "$WT/tests/e2e-journeys/p2-091/lib/exit-policy.ts" "$EVID/results.json" 2>&1)
+  DERIVED=$?
+  echo "$DERIVE_OUT" | tee -a "$RUNLOG"
+  log "summary from counts: derived_exit=$DERIVED runner_exit=$MR"
+  MR=$DERIVED
+else
+  log "SUMMARY missing results.json; refusing exit 0 (runner_exit=$MR)"
+  echo "SUMMARY passed=? failed=? skipped=? not-run=? total=? unexpected_skips=? derived_exit=1" | tee -a "$RUNLOG"
+  [ "$MR" = 0 ] && MR=1
+fi
 [ $ST = 0 ] || { [ $MR = 0 ] && MR=1; log "self-tests FAILED"; }
 exit $MR

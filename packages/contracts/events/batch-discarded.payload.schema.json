@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BatchDiscarded payload",
+  "description": "P2-131a3 (ADR-014). rcc_operator closed a batch whose member visits are all cancelled, without a physical exit. Never exits or cancels visits.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "sessionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "schoolId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tenantId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "actorId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "auditId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "expectedVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 2
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "batchId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "visitIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
+    "actorRole": {
+      "type": "string",
+      "const": "rcc_operator"
+    },
+    "fromState": {
+      "enum": [
+        "forming",
+        "locked",
+        "staging",
+        "loading",
+        "release_ready",
+        "held"
+      ]
+    },
+    "toState": {
+      "const": "closed"
+    },
+    "reasonCode": {
+      "const": "all_member_visits_cancelled"
+    },
+    "releasesStudent": {
+      "type": "boolean",
+      "const": false
+    },
+    "clearsHolds": {
+      "type": "boolean",
+      "const": false
+    },
+    "resolvesCases": {
+      "type": "boolean",
+      "const": false
+    },
+    "grantsGuardianAuthority": {
+      "type": "boolean",
+      "const": false
+    },
+    "writesSignalState": {
+      "type": "boolean",
+      "const": false
+    }
+  },
+  "required": [
+    "sessionId",
+    "schoolId",
+    "tenantId",
+    "actorId",
+    "actorRole",
+    "auditId",
+    "expectedVersion",
+    "version",
+    "occurredAt",
+    "batchId",
+    "visitIds",
+    "fromState",
+    "toState",
+    "reasonCode",
+    "releasesStudent",
+    "clearsHolds",
+    "resolvesCases",
+    "grantsGuardianAuthority",
+    "writesSignalState"
+  ]
+}

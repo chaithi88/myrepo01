@@ -6,6 +6,8 @@
  *  - `independent: true` steps still run after an earlier failure (they set up their own state or
  *    only read).
  *  - `skip: '<reason>'` steps are `skipped` with that reason (open questions, awaited UI).
+ *  - `P2091_QA_FORCE_NOT_RUN=<stepId>|*` is a QA control hook: marks that step (and later
+ *    dependsOnPrior steps) not-run. Not an oracle change. The run must then exit non-zero.
  */
 import { setCtx, type Res } from './http.ts';
 
@@ -35,6 +37,13 @@ export async function runJourney(journey: string, steps: StepDef[], log: (s: str
   for (const d of steps) {
     const base = { journey, step: d.id, title: d.title, oracle: d.oracle };
     if (d.skip) { out.push({ ...base, status: 'skipped', reason: d.skip }); log(`  [skipped] ${d.id} ${d.title} — ${d.skip}`); continue; }
+    const forceNotRun = (process.env.P2091_QA_FORCE_NOT_RUN ?? '').trim();
+    if (forceNotRun && (forceNotRun === d.id || forceNotRun === '*')) {
+      out.push({ ...base, status: 'not-run', reason: `injected by P2091_QA_FORCE_NOT_RUN=${forceNotRun}` });
+      log(`  [not-run] ${d.id} ${d.title} — injected by P2091_QA_FORCE_NOT_RUN=${forceNotRun}`);
+      if (!d.independent) firstFailure ??= d.id;
+      continue;
+    }
     if (firstFailure && !d.independent) { out.push({ ...base, status: 'not-run', reason: `depends on failed step ${firstFailure}` }); log(`  [not-run] ${d.id} ${d.title}`); continue; }
     const httpNotes: StepResult['http'] = [];
     const ctx: StepCtx = { note: (label, r) => { httpNotes.push({ label, status: r.status, code: r.body?.code }); return r; } };

@@ -28,7 +28,7 @@ Modes: **STANDARD** | **ENHANCED_SECURITY** only. Classroom vs pickup is a **rol
 
 | Operation | District | School admin | RCC | Exception | Classroom | Pickup | Enh. verifier | Guardian | Delegate | Device |
 |-----------|----------|--------------|-----|-----------|-----------|--------|---------------|----------|----------|--------|
-| Create/start session | — | ✓ | delegated | — | — | — | — | — | — | — |
+| Create/start session | — | ✓ | ✓ (SESSION_MUTATION_ROLES) | — | — | — | — | — | — | — |
 | Ingest observation | — | — | — | — | — | — | — | — | — | ✓ (own) |
 | Resolve visit | — | — | ✓ | ✓ | — | — | — | — | — | — |
 | Lock/stage batch | — | — | ✓ | — | — | — | — | — | — | — |
@@ -38,7 +38,10 @@ Modes: **STANDARD** | **ENHANCED_SECURITY** only. Classroom vs pickup is a **rol
 | Authorize release / confirm handoff | — | — | — | — | — | ✓ | — | — | — | — |
 | Create/revoke delegation | — | policy | — | — | — | — | — | ✓ linked | — | — |
 | Authorize exit (command) | — | — | ✓ | — | — | — | — | — | — | — |
-| Close session | — | ✓ | delegated | — | — | — | — | — | — | — |
+| Close/reopen session | — | ✓ only | — (A2; 403 ROLE_DENIED) | — | — | — | — | — | — | — |
+| Record absent / bus / walker disposition (P2-131a, **not built**; Q1 APPROVED as reported by Coordinator, local synthetic only) | — | ✓ school-scoped, closed reason required | — | — | ✓ assigned classroom only | — | — | — | — | — |
+| Revert a disposition to expected (P2-131 Q2, **not built**; APPROVED as reported by Coordinator, local synthetic only) | — | ✓ only; reason required; refused if any release exists; history kept | — | — | — | — | — | — | — | — |
+| Visit exit / cancel; batch begin-clearing / close / discard (P2-131a, P2-131a3, **not built**) | — | — | ✓ | — | — | — | — | — | — | — |
 
 ## Offline / degraded notes
 
