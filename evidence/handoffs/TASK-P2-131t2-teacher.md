@@ -35,17 +35,17 @@ passed / failed / skipped / not-run
 | Typecheck | `npm run typecheck` | exit 0 | 7:37:23 PM |
 | Lint (= tsc) | `npm run lint` | exit 0 | 7:37:24 PM |
 | Unit | `npm test` | **426 / 0 / 0 / 0** (same as merged main; the new files are live-only) | 7:37:24 PM |
-| **Backend 1902b424** live dispositions | `test:integration:dispositions` :4543 | **20 / 0 / 0 / 0**, exit 0; routes probe 401 (exist) | 7:37:5x PM |
-| **Backend 1902b424** live Std+Enh | `test:integration` :4541 | **15 / 0 / 0 / 0**, exit 0 | 7:37 PM |
+| **Backend 1902b424** live dispositions | `test:integration:dispositions` :4543 | **20 / 0 / 0 / 0**, exit 0; routes probe 401 (exist) | 7:37:36–7:37:38 PM |
+| **Backend 1902b424** live Std+Enh | `test:integration` :4541 | **15 / 0 / 0 / 0**, exit 0 | 7:37:35–7:37:36 PM |
 | **Backend 1902b424** live guardian | `test:integration:guardian` :4542 | **22 / 0 / 0 / 0**, exit 0 | 7:37 PM |
-| **Main API baseline** (no 131b/c, `b2124054` tree) live Std+Enh | same | 15 / 0 / 0 / 0 | 7:37:5x PM |
-| Main API baseline guardian | same | 22 / 0 / 0 / 0 | 7:37:5x PM |
-| Main API baseline dispositions | same | **0 / 20 / 0 / 0** — routes 404, fails loud, no skips (shows the new tests really need 131b/c) | 7:37:5x PM |
+| **Main API baseline** (no 131b/c, `b2124054` tree) live Std+Enh | same | 15 / 0 / 0 / 0 | 7:37:44 PM (baseline run 7:37:39–7:37:45) |
+| Main API baseline guardian | same | 22 / 0 / 0 / 0 | 7:37:44 PM (baseline run 7:37:39–7:37:45) |
+| Main API baseline dispositions | same | **0 / 20 / 0 / 0** — routes 404, fails loud, no skips (shows the new tests really need 131b/c) | 7:37:44 PM (baseline run 7:37:39–7:37:45) |
 | Fail-loud guards | `guard-failloud.txt` (3 live suites × unset / :4000 / localhost:3002 / unused port) | 12/12 exit 1, 0 pass, 0 skip | 7:37:57–7:38:01 PM |
 | QA `run-p2091.sh 1902b424 J1B,J2B,J6` (`P2091_HEADLESS=1`) | | **30 / 0 / 0 / 0**, exit 0; self-tests exit 0; demo PIDs unchanged | 7:39:15–7:39:54 PM |
 | QA `run-p2091.sh b2124054 J1B,J2B,J6` (`P2091_HEADLESS=1`) | | **30 / 0 / 0 / 0**, exit 0 | 7:39:54–7:40:29 PM |
 
-(Exact per-suite timestamps are in each `be-*.txt` / `main-*.txt` START/END line.)
+(START/END lines are in each `be-*.txt` / `main-*.txt`.)
 
 Setup: QA `throwaway-pg.sh` (run only) with the API worktree's `infra/tcp-postgres` PostgreSQL 18.4 on `127.0.0.1:55541`; fresh DB per suite, migrations through **0020** (`0020_p2_131_dismissal_other_method.sql` applied, `be-api-sha.txt`), cloud-api seed; temp APIs on 4541/4542/4543, `AUTH_MODE=signed-synthetic`, signed mint JWTs; servers killed and cluster removed after. QA harness used its own throwaway PG (`/tmp/p2131t2-qa-pg`, port 55480). Demo ports 5432/4000/3002/3003/5173 PIDs unchanged before/after (`*-ports-*.txt`), never contacted. Logs `.txt`; secret scan clean (no JWT / Bearer / userinfo URL / HMAC secret).
 
