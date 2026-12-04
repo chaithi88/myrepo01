@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GuardianApiError } from '../api/errors';
+import { refusalNotice } from '../lib/serverRefusal';
 import type {
   GuardianTodayApi,
   PickupPlanChangeRequestDto,
@@ -140,7 +141,7 @@ export function PickupPlanPanel(props: {
       await loadRequests(selectedStudentId, { force: true });
       props.onRefreshToday();
     } catch (err) {
-      setError(err instanceof GuardianApiError ? err.message : 'Change request failed');
+      setError(refusalNotice(err, 'Change request failed'));
     } finally {
       setBusy(false);
     }
@@ -165,7 +166,7 @@ export function PickupPlanPanel(props: {
       await loadRequests(selectedStudentId, { force: true });
       props.onRefreshToday();
     } catch (err) {
-      setError(err instanceof GuardianApiError ? err.message : 'Cancel failed');
+      setError(refusalNotice(err, 'Cancel failed'));
     } finally {
       setBusy(false);
     }

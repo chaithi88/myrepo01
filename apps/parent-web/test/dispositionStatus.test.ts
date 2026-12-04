@@ -117,7 +117,9 @@ describe('grants nothing / does not redefine existing statuses', () => {
     const plain = html(snap({ ...load('parent-today-child.bus.response.json'), dismissalState: 'expected', otherMethod: null, broadStatus: 'expected' }));
     const withD = html(snap(load('parent-today-child.bus.response.json')));
     const count = (h: string, re: RegExp) => (h.match(re) ?? []).length;
-    for (const re of [/<button/g, /<form/g, /<input/g, /<select/g, /<textarea/g, /<a /g]) assert.equal(count(withD, re), count(plain, re), String(re));
+    // P2-131p follow-up: the only difference is the HIDDEN self-report button (one fewer); nothing is added.
+    assert.equal(count(withD, /<button/g), count(plain, /<button/g) - 1);
+    for (const re of [/<form/g, /<input/g, /<select/g, /<textarea/g, /<a /g]) assert.equal(count(withD, re), count(plain, re), String(re));
     assert.match(withD, /data-testid="disposition-status"/);
     assert.match(withD, /data-disposition="bus"/);
   });
