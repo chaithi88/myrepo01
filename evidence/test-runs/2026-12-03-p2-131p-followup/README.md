@@ -6,3 +6,7 @@
 - server-probe.mjs/.json: real routes with synthetic Teacher/RCC/guardian tokens (never printed): mark-absent Alice, dismiss-other-method bus Bob, walker Riley; refusals; car-visit and plan-change probes.
 - live-ui.mjs/.json: headless Chrome (Asia/Tokyo) on parent-web. Part A real server; Part B labelled mock of a STUDENT_UNAVAILABLE refusal.
 - final-*.log: full suites on the merged commit.
+
+## Final suites on merged commit a0f08d06 (7:41 PM CT, Thu 2026-12-03)
+`npm test -w @rideguard/<app>` / `npm run typecheck -w @rideguard/<app>`: parent-web 108/108 (0 fail, 0 skip), parent-mobile 20/20, delegate-web 53/53; tsc 0 errors for all three.
+Logs added in an evidence-only commit after a0f08d06 (code tree identical).
