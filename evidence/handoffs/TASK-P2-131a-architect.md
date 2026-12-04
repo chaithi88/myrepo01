@@ -147,3 +147,98 @@ None required for keys. Constraint: do not add keys to `visitService.toDto` or `
 - Behaviour of batch lock/stage/authorize-exit with an already `cancelled` member visit not read in depth (Q-VC2).
 - Whether `visit_student` and `student_dismissal.visit_id` can disagree in legacy data (the union is specified to be safe).
 - `docs/security/access-matrix.csv` rows: Security review not requested here.
+
+## 8. P2-131a4 follow-up — check order and absent binding (Thu 2026-12-03, from 7:46 PM CST)
+
+Authority: Coordinator 7:46 PM CT, based on RCC's live run against Backend `1902b424` (all green) at `evidence/test-runs/2026-12-03-p2-131r-rcc/live-1902b424/` in the RCC worktree (not yet on main when this branch started). Contracts/docs only. 5432 untouched.
+
+### 8.1 Ruling 1 — check precedence
+
+**Verdict: the as-built `INVALID_TRANSITION` (state before plan) is what the P2-131a check order intended. Confirm. No Backend change.**
+
+Cited: OpenAPI `/dismissals/{dismissalId}/dismiss-other-method` **Check order** (`409 INVALID_TRANSITION` then `409 METHOD_MISMATCH`); design doc §3 items 11 then 12; as-built `assertDispositionPreconditions` in `dismissalService.ts` at Backend `1902b424`. A state refusal must not leak plan information.
+
+### 8.2 Ruling 2 — mark-absent keeps the visit binding
+
+**Verdict: intended. No Backend change.** Source states include `expected`. Effects already said `visitId` unchanged. As-built `markAbsent` updates only `state` and `version`.
+
+`all_students_non_car` then covers a queued visit whose bound students are all absent or dismissed_other_method (queued is a cancel source; no always-blockers apply). Sibling case: the visit continues for the still-expected student; the absent student stays blocked by `STUDENT_UNAVAILABLE` on reserve, both commits, handoff and confirm-physical (decision 15), including after close, even with `visit_id` still set. Exit and batch close never change a dismissal and never release the absent student. Cancel of that visit is refused with `student_not_non_car` while the sibling is expected. Un-absent is Q2 (the revert route), not a silent unbind.
+
+## 9. Q1 / Q2 / Q3 approved and Security `6638d10b` (7:47 PM CST)
+
+Authority: Chandra, 2026-12-03 7:47 PM CT, as reported by Coordinator (t529s2288). Security ACCEPT-with-conditions of `296ffa27` at `6638d10b` (`evidence/handoffs/TASK-P2-131-security-cancel-discard-review.md`).
+
+Q1: `school_admin` may record absent/bus/walker, school-scoped, required closed `reasonCode` (`parent_contacted_school`, `school_record`, `classroom_report`, `other_documented`). `classroom_staff` stays assigned-only; `reasonCode` optional (as-built `1902b424` does not require it). `rcc_operator` stays denied. Audit: `actorRole` + `staffReasonCode`.
+
+Q2: `POST /dismissals/{id}/revert`, `school_admin` only, `absent`/`dismissed_other_method` → `expected`, required `recorded_in_error`|`plan_changed`. History kept. 409 `INVALID_STATE` + blockers (not `ALREADY_CONSUMED`) if any release exists on the school date. Binding kept only if the visit is still in `detected`..`loading`; unbound if `pickup_resolved`/`exited`/`cancelled` (must not revive a cancelled visit). Never grants pickup authority.
+
+Q3: `METHOD_MISMATCH` approved (no longer pending).
+
+Security conditions addressed in the contract: 4.1 close/roster driven by `student_dismissal`; 4.2 `student_not_expected`, no partial unbind; 4.3 discard in-tx re-check; Q-A10c counts on `visit.cancelled`. Left for P2-131s / Backend: the probe lists in review §7 and plan §12. The four accepted cancel/discard matrix rows were not rewritten (Security said none required).
+
+## 10. P2-131s Q-A1..Q-A11 (plan `9eda4401`, Coordinator 7:52 PM CST)
+
+Full answers: `docs/architecture/P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md` §12. OPEN questions for Chandra (via Coordinator), with fail-closed defaults:
+
+- **Q-A1 (= Q-VC2).** Sanctioned terminal path for a `pickup_resolved` visit in a `held` batch, a batch mixing cancelled and live visits, or a visit with a held student? Default: none; session stays unclosable; `details` names it; no force-close.
+- **Q-A2 / Q-C4.** Close-blocking rows for students later deactivated, withdrawn, or (historically) unstaffed? Default: no override and no auto-exclude; the row stays and blocks close until a disposition is recorded. (After Q1, `school_admin` can record even without an assigned classroom.)
+- **Q-A3.** Should driver-verification, QR validate, presentation mint/renew, and guardian-arrival also return 409 `STUDENT_UNAVAILABLE`? Default (written as contract): **yes**; nothing written; no override.
+- **Q-A4** is technical unless Chandra wants auto-invalidation: leave a pre-existing commit in place (unusable); revert is refused while that release exists.
+
+Technical (not sent to Chandra): Q-A5 CHECK `other_method IS NULL OR visit_id IS NULL`; Q-A6 idempotent 0020 + sqlite column CHECKs; Q-A7 `rosterRowsProvisioned` = rows inserted by this start (0 on replay); Q-A8 explicit deny rows (this matrix commit, for Security review); Q-A9 no edge writer authorized (Backend to confirm); Q-A10 and Q-A11 done in this wave.
+
+### 10.1 Backend P2-131c delta list (against `p2-131-disposition-policy.ts` at `1902b424`)
+
+File: `services/cloud-api/src/policy/p2-131-disposition-policy.ts` (Backend tip `1902b424`, read-only). Today: `DISPOSITION_RECORD_ROLES = ['classroom_staff']`; comments still say Q1/Q2/Q3 OPEN; `DISPOSITION_AUDIT_REASONS` are action constants; `assertLivePlanMatchesMethod` / source states stay.
+
+1. **Policy file.** Update the file header: Q1/Q2/Q3 are approved (Chandra, 2026-12-03 7:47 PM CT, as reported by Coordinator (t529s2288)). Set `DISPOSITION_RECORD_ROLES = ['classroom_staff', 'school_admin']`. Add `DISPOSITION_REVERT_ROLES = ['school_admin']`. Add `DISPOSITION_STAFF_REASON_CODES = ['parent_contacted_school', 'school_record', 'classroom_report', 'other_documented']` and `DISPOSITION_REVERT_REASON_CODES = ['recorded_in_error', 'plan_changed']`. Keep `METHOD_MISMATCH_*` and `DISPOSITION_SOURCE_STATES` as they are. Add helpers: `reasonCode` required when `actor.role === 'school_admin'` on record routes (422 `VALIDATION` if missing or not in the enum); optional for `classroom_staff` (if present, must be in the enum). Do not require a reason in the schema sense for classroom (existing `{expectedVersion}` bodies stay valid).
+2. **`dismissalService.ts` record paths.** `requireRole(DISPOSITION_RECORD_ROLES)`. Call `assertAssignedClassroomForStaging` only for `classroom_staff` (skip for `school_admin`). Accept `reasonCode` in the body allowlist (`Set(['expectedVersion'])` + `reasonCode`; dismiss-other also `method`). **Do not change check precedence** (ruling 1: state then plan, already correct in `assertDispositionPreconditions`). **Do not clear `visit_id` on mark-absent** (ruling 2; the UPDATE already leaves it). Audit `actorRole` from the actor; set `afterState.staffReasonCode` when provided; action `reason` stays `marked_absent` / `dismissed_bus` / `dismissed_walker`. Outbox: `actorRole` enum, optional `staffReasonCode`.
+3. **`POST /v1/dismissals/:dismissalId/revert`.** New `revertDismissalDisposition`. Role `school_admin` only. Body `{expectedVersion, reasonCode}`. Check order exactly as OpenAPI. Domain command `revert_disposition` (`packages/domain/src/states/studentDismissal.ts`: `absent` and `dismissed_other_method` → `expected`; reject everything else with `INVALID_TRANSITION`). Clear `other_method` (NULL). Release-exists blockers (school-date scoped, including closed sessions of the same date): `student_held`, `physical_handoff_recorded`, `release_committed`, `release_reservation_live`, `already_released_on_date` → 409 `INVALID_STATE` with `details.blockers`. Do **not** invalidate reservations or commits (Q-A4). Visit binding: keep if the visit is in `detected|needs_resolution|queued|assigned_to_batch|loading`; set `visit_id` NULL if the visit is `pickup_resolved|exited|cancelled` or missing (must not revive a cancelled visit). Audit + outbox `dismissal.disposition_reverted` per `audit-events.p2-131a4.json`. Idempotency as the other disposition writes. Never grants pickup authority.
+4. **Cancel `student_not_expected` (Security 4.2 / Q-A10b).** For `false_detection`, if any bound student is not still `expected`, 409 `INVALID_STATE` with `student_not_expected` (and any other applicable blockers). Refuse the whole cancel. Write nothing. No partial unbind. Mixed case (one expected + one absent) is a refusal.
+5. **`visit_student` / close (Security 4.1 / Q-A10a).** Roster, session close, and unresolved lists query `student_dismissal` only. Leftover `visit_student` / `Visit.studentIds` must not hide an `expected` student, count them as reconciled, or block a later bind. Optional: delete `visit_student` for the cancelled visit in the same transaction. Conformance test: after `false_detection`, close is still `DISPOSITION_INCOMPLETE` while those rows are `expected`.
+6. **Discard in-tx re-check (Security 4.3 / Q-A11).** Re-read membership and require every member `cancelled` (or no members) inside the write transaction (`allMemberVisitsCancelled` + CAS), not only before it.
+7. **Q-A10c.** One `visit.cancelled` audit/outbox with `studentCount` and `unboundDismissalCount`. No per-dismissal audit on unbind.
+8. **Q-A3 fail-closed default (OPEN).** Add `assertStudentAvailable` (409 `STUDENT_UNAVAILABLE`) to record driver-verification, QR validate, presentation mint and renew, and `confirmGuardianArrival`. Write nothing on refusal. Keep the existing calls on reserve, both commits, handoff, confirm-physical, visit create.
+9. **Q-A2 fail-closed.** No close override and no auto-exclude of deactivated / withdrawn students. `school_admin` can record a disposition for them (item 2).
+10. **Q-A1 / Q-VC2 fail-closed.** Do not add a terminal path for a held batch, a held-student visit, or a mixed cancelled/live batch.
+11. **Q-A7.** `rosterRowsProvisioned` = rows inserted by this start invocation (`0` on replay).
+12. **Migration 0020 (specify only; do not write it here).** `ADD COLUMN IF NOT EXISTS`; `DO $$` / `pg_constraint` guards for the three CHECKs (values, state, and Q-A5 `other_method IS NULL OR visit_id IS NULL`) as in the design doc, following 0018's constraint pattern and 0019's `IF NOT EXISTS` column pattern. Re-apply must be a no-op. **sql.js cannot `ADD CONSTRAINT`:** put the same CHECKs as column-level CHECKs in `database/sqlite/schema.sqlite.sql` so they are enforced on sql.js. Mirror in `schema.sql`. Additive only; no data rewrite.
+13. **Q-A9.** Confirm no edge path writes dispositions, exits, cancels or discards. If one exists, do not ship those transitions without these guards.
+14. **Tests** (three drivers + TCP pg): ruling 1 (`ready_for_pickup` → `INVALID_TRANSITION` not `METHOD_MISMATCH`); ruling 2 (absent keeps binding; sibling visit continues; `STUDENT_UNAVAILABLE` on reserve/commit/handoff/confirm; exit does not release the absent student; `all_students_non_car` after all bound are non-car); school_admin record + required reasonCode; classroom_staff optional reasonCode; revert happy path and every blocker; revert does not revive a cancelled visit; revert refused when a commit predates the disposition (Q-A4); `student_not_expected` mixed case writes nothing; close after `false_detection` still incomplete; discard in-tx membership race; Q-A3 routes; `rosterRowsProvisioned === 0` on start replay; 0020 applied twice is a no-op; sql.js CHECKs enforced.
+15. **Docs:** `services/cloud-api/README.md` rows for revert, school_admin on record routes, and the Q-A3 refusals. No session close/reopen precondition change except the query rule in item 5.
+
+### 10.2 Teacher delta
+
+1. Classroom staff UI unchanged in role: assigned students only. Optionally send `reasonCode`; do not require it. Show 409 `METHOD_MISMATCH` as today (Q3 approved — point the teacher at the plan-change flow, not an override).
+2. Do not add a teacher revert control (`school_admin` only). A 403 `ROLE_DENIED` on `/revert` is expected.
+3. After a student is reverted to `expected`, render them as any other `expected` row (clear any absent/bus/walker tag; `otherMethod` is null). If `visitId` is still set, show the ordinary in-flow/bound state, not a disposition tag.
+
+### 10.3 RCC delta
+
+1. Add `school_admin` record-absent / bus / walker from RCC, school-scoped, with a required closed `reasonCode` picker (the four codes; no free text). `classroom_staff` paths stay assigned-only and may omit the code.
+2. Add `school_admin` revert UI on `absent` / bus / walker rows while the session is active or reopened: required `recorded_in_error` | `plan_changed`; render 409 `INVALID_STATE` blockers (release exists) without inventing an override.
+3. After `false_detection` cancel, keep unbound students on the unresolved / expected list (do not drop them because `Visit.studentIds` still lists them). Session close remains blocked until those dismissals are terminal.
+4. Do not offer cancel or exit as a way out of a held batch or a held-student visit (Q-A1 / Q-VC2 fail-closed). Surface `RECONCILIATION_INCOMPLETE.details` instead.
+5. `rcc_operator` must not gain record or revert (403).
+
+### 10.4 Parent delta
+
+1. After a revert, map the child as an ordinary `expected` row: `dismissalState: expected`, `broadStatus: expected` (or the same mapping any other expected child uses), `otherMethod: null`. Do not leave an Absent/Bus/Walker chip.
+2. Do not treat revert as a grant of pickup. Existing reserve/commit/handoff checks still apply; if a same-date block remains, `STUDENT_UNAVAILABLE` still holds.
+3. No Parent UI for recording or reverting a disposition.
+
+### 10.5 QA acceptance list
+
+1. Check order: dismiss-other-method on `ready_for_pickup` (bound visit) is 409 `INVALID_TRANSITION`, not `METHOD_MISMATCH`; a matching-plan `expected` unbound row still gets `METHOD_MISMATCH` only when the plan differs or is missing.
+2. mark-absent on `expected` bound to a queued visit succeeds and keeps `visitId`; sibling stays expected and the visit continues; absent student gets `STUDENT_UNAVAILABLE` on reserve, both commits, handoff, confirm; exit/batch does not mark them handed over; after the sibling is also non-car, `all_students_non_car` cancel succeeds.
+3. school_admin can record at school scope with a required reasonCode; classroom_staff can omit it; rcc_operator is 403; unassigned teacher is 403 `CLASSROOM_DENIED`.
+4. Revert: happy path to `expected`; history + audit kept; refused on closed session, wrong role, wrong state, stale version, and each release-exists blocker; does not revive a cancelled visit; does not grant pickup; a pre-existing commit blocks revert (Q-A4).
+5. `false_detection` with one expected and one absent student: 409 `INVALID_STATE` / `student_not_expected`, nothing written (no partial unbind). (Security `6638d10b` 4.2)
+6. After a successful `false_detection` unbind, session close is still `DISPOSITION_INCOMPLETE` while those students are `expected`, even if `Visit.studentIds` still lists them. (4.1)
+7. Discard: a member added between the pre-check and the write cannot be discarded (in-tx re-check). (4.3)
+8. Q-A3 default: driver-verification, QR validate, presentation mint/renew, and guardian-arrival return 409 `STUDENT_UNAVAILABLE` for an absent/bus/walker student and write nothing.
+9. `rosterRowsProvisioned` is 0 on a start replay (Q-A7).
+10. 0020 applied twice is a no-op; sql.js enforces the CHECKs, including `other_method IS NULL OR visit_id IS NULL` (Q-A5/Q-A6).
+11. Matrix / S1: only the granted role×route cells are 2xx; every explicit deny row is 403 `ROLE_DENIED` and writes nothing. Update the plan's S1 oracle so `school_admin` is allowed on the two record routes and on revert.
+12. Q-A1/Q-A2 fail-closed: no new terminal path for a held batch/visit; no close override for a deactivated student's provisioned row.
+13. Q3 approved: plan mismatch / no plan / bound visit still 409 `METHOD_MISMATCH`; no admin override.

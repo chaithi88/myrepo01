@@ -59,3 +59,12 @@ P2-121a Q-ID1 / Q-ID2 are **undecided** (`docs/architecture/P2-121a_RG016_NEXT_W
 ## 6. Backend P2-131c list
 
 See `evidence/handoffs/TASK-P2-131a-architect.md` section 7.4.
+
+
+## 7. P2-131a4 follow-up (Security `6638d10b`, Q-A10 / Q-A11)
+
+- **C-VC1 / 4.1:** roster, close and the RCC unresolved list are driven by `student_dismissal`. Leftover `visit_student` rows and `Visit.studentIds` on a cancelled visit are historical and do not hide an `expected` student or count them as reconciled.
+- **C-VC2 / 4.2:** `false_detection` with any bound student not still `expected` is 409 `INVALID_STATE` / `student_not_expected`. The whole cancel is refused; there is no partial unbind.
+- **C-VC3 / 4.3 / Q-A11:** discard re-reads membership and re-checks `allMemberVisitsCancelled` inside the write transaction.
+- **Q-A10c:** unbind attribution is `studentCount` + `unboundDismissalCount` on the single `visit.cancelled` audit/event; no per-row dismissal audit.
+- **Q-A1** is Q-VC2, still OPEN, fail-closed.
