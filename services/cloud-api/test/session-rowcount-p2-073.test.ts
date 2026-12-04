@@ -14,6 +14,7 @@ import {seedSyntheticFixture, SEED_SCHOOL_DATE} from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
+import { terminalizeSessionDismissals } from './helpers/startProvisionedRows.js';
 
 /** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
 function schoolDateOffset(days: number): string {
@@ -40,6 +41,8 @@ for (const driver of ['sqljs', 'pglite'] as const) {
     async function active(): Promise<string> {
       const sid = await created();
       assert.equal((await post(`/v1/sessions/${sid}/start`, { expectedVersion: 1 })).statusCode, 200);
+      // P2-131b: start provisions expected rows; these tests isolate close/reopen row-count, not roster completeness.
+      await terminalizeSessionDismissals(db, sid);
       return sid;
     }
     const closeBody = (v: number) => ({ expectedVersion: v, reconciliationReportId: RECON, unresolvedCaseAcknowledgements: [] });

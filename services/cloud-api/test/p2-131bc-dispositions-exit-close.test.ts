@@ -18,6 +18,7 @@ import { TEST_DRIVERS, openTestDb } from './helpers/testDrivers.js';
 import { outboxPayloads, tableColumns } from './helpers/dbNeutral.js';
 import { standardPartyFixture } from './helpers/standardPartyFixture.js';
 import { contractErrors } from './helpers/contractSchema.js';
+import { RAW_AUDIT_EMITTER_ALLOWED_KEYS } from '../src/util/rawAudit.js';
 
 function schoolDateOffset(days: number): string {
   const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
@@ -711,6 +712,116 @@ for (const driver of TEST_DRIVERS) {
       assert.equal(close.json().session.status, 'closed');
       const late = await markAbsent(alice.id, 2);
       assert.equal(code(late), '409/SESSION_CLOSED', late.body);
+    });
+
+    it('131c: BATCH_UNRESOLVED, unexited visit, R-RAW-2 pins, session close still admin-only', async () => {
+      const requiredPins: Record<string, string[]> = {
+        'session.started.after_state': ['status', 'version', 'schoolDate', 'mode', 'policyRevision', 'actorRole', 'rosterRowsProvisioned'],
+        'dismissal.marked_absent.after_state': ['state', 'version', 'studentId', 'visitId', 'actorRole'],
+        'dismissal.dismissed_other_method.after_state': ['state', 'version', 'studentId', 'otherMethod', 'actorRole'],
+        'visit.exited.after_state': ['state', 'version', 'batchId', 'physicalExitConfirmed', 'actorRole'],
+        'batch.clearing_started.after_state': ['state', 'version', 'actorRole'],
+        'batch.closed.after_state': ['state', 'version', 'visitCount', 'physicalExitConfirmed', 'actorRole'],
+      };
+      for (const [key, want] of Object.entries(requiredPins)) {
+        const pin = RAW_AUDIT_EMITTER_ALLOWED_KEYS[key];
+        assert.ok(pin, `R-RAW-2 missing pin ${key}`);
+        for (const k of want) assert.ok(pin.includes(k), `${key} missing ${k}`);
+      }
+
+      const { sessionId, schoolDate } = await newSession();
+      await putPlan(IDS.studentAlice, schoolDate, 'bus');
+      await putPlan(IDS.studentBob, schoolDate, 'walker');
+      await putPlan(IDS.studentRiley, schoolDate, 'bus');
+      assert.equal((await dismissMethod((await rowFor(sessionId, IDS.studentAlice)).id, 1, 'bus')).statusCode, 200);
+      assert.equal((await dismissMethod((await rowFor(sessionId, IDS.studentBob)).id, 1, 'walker')).statusCode, 200);
+      assert.equal((await dismissMethod((await rowFor(sessionId, IDS.studentRiley)).id, 1, 'bus')).statusCode, 200);
+      const car = await carToExitAuthorized(sessionId, IDS.studentJordan);
+      const jordan = await rowFor(sessionId, IDS.studentJordan);
+      assert.equal(jordan.state, 'handed_over');
+      const handedVersion = jordan.version;
+      const handedVisit = jordan.visit_id;
+      await db.run(`UPDATE student_dismissal SET state = 'expected' WHERE id = ?`, [jordan.id]);
+      const vrow = await db.get<{ version: number }>(`SELECT version FROM vehicle_visit WHERE id = ?`, [car.visitId]);
+      const blockedExit = await post(`/v1/visits/${car.visitId}/exit`, IDS.userOakRcc, {
+        expectedVersion: Number(vrow?.version),
+        physicalExitConfirmed: true,
+      });
+      assert.equal(code(blockedExit), '409/BATCH_UNRESOLVED', blockedExit.body);
+      const blockedClear = await post(`/v1/batches/${car.batchId}/begin-clearing`, IDS.userOakRcc, {
+        expectedVersion: car.batchVersion,
+      });
+      assert.equal(code(blockedClear), '409/BATCH_UNRESOLVED', blockedClear.body);
+      await db.run(`UPDATE student_dismissal SET state = 'handed_over', version = ?, visit_id = ? WHERE id = ?`, [
+        handedVersion,
+        handedVisit,
+        jordan.id,
+      ]);
+      const exit = await post(`/v1/visits/${car.visitId}/exit`, IDS.userOakRcc, {
+        expectedVersion: Number(vrow?.version),
+        physicalExitConfirmed: true,
+      });
+      assert.equal(exit.statusCode, 200, exit.body);
+      const clearing = await post(`/v1/batches/${car.batchId}/begin-clearing`, IDS.userOakRcc, {
+        expectedVersion: car.batchVersion,
+      });
+      assert.equal(clearing.statusCode, 200, clearing.body);
+      await db.run(`UPDATE vehicle_visit SET state = 'pickup_resolved' WHERE id = ?`, [car.visitId]);
+      const openClose = await post(`/v1/batches/${car.batchId}/close`, IDS.userOakRcc, {
+        expectedVersion: Number(clearing.json().version),
+        physicalExitConfirmed: true,
+      });
+      assert.equal(code(openClose), '409/RECONCILIATION_INCOMPLETE', openClose.body);
+      await db.run(`UPDATE vehicle_visit SET state = 'exited' WHERE id = ?`, [car.visitId]);
+      const signalsBefore = await count(`SELECT COUNT(*) AS c FROM signal_command WHERE batch_id = ?`, [car.batchId]);
+      const closed = await post(`/v1/batches/${car.batchId}/close`, IDS.userOakRcc, {
+        expectedVersion: Number(clearing.json().version),
+        physicalExitConfirmed: true,
+      });
+      assert.equal(closed.statusCode, 200, closed.body);
+      assert.equal(
+        await count(`SELECT COUNT(*) AS c FROM signal_command WHERE batch_id = ?`, [car.batchId]),
+        signalsBefore,
+      );
+      assert.equal((await rowFor(sessionId, IDS.studentJordan)).state, 'handed_over');
+
+      const rccClose = await post(`/v1/sessions/${sessionId}/close`, IDS.userOakRcc, {
+        expectedVersion: 2,
+        reconciliationReportId: RECON_ID,
+        unresolvedCaseAcknowledgements: [],
+      });
+      assert.equal(code(rccClose), '403/ROLE_DENIED', rccClose.body);
+
+      const extras: string[] = [];
+      const auditRows = await db.all<{ action: string; after_state: unknown }>(
+        `SELECT action, after_state FROM audit_event WHERE action IN (?, ?, ?, ?, ?, ?)`,
+        [
+          'session.started',
+          'dismissal.marked_absent',
+          'dismissal.dismissed_other_method',
+          'visit.exited',
+          'batch.clearing_started',
+          'batch.closed',
+        ],
+      );
+      const seen = new Set(auditRows.map((r) => r.action));
+      for (const action of [
+        'dismissal.dismissed_other_method',
+        'visit.exited',
+        'batch.clearing_started',
+        'batch.closed',
+      ]) {
+        assert.ok(seen.has(action), `missing audit ${action}`);
+      }
+      for (const r of auditRows) {
+        const raw = r.after_state;
+        const o = typeof raw === 'string' ? (JSON.parse(raw) as Record<string, unknown>) : ((raw ?? {}) as Record<string, unknown>);
+        const pin = RAW_AUDIT_EMITTER_ALLOWED_KEYS[`${r.action}.after_state`];
+        if (!pin) continue;
+        const extra = Object.keys(o).filter((k) => !pin.includes(k));
+        if (extra.length) extras.push(`${r.action}.after_state: ${extra.join(',')}`);
+      }
+      assert.equal(extras.length, 0, extras.join(' ; '));
     });
 
     it('pg races: concurrent dispositions, disposition vs visit, double exit, close vs late write', async () => {

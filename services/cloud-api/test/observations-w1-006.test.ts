@@ -388,20 +388,20 @@ describe('W1-006 observation ingest + Enhanced verification (SIMULATED)', () => 
       actorId: IDS.userOakTeacher,
       schoolId: IDS.schoolOak,
       idem: 'w106-ver-enh-ack',
-      body: { expectedVersion: 2 },
+      body: { expectedVersion: 3 },
     });
     await inject('POST', `/v1/dismissals/${dismissalId}/ready`, {
       actorId: IDS.userOakTeacher,
       schoolId: IDS.schoolOak,
       idem: 'w106-ver-enh-ready',
-      body: { expectedVersion: 3 },
+      body: { expectedVersion: 4 },
     });
     const handoff = await inject('POST', `/v1/dismissals/${dismissalId}/handoff`, {
       actorId: IDS.userOakRcc,
       schoolId: IDS.schoolOak,
       idem: 'w106-ver-enh-handoff',
       body: {
-        expectedVersion: 4,
+        expectedVersion: 5,
         visitId,
         verificationId: ver.json().verificationId,
       },

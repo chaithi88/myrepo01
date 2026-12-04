@@ -157,11 +157,12 @@ describe('cloud-api M1 persistence slice', () => {
     assert.equal(stage.json().dismissals[0].state, 'staging_requested');
     const dismissalId = stage.json().dismissals[0].dismissalId;
 
+    // P2-131b: start provisions expected v1; visit bind bumps to v2; stage then v3.
     const ack = await inject('POST', `/v1/dismissals/${dismissalId}/acknowledge-staging`, {
       actorId: IDS.userOakTeacher,
       schoolId: IDS.schoolOak,
       idem: 'ack-1',
-      body: { expectedVersion: 2 },
+      body: { expectedVersion: 3 },
     });
     assert.equal(ack.statusCode, 200, ack.body);
     assert.equal(ack.json().state, 'staging_acknowledged');
@@ -170,7 +171,7 @@ describe('cloud-api M1 persistence slice', () => {
       actorId: IDS.userOakTeacher,
       schoolId: IDS.schoolOak,
       idem: 'ready-1',
-      body: { expectedVersion: 3 },
+      body: { expectedVersion: 4 },
     });
     assert.equal(ready.statusCode, 200, ready.body);
     assert.equal(ready.json().state, 'ready_for_pickup');
@@ -180,7 +181,7 @@ describe('cloud-api M1 persistence slice', () => {
       actorId: IDS.userOakRcc,
       schoolId: IDS.schoolOak,
       idem: 'handoff-auth-1',
-      body: { expectedVersion: 4, visitId: visit.visitId },
+      body: { expectedVersion: 5, visitId: visit.visitId },
     });
     assert.equal(handoff.statusCode, 200, handoff.body);
     assert.equal(handoff.json().state, 'release_authorized');
@@ -194,7 +195,7 @@ describe('cloud-api M1 persistence slice', () => {
         schoolId: IDS.schoolOak,
         idem: 'handoff-phys-1',
         body: {
-          expectedVersion: 5,
+          expectedVersion: 6,
           releaseCommitId: handoff.json().releaseCommitId,
         },
       },
@@ -356,19 +357,19 @@ describe('cloud-api M1 persistence slice', () => {
       actorId: IDS.userOakTeacher,
       schoolId: IDS.schoolOak,
       idem: 'enh-ack',
-      body: { expectedVersion: 2 },
+      body: { expectedVersion: 3 },
     });
     await inject('POST', `/v1/dismissals/${dismissalId}/ready`, {
       actorId: IDS.userOakTeacher,
       schoolId: IDS.schoolOak,
       idem: 'enh-ready',
-      body: { expectedVersion: 3 },
+      body: { expectedVersion: 4 },
     });
     const denied = await inject('POST', `/v1/dismissals/${dismissalId}/handoff`, {
       actorId: IDS.userOakRcc,
       schoolId: IDS.schoolOak,
       idem: 'enh-handoff-denied',
-      body: { expectedVersion: 4, visitId },
+      body: { expectedVersion: 5, visitId },
     });
     assert.equal(denied.statusCode, 403);
     assert.equal(denied.json().code, 'DRIVER_VERIFICATION_REQUIRED');
