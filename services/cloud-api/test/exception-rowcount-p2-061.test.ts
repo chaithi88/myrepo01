@@ -23,6 +23,7 @@ import {seedSyntheticFixture, SEED_SCHOOL_DATE} from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
+import { reuseOrInsertDismissal, terminalizeSessionDismissals } from './helpers/startProvisionedRows.js';
 
 /** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
 function schoolDateOffset(days: number): string {
@@ -63,6 +64,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       const sid = create.json().sessionId as string;
       const start = await inject('POST', `/v1/sessions/${sid}/start`, ADMIN, { expectedVersion: 1 });
       assert.equal(start.statusCode, 200, start.body);
+      await terminalizeSessionDismissals(db, sid);
       return sid;
     }
     const caseVersion = async (id: string) => Number((await db.get<{ version: number }>(`SELECT version FROM exception_case WHERE id = ?`, [id]))?.version);
@@ -200,9 +202,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
     for (const [label, value] of [['number', 12345], ['object', { id: STAFF }], ['array', [STAFF]], ['boolean', true]] as const) {
       it(`NEW-5 retain responsibleStaffId ${label} → 422 RESPONSIBLE_STAFF_INVALID, nothing written`, async () => {
         const sid = await newSession();
-        const dis = randomUUID();
-        await db.run(`INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, visit_id, state, version) VALUES (?, ?, ?, ?, ?, NULL, 'held', 1)`,
-          [dis, IDS.tenant, IDS.schoolOak, sid, IDS.studentAlice]);
+        const dis = await reuseOrInsertDismissal(db, { sessionId: sid, studentId: IDS.studentAlice, state: 'held' });
         const audits = await count(`SELECT COUNT(*) AS c FROM audit_event`);
         const idem = await count(`SELECT COUNT(*) AS c FROM idempotency_record`);
         const r = await inject('POST', `/v1/dismissals/${dis}/retain`, PICKUP, { expectedVersion: 1, reason: 'Synthetic', responsibleStaffId: value, safeDisposition: 'office' });
@@ -219,9 +219,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
     for (const field of ['reason', 'safeDisposition'] as const) {
       it(`NEW-5 retain non-string ${field} → 422 VALIDATION (not 500)`, async () => {
         const sid = await newSession();
-        const dis = randomUUID();
-        await db.run(`INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, visit_id, state, version) VALUES (?, ?, ?, ?, ?, NULL, 'held', 1)`,
-          [dis, IDS.tenant, IDS.schoolOak, sid, IDS.studentAlice]);
+        const dis = await reuseOrInsertDismissal(db, { sessionId: sid, studentId: IDS.studentAlice, state: 'held' });
         const body = { expectedVersion: 1, reason: 'Synthetic', responsibleStaffId: STAFF, safeDisposition: 'office', [field]: { x: 1 } };
         const r = await inject('POST', `/v1/dismissals/${dis}/retain`, PICKUP, body);
         assert.equal(r.statusCode, 422, r.body);
@@ -231,9 +229,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
 
     it('NEW-5 hold non-string reason → 422 VALIDATION (not 500)', async () => {
       const sid = await newSession();
-      const dis = randomUUID();
-      await db.run(`INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, visit_id, state, version) VALUES (?, ?, ?, ?, ?, NULL, 'ready_for_pickup', 1)`,
-        [dis, IDS.tenant, IDS.schoolOak, sid, IDS.studentAlice]);
+      const dis = await reuseOrInsertDismissal(db, { sessionId: sid, studentId: IDS.studentAlice, state: 'ready_for_pickup' });
       const r = await inject('POST', `/v1/dismissals/${dis}/hold`, PICKUP, { expectedVersion: 1, reason: 42 });
       assert.equal(r.statusCode, 422, r.body);
       assert.equal(r.json().code, 'VALIDATION');

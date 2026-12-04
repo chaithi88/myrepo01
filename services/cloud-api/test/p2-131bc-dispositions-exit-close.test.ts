@@ -215,6 +215,115 @@ for (const driver of TEST_DRIVERS) {
         (c) => c.studentId === IDS.studentRiley,
       );
       assert.equal(caseyRiley?.relationshipStatus, 'pending-school-approval');
+
+      // Existing Avery Quinn visibility is unchanged: still Jordan/Riley only.
+      const averyIds = children.map((c) => c.studentId);
+      assert.ok(!averyIds.includes(IDS.studentAlice));
+      assert.ok(!averyIds.includes(IDS.studentBob));
+
+      const synth = await get(`/v1/parent/today?schoolDate=${SEED_SCHOOL_DATE}`, IDS.userOakGuardianAverySynth);
+      assert.equal(synth.statusCode, 200, synth.body);
+      const synthChildren = synth.json().children as Array<Record<string, unknown>>;
+      for (const child of synthChildren) {
+        assert.equal('accessGranted' in child, false, JSON.stringify(child));
+        assert.equal(contractErrors('ParentTodayChild', child), null, JSON.stringify(child));
+      }
+      const synthIds = synthChildren.map((c) => c.studentId);
+      assert.ok(synthIds.includes(IDS.studentAlice));
+      assert.ok(synthIds.includes(IDS.studentBob));
+      assert.ok(!synthIds.includes(IDS.studentJordan));
+      assert.ok(!synthIds.includes(IDS.studentRiley));
+      assert.ok(!synthIds.includes(IDS.studentCarol));
+      const alice = synthChildren.find((c) => c.studentId === IDS.studentAlice);
+      const bob = synthChildren.find((c) => c.studentId === IDS.studentBob);
+      assert.equal(alice?.relationshipStatus, 'active');
+      assert.equal(alice?.pickupMethod ?? null, null);
+      assert.equal(bob?.relationshipStatus, 'active');
+      assert.equal(bob?.pickupMethod, 'bus');
+    });
+
+    it('plan-change request after a final disposition never reverts or clears holds', async () => {
+      const snap = async (sessionId: string, studentId: string) =>
+        (await db.get<Record<string, unknown>>(
+          `SELECT state, version, other_method, visit_id, held_responsible_staff_id, hold_disposition, hold_reason,
+                  retain_safe_disposition, retain_responsible_staff_id, release_commit_id
+           FROM student_dismissal WHERE session_id = ? AND student_id = ?`,
+          [sessionId, studentId],
+        ))!;
+
+      const schoolDate = nextDate();
+      const { sessionId } = await newSession(schoolDate);
+      await putPlan(IDS.studentBob, schoolDate, 'bus');
+      await putPlan(IDS.studentAlice, schoolDate, 'walker');
+      assert.equal((await dismissMethod((await rowFor(sessionId, IDS.studentBob)).id, 1, 'bus')).statusCode, 200);
+      assert.equal((await markAbsent((await rowFor(sessionId, IDS.studentAlice)).id, 1)).statusCode, 200);
+      const bobBefore = await snap(sessionId, IDS.studentBob);
+      const aliceBefore = await snap(sessionId, IDS.studentAlice);
+      assert.equal(String(bobBefore.state), 'dismissed_other_method');
+      assert.equal(String(bobBefore.other_method), 'bus');
+      assert.equal(String(aliceBefore.state), 'absent');
+
+      // Car/walker within cutoff auto-applies today; that must still leave the final row alone.
+      const applied = await post(`/v1/pickup-plans/${IDS.studentBob}/change-requests`, IDS.userOakGuardianAverySynth, {
+        schoolDate,
+        toMethod: 'walker',
+        reason: 'synthetic auto-apply after final bus disposition',
+        forceCutoffClass: 'within-cutoff',
+      });
+      assert.equal(applied.statusCode, 201, applied.body);
+      assert.equal(applied.json().changeRequest.disposition, 'applied');
+      assert.equal(applied.json().plan?.method, 'walker');
+      assert.deepEqual(await snap(sessionId, IDS.studentBob), bobBefore);
+      assert.equal((await snap(sessionId, IDS.studentBob)).held_responsible_staff_id ?? null, null);
+      assert.equal((await snap(sessionId, IDS.studentBob)).release_commit_id ?? null, null);
+
+      // Bus, or cutoff-passed, stays pending_school_review until school decide.
+      const pending = await post(`/v1/pickup-plans/${IDS.studentBob}/change-requests`, IDS.userOakGuardianAverySynth, {
+        schoolDate,
+        toMethod: 'car',
+        reason: 'synthetic pending after final bus disposition',
+        forceCutoffClass: 'cutoff-passed-school-review',
+      });
+      assert.equal(pending.statusCode, 201, pending.body);
+      assert.equal(pending.json().changeRequest.disposition, 'pending_school_review');
+      assert.deepEqual(await snap(sessionId, IDS.studentBob), bobBefore);
+      const approve = await post(
+        `/v1/pickup-plan-change-requests/${pending.json().changeRequest.changeRequestId}/decide`,
+        IDS.userOakAdmin,
+        { decision: 'approve', expectedVersion: 1 },
+      );
+      assert.equal(approve.statusCode, 200, approve.body);
+      assert.equal(approve.json().changeRequest.disposition, 'approved');
+      const planAfter = await get(
+        `/v1/pickup-plans/${IDS.studentBob}?schoolDate=${schoolDate}`,
+        IDS.userOakGuardianAverySynth,
+      );
+      assert.equal(planAfter.statusCode, 200, planAfter.body);
+      assert.equal(planAfter.json().plan?.method, 'car');
+      assert.deepEqual(await snap(sessionId, IDS.studentBob), bobBefore);
+
+      const reqAlice = await post(`/v1/pickup-plans/${IDS.studentAlice}/change-requests`, IDS.userOakGuardianAverySynth, {
+        schoolDate,
+        toMethod: 'car',
+        reason: 'synthetic deny after absent',
+        forceCutoffClass: 'cutoff-passed-school-review',
+      });
+      assert.equal(reqAlice.statusCode, 201, reqAlice.body);
+      assert.equal(reqAlice.json().changeRequest.disposition, 'pending_school_review');
+      assert.deepEqual(await snap(sessionId, IDS.studentAlice), aliceBefore);
+      const reject = await post(
+        `/v1/pickup-plan-change-requests/${reqAlice.json().changeRequest.changeRequestId}/decide`,
+        IDS.userOakAdmin,
+        { decision: 'reject', reason: 'synthetic deny after absent', expectedVersion: 1 },
+      );
+      assert.equal(reject.statusCode, 200, reject.body);
+      assert.equal(reject.json().changeRequest.disposition, 'rejected');
+      assert.deepEqual(await snap(sessionId, IDS.studentAlice), aliceBefore);
+      const alicePlan = await get(
+        `/v1/pickup-plans/${IDS.studentAlice}?schoolDate=${schoolDate}`,
+        IDS.userOakGuardianAverySynth,
+      );
+      assert.equal(alicePlan.json().plan?.method, 'walker');
     });
 
     it('session start provisions expected rows once; reopen and draft do not', async () => {

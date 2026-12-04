@@ -15,6 +15,7 @@ import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
 import { openTestDb, type TestDriver } from './helpers/testDrivers.js';
 import { SEED_SCHOOL_DATE } from '../src/db/seed.js';
+import { reuseOrInsertDismissal, terminalizeSessionDismissals } from './helpers/startProvisionedRows.js';
 
 /** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
 function schoolDateOffset(days: number): string {
@@ -54,6 +55,7 @@ for (const driver of drivers) {
       assert.equal(create.statusCode, 201, create.body);
       sessionId = create.json().sessionId as string;
       assert.equal((await inject('POST', `/v1/sessions/${sessionId}/start`, { expectedVersion: 1 })).statusCode, 200);
+      await terminalizeSessionDismissals(db, sessionId);
       for (const [id, name] of NAMES) {
         await db.run(`INSERT INTO student (id, tenant_id, school_id, external_id, display_name, version) VALUES (?, ?, ?, NULL, ?, 1)`, [id, IDS.tenant, IDS.schoolOak, name]);
         await db.run(`INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, state, version) VALUES (?, ?, ?, ?, ?, 'expected', 1)`, [randomUUID(), IDS.tenant, IDS.schoolOak, sessionId, id]);

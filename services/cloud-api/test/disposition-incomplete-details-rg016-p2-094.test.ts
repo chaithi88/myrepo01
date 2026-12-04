@@ -20,6 +20,7 @@ import {seedSyntheticFixture, SEED_SCHOOL_DATE} from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
+import { reuseOrInsertDismissal, terminalizeSessionDismissals } from './helpers/startProvisionedRows.js';
 
 /** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
 function schoolDateOffset(days: number): string {
@@ -97,9 +98,7 @@ for (const driver of drivers) {
       db.run(`INSERT INTO student (id, tenant_id, school_id, external_id, display_name, version) VALUES (?, ?, ?, ?, ?, 1)`,
         [id, IDS.tenant, school, externalId, name]);
     const addDismissal = async (studentId: string, state: string, school: string = IDS.schoolOak) => {
-      const id = randomUUID();
-      await db.run(`INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, state, version) VALUES (?, ?, ?, ?, ?, ?, 1)`,
-        [id, IDS.tenant, school, sessionId, studentId, state]);
+      const id = await reuseOrInsertDismissal(db, { sessionId, studentId, state, schoolId: school });
       dismissal[studentId] = id;
       return id;
     };
@@ -132,6 +131,9 @@ for (const driver of drivers) {
       sessionId = create.json().sessionId as string;
       const start = await inject('POST', `/v1/sessions/${sessionId}/start`, IDS.userOakAdmin, { expectedVersion: 1 });
       assert.equal(start.statusCode, 200, start.body);
+      // Start-time rows for Alice/Bob/Riley would otherwise appear in the incomplete list
+      // and Jordan would UNIQUE on addDismissal. Terminalize seed rows; addDismissal reuses Jordan.
+      await terminalizeSessionDismissals(db, sessionId);
 
       await addStudent(S.caseyTieLower, 'casey tie');
       await addStudent(S.caseyTieUpper, 'Casey Tie');
