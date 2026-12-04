@@ -49,3 +49,16 @@ See `evidence/test-runs/2026-12-03-P2-131c2-backend/SUMMARY.txt`.
 ## Local merge
 
 Not done. Unmodified Security probes are not fully green: known-open findings are unchanged, and the three start-row / new-emitter collisions (`s5-au3`, `s6-nf24` D, `s6-rraw` S) remain. Security is already ruling on those collisions from `211b90bc`. This branch also still has them after P2-131a5.
+
+## Re-verify after P2-131a5b contracts pin (8:45 PM CT)
+
+Merged local main (`323c3fd6` / tip `8cb8bb10`) into this branch as `b4b1be1d` at 8:46 PM CST (merge, no rebase, no push). Main brought the retargeted domain-discard pin in `packages/contracts/scripts/validate-schemas.mjs`, plus QA plan/scaffold/evidence. It did not change `packages/domain` or `services/cloud-api`, so no extra cloud-api files were run.
+
+`npm ci` 8:46:24–8:46:32 PM CST, 1078 packages, EXIT 0.
+
+- contracts `validate-schemas.mjs`: 303 passed, 0 failed, 8:46:37–8:46:38 PM CST
+- domain: 55 tests, 55 pass, 0 fail, 0 skipped, 8:46:38–8:46:39 PM CST
+- tsc domain + cloud-api `--noEmit`: EXIT 0, 8:46:39–8:46:42 PM CST
+- targeted 131bc + c2 canary on sql.js and PGlite only: 48 tests, 48 pass, 0 fail, 0 skipped, 8:46:42–8:46:47 PM CST
+
+Local merge into main remains **not done**. Credential scan of this re-verify evidence: 0 hits. Times are America/Chicago (CST).
