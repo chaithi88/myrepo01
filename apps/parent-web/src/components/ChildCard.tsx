@@ -87,7 +87,7 @@ export function ChildCard(props: {
         {child.carpoolChip ? (
           <span className="badge badge--synth">Carpool: {child.carpoolChip}</span>
         ) : null}
-        {child.selfReportPending ? (
+        {child.selfReportPending && !child.disposition ? (
           <span className="hint">Self-report arrival: request only (not school-observed)</span>
         ) : null}
       </div>
@@ -106,14 +106,19 @@ export function ChildCard(props: {
         >
           Request plan change
         </button>
-        <button
-          type="button"
-          className="chip"
-          disabled={props.actionsDisabled}
-          title="Self-report is a request/supporting signal only"
-        >
-          Self-report arrival
-        </button>
+        {child.disposition ? null : (
+          // P2-131p follow-up: no self-report once the school recorded a final disposition
+          // (absent / bus / walker); the server blocks car pickup for that child (STUDENT_UNAVAILABLE).
+          <button
+            type="button"
+            className="chip"
+            data-testid="self-report-arrival"
+            disabled={props.actionsDisabled}
+            title="Self-report is a request/supporting signal only"
+          >
+            Self-report arrival
+          </button>
+        )}
       </div>
     </article>
   );
