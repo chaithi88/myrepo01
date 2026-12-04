@@ -62,3 +62,38 @@ For Coordinator to route (not a new policy answer): whether the classroom record
 - Live DB migration ceiling (0019) not re-verified by me (baseline says UNVERIFIED).
 - Impact of provisioning on existing Backend/QA/RCC tests is predicted from code reading, not run.
 - SSE behaviour for new events assumed to follow snapshot re-reads (no new frame type); not exercised.
+
+## 6. P2-131a2 follow-up (Parent Today contract; Thu 2026-12-03, 7:19–7:30 PM CST)
+
+Authority: Coordinator follow-up 7:18 PM CT, based on Parent P2-131p findings. Branch `task/P2-131a2-parent-today-contract` from `d57f24b5`. Contracts / handoff only. 5432 untouched. No product-code edit.
+
+### 6.1 Walker fixture
+
+Added `packages/contracts/fixtures/responses/parent-today-child.walker.response.json` (same shape as the bus fixture, `pickupMethod`/`otherMethod`: `walker`). The P2-131a validator (`DismissalRow.otherMethod additive… ParentTodayChild additive`) now accepts that fixture alongside bus and absent.
+
+### 6.2 `accessGranted` ruling: **Backend drops it from GET /v1/parent/today**
+
+Read-only at `d57f24b5`:
+
+- **Meaning (Backend `guardianService.ts`).** On `ParentTodayChild` (`:1000`, comment: "Explicit: pending invite never grants student operational access (SEC-013)"): `accessGranted: true` is set for every child built from an active `guardian_student_relationship` (`:1073`); `accessGranted: false` is set for pending-own invitation chips (`:1089`; no plan, no dismissal, empty permissions). It is a boolean of link state only.
+- **Derivation.** Strict function of the branch taken: active relationship → true + `relationshipStatus: 'active'`; pending invitation not already linked → false + `relationshipStatus: 'pending-school-approval'`. It does not read eligibility, restrictions, custody, verification, or grant state. Consistent with the restricted-opaque convention (restricted links are already omitted from Today — `parent-apis-p2-020a.test.ts` RF-1; the flag itself never carries restriction or custody detail). No PF-2 / RF-5 meaning.
+- **Policy.** Already approved (SEC-013 / P2-014): accept ≠ access; pending chip only. Not a new or undecided policy question, so this is **not** marked OPEN.
+- **Parent web does not need it on this DTO.** `apps/parent-web/src/api/types.ts` `ParentTodayChildDto` has no `accessGranted`. `mapParentTodayToSnapshot` never copies it (P2-131p: "extra payload keys are never copied"). ChildCard, OnboardingPanel, DelegationPanel and PickupPlanPanel all gate on `relationshipStatus`. The only Parent `accessGranted` use is on **accept-invitation** (`OnboardingPanel.tsx:65`, `AcceptInvitationResult`) — a different response, unchanged by this ruling.
+
+The brief allows adding the field only if it is as-built from approved policy, leaks nothing beyond what the parent already sees, **and Parent needs it**. The first two hold; the third does not — the parent already has `relationshipStatus` for the same distinction. Schema stays fail-closed (`additionalProperties: false`; no `accessGranted` property). Validator rejects `parent-today-child.access-granted.invalid.json`. OpenAPI `ParentTodayChild` and `GET /parent/today` describe the drop (P2-131a2).
+
+### 6.3 Exact Backend delta (do not apply here)
+
+All on the Today path only. Do **not** change accept-invitation.
+
+1. `services/cloud-api/src/services/guardianService.ts`
+   - Delete `accessGranted: boolean` and its SEC-013 comment from the `ParentTodayChild` type (`:999–1001`).
+   - Delete `accessGranted: true,` from the active-relationship `children.push` (`:1073`).
+   - Delete `accessGranted: false,` from the pending-invite `children.push` (`:1089`).
+2. `services/cloud-api/README.md` (~line 113): drop "pending has `accessGranted: false`" from the GET `/v1/parent/today` row; keep the linked + pending-own scope wording. Pending remains a `relationshipStatus: pending-school-approval` chip with empty permissions and null plan/dismissal (SEC-013 unchanged).
+3. Tests that assert the Today field — keep the SEC-013 behaviour, switch the assertion to `relationshipStatus`:
+   - `services/cloud-api/test/parent-apis-p2-020a.test.ts` (~433–437): `jordan.accessGranted === true` → `jordan.relationshipStatus === 'active'` (if not already asserted).
+   - `services/cloud-api/test/guardian-isolation-p2-014.test.ts` (~94 and ~270–273): `riley.accessGranted === false` → `riley.relationshipStatus === 'pending-school-approval'` (already asserted at ~88 in the first test; the second test after accept-without-approve should keep `relationshipStatus === 'pending-school-approval'` and no relationship row).
+4. No migration, no OpenAPI change on Backend's side, no Parent-web change. Accept-invitation `accessGranted` (if present on that response) stays.
+
+SEC-013 / SEC-012 evidence that cited Today `accessGranted: false` remains valid as a description of the pending-chip behaviour; the public signal is `relationshipStatus`.

@@ -2513,6 +2513,12 @@ paths:
         Family-scoped read for authenticated guardian (role: guardian).
         Returns only students linked to the actor (and pending-own invitations as pending-school-approval chips).
         Query `schoolDate=YYYY-MM-DD` optional; response always includes `generatedAt` and resolved `schoolDate`.
+
+        **P2-131a2:** live responses have included `children[].accessGranted`.
+        That field is not in `ParentTodayChild` (`additionalProperties: false`).
+        **Backend must drop** it from this response (redundant with
+        `relationshipStatus`; unused by Parent web on this DTO; SEC-013 meaning
+        unchanged). Accept-invitation `accessGranted` is out of scope here.
         No schoolwide queue, other families, or bay fields. No RG-011 QR.
         Aligned with Backend P2-002 provisional route GET /v1/parent/today (main @ f48db10).
         **P2-083a (RF-1):** a restricted child is omitted from Today, same rule as
@@ -6673,6 +6679,19 @@ components:
     ParentTodayChild:
       type: object
       additionalProperties: false
+      description: |
+        Linked or pending-own child on GET /parent/today. P2-131a2 (as reported
+        by Coordinator from Parent P2-131p): the live getParentToday DTO has
+        been emitting `accessGranted` (boolean; true on an active relationship,
+        false on a pending-school-approval invitation chip; SEC-013). That
+        field is **not** part of this schema. It is strictly redundant with
+        `relationshipStatus` (`active` iff granted; `pending-school-approval`
+        iff not), leaks nothing further, and is unused by Parent web on this
+        DTO (Parent already gates on `relationshipStatus`; `accessGranted` on
+        accept-invitation is a different response). **Backend must drop
+        `accessGranted` from the Today child object.** Do not add it here.
+        Meaning is decided (SEC-013); this is contract alignment, not a new
+        policy question.
       required: [studentId, displayName, relationshipStatus, permissions]
       properties:
         studentId: { type: string, format: uuid }

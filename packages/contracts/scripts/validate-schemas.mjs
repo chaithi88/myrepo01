@@ -2970,7 +2970,11 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     for (const f of ['dismissal-row.method-on-absent.invalid.json', 'dismissal-row.method-on-retained.invalid.json', 'dismissal-row.method-car.invalid.json']) if (row(loadJson(join(dir, f)))) throw new Error(`${f} must be rejected`);
     if (!doc.components.schemas.DismissalRow.required.every((k) => k !== 'otherMethod')) throw new Error('otherMethod must stay optional');
     const pc = sch('ParentTodayChild');
-    for (const f of ['parent-today-child.bus.response.json', 'parent-today-child.absent.response.json']) if (!pc(loadJson(join(dir, f)))) throw new Error(`${f}: ${ajv.errorsText(pc.errors)}`);
+    for (const f of ['parent-today-child.bus.response.json', 'parent-today-child.walker.response.json', 'parent-today-child.absent.response.json']) if (!pc(loadJson(join(dir, f)))) throw new Error(`${f}: ${ajv.errorsText(pc.errors)}`);
+    if (pc(loadJson(join(dir, 'parent-today-child.access-granted.invalid.json')))) throw new Error('accessGranted must stay rejected on ParentTodayChild');
+    if (doc.components.schemas.ParentTodayChild.properties.accessGranted) throw new Error('accessGranted is not a ParentTodayChild field; Backend drops it from GET /parent/today');
+    const ptd = flat(doc.components.schemas.ParentTodayChild.description || '') + ' ' + flat(doc.paths['/parent/today'].get.description);
+    for (const k of ['P2-131a2', 'accessGranted', 'Backend must drop']) if (!ptd.includes(k)) throw new Error(`parent today desc: ${k}`);
     const bs = doc.components.schemas.ParentTodayChild.properties.broadStatus.enum;
     if (JSON.stringify(bs) !== JSON.stringify(['expected', 'in-progress', 'completed', 'held', 'other'])) throw new Error('broadStatus meanings unchanged (item 7)');
     if (JSON.stringify(doc.components.schemas.StudentDismissalState.enum) !== JSON.stringify(['expected', 'staging_requested', 'staging_acknowledged', 'ready_for_pickup', 'release_authorized', 'handed_over', 'absent', 'held', 'dismissed_other_method'])) throw new Error('state set unchanged (R1 reuse)');
