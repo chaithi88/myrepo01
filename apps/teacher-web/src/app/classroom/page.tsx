@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { AppHeader } from '@/components/AppHeader';
 import { ConnectionBanner } from '@/components/ConnectionBanner';
+import { ClassroomDispositionPanel } from '@/components/ClassroomDispositionPanel';
 import { DismissalCard } from '@/components/DismissalCard';
 import { HoldReasonDialog } from '@/components/HoldReasonDialog';
 import { RetainDialog } from '@/components/RetainDialog';
@@ -33,6 +34,12 @@ import {
   resolveClassroomScope,
 } from '@/lib/classroomFilter';
 import { studentDisplay } from '@/lib/synthetic-roster';
+import { attemptDisposition } from '@/lib/dispositionAction';
+import {
+  recordedDisposition,
+  recordedDispositionLabel,
+  type DispositionKind,
+} from '@/lib/classroomDisposition';
 import {
   authzConsequenceLabel,
   type AuthzConsequence,
@@ -74,6 +81,9 @@ export default function ClassroomPage() {
   const [versionConflict, setVersionConflict] = useState(false);
   const [holdFor, setHoldFor] = useState<DismissalDto | null>(null);
   const [retainFor, setRetainFor] = useState<DismissalDto | null>(null);
+  const [dispositionNotice, setDispositionNotice] = useState<
+    { tone: 'ok' | 'error'; text: string } | null
+  >(null);
   const actorId = actor?.actorId ?? null;
   const [pickedClassroomId, setPickedClassroomId] = useState<string | null>(null);
   const [pickActorId, setPickActorId] = useState(actorId);
@@ -197,6 +207,51 @@ export default function ClassroomPage() {
     }
   }
 
+  /**
+   * P2-131t — record absent / bus / walker. Success only from the server row; every error
+   * shows the server outcome, clears pending, and refreshes (no optimistic success).
+   */
+  async function recordDisposition(dismissal: DismissalDto, kind: DispositionKind): Promise<void> {
+    if (!actor || !online) return;
+    const key = newIdempotencyKey(`disposition-${kind}`);
+    const name = studentDisplay(dismissal.studentId).displayName;
+    setCardErrors((m) => ({ ...m, [dismissal.dismissalId]: '' }));
+    setDispositionNotice(null);
+    savePendingMutation({
+      requestId: key,
+      route: kind === 'absent' ? 'mark-absent' : 'dismiss-other-method',
+      dismissalId: dismissal.dismissalId,
+      startedAt: new Date().toISOString(),
+      status: 'pending',
+    });
+    let auth;
+    try {
+      auth = authFromSession(actor);
+    } catch (e) {
+      markPendingResolved(key, 'failed');
+      setDispositionNotice({ tone: 'error', text: `${name}: Not recorded — ${(e as Error).message}` });
+      return;
+    }
+    const result = await attemptDisposition({
+      auth,
+      dismissal,
+      kind,
+      idempotencyKey: key,
+      setPending: (p) => setBusyId(p ? dismissal.dismissalId : null),
+    });
+    if (result.kind === 'recorded') {
+      markPendingResolved(key, 'resolved');
+      applyDismissal(result.outcome.row);
+      setDispositionNotice({ tone: 'ok', text: `${name}: ${result.outcome.label}` });
+      return;
+    }
+    markPendingResolved(key, result.kind === 'refused' ? 'failed' : 'resolved');
+    if (result.kind === 'refused' && result.stale) setVersionConflict(true);
+    setCardErrors((m) => ({ ...m, [dismissal.dismissalId]: result.message }));
+    setDispositionNotice({ tone: 'error', text: `${name}: ${result.message}` });
+    await refresh();
+  }
+
   async function commitHold(dismissal: DismissalDto, reason: string): Promise<void> {
     if (!actor || !online) return;
     const key = newIdempotencyKey('hold');
@@ -280,17 +335,21 @@ export default function ClassroomPage() {
 
   if (!actor) return null;
 
+  // P2-131t: classroom-recorded absent/bus/walker rows are listed in the disposition panel,
+  // not on the staging board or as supervised leftovers (they are not retained).
   const board = inClassroom.filter(
     (d) =>
-      ['staging_requested', 'staging_acknowledged', 'ready_for_pickup', 'held'].includes(d.state) ||
-      isRetainedDismissal(d),
+      !recordedDisposition(d) &&
+      (['staging_requested', 'staging_acknowledged', 'ready_for_pickup', 'held'].includes(d.state) ||
+        isRetainedDismissal(d)),
   );
   const remaining = inClassroom.filter(
     (d) => !['handed_over', 'cancelled'].includes(d.state),
   );
   const supervised = inClassroom.filter(
-    (d) => isHeldDismissal(d) || isRetainedDismissal(d),
+    (d) => !recordedDisposition(d) && (isHeldDismissal(d) || isRetainedDismissal(d)),
   );
+  const assignedClassroomIds = assignments.map((a) => a.classroomId);
 
   return (
     <main className="app-shell">
@@ -470,6 +529,19 @@ export default function ClassroomPage() {
         </div>
       )}
 
+      {assignmentsKnown && scope.kind === 'scoped' && !loading ? (
+        <ClassroomDispositionPanel
+          rows={inClassroom}
+          roles={actor.roles ?? []}
+          assignedClassroomIds={assignedClassroomIds}
+          online={online}
+          busyId={busyId}
+          errors={cardErrors}
+          notice={dispositionNotice}
+          onRecord={(d, kind) => void recordDisposition(d, kind)}
+        />
+      ) : null}
+
       <h3 style={{ marginTop: '2rem' }}>Supervised leftovers (held / retained — not collected)</h3>
       <p className="muted">{supervised.length} student(s) still under staff supervision</p>
       <ul>
@@ -490,7 +562,11 @@ export default function ClassroomPage() {
         {remaining.map((d) => (
           <li key={d.dismissalId}>
             {d.studentId.slice(0, 8)}… · {d.state}
-            {isRetainedDismissal(d) ? ' (retained — not collected)' : ''}
+            {recordedDisposition(d)
+              ? ` (${recordedDispositionLabel(recordedDisposition(d)!)})`
+              : isRetainedDismissal(d)
+                ? ' (retained — not collected)'
+                : ''}
             {isHeldDismissal(d) ? ' (held — not collected)' : ''}
           </li>
         ))}
