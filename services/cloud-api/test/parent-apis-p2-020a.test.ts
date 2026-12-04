@@ -430,11 +430,11 @@ describe('P2-020a integrated path smoke (seed Avery→Jordan)', () => {
       schoolId: IDS.schoolOak,
     });
     assert.equal(today.statusCode, 200, today.body);
-    const jordan = (today.json().children as Array<{ studentId: string; accessGranted: boolean }>).find(
+    const jordan = (today.json().children as Array<{ studentId: string; relationshipStatus: string }>).find(
       (c) => c.studentId === IDS.studentJordan,
     );
     assert.ok(jordan);
-    assert.equal(jordan!.accessGranted, true);
+    assert.equal(jordan!.relationshipStatus, 'active');
 
     const claim = await app.inject({
       method: 'GET',

@@ -81,7 +81,6 @@ describe('SEC-012 relationship isolation', () => {
     const children = today.json().children as Array<{
       studentId: string;
       relationshipStatus: string;
-      accessGranted: boolean;
       pickupMethod: string | null;
       broadStatus: string | null;
       permissions: string[];
@@ -91,7 +90,6 @@ describe('SEC-012 relationship isolation', () => {
 
     const riley = children.find((c) => c.studentId === IDS.studentRiley)!;
     assert.equal(riley.relationshipStatus, 'pending-school-approval');
-    assert.equal(riley.accessGranted, false);
     assert.equal(riley.pickupMethod, null);
     assert.equal(riley.broadStatus, null);
     assert.deepEqual(riley.permissions, []);
@@ -267,10 +265,10 @@ describe('SEC-013 invitation / linking abuse', () => {
       actorId: IDS.userOakGuardianCasey,
       schoolId: IDS.schoolOak,
     });
-    const riley = (today.json().children as Array<{ studentId: string; accessGranted: boolean }>).find(
+    const riley = (today.json().children as Array<{ studentId: string; relationshipStatus: string }>).find(
       (c) => c.studentId === IDS.studentRiley,
     )!;
-    assert.equal(riley.accessGranted, false);
+    assert.equal(riley.relationshipStatus, 'pending-school-approval');
 
     const del = await inject('POST', '/v1/delegations', {
       actorId: IDS.userOakGuardianCasey,

@@ -998,8 +998,6 @@ export type ParentTodayChild = {
   /** P2-131a additive: bus|walker on dismiss-other-method rows; null otherwise (incl. retained). */
   otherMethod: 'bus' | 'walker' | null;
   familyId: string | null;
-  /** Explicit: pending invite never grants student operational access (SEC-013). */
-  accessGranted: boolean;
 };
 
 export type ParentTodayResponse = {
@@ -1078,7 +1076,6 @@ export async function getParentToday(
           ? dismissal.other_method
           : null,
       familyId: invFamily,
-      accessGranted: true,
     });
   }
 
@@ -1095,7 +1092,6 @@ export async function getParentToday(
       dismissalState: null,
       otherMethod: null,
       familyId: inv.familyId,
-      accessGranted: false,
     });
   }
 

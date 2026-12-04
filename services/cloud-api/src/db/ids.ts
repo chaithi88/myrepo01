@@ -43,6 +43,8 @@ export const IDS = {
   inviteAcceptTokenCaseyRiley: 'inv_synth_casey_riley_accept_7f3a9c2e1b0d4e5f',
   planJordan: 'aaaa1111-1111-4111-8111-111111111101',
   planRiley: 'aaaa1111-1111-4111-8111-111111111102',
+  /** P2-131b: Bob bus plan so Teacher/QA can record a matching bus disposition. */
+  planBob: 'aaaa1111-1111-4111-8111-111111111103',
   /** P2-004 Enhanced session + active delegation + QR presentation (synthetic) */
   sessionOakEnhanced: 'bbbb2222-2222-4222-8222-222222222201',
   visitOakEnhanced: 'bbbb2222-2222-4222-8222-222222222211',

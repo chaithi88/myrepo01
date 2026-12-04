@@ -55,6 +55,25 @@ export async function resetSyntheticData(db: DbClient): Promise<void> {
 /** Two-school synthetic fixture (Oakridge + Pinecrest). No real PII.
  *  @returns true when fixture was inserted; false when skipped (tenant already present).
  */
+async function upsertSeedPickupPlan(
+  db: DbClient,
+  id: string,
+  studentId: string,
+  method: 'car' | 'bus' | 'walker',
+  schoolId: string = IDS.schoolOak,
+): Promise<void> {
+  const existing = await db.get<{ id: string }>(
+    `SELECT id FROM pickup_plan WHERE school_id = ? AND student_id = ? AND plan_date = ?`,
+    [schoolId, studentId, SEED_SCHOOL_DATE],
+  );
+  if (existing) return;
+  await db.run(
+    `INSERT INTO pickup_plan (id, tenant_id, school_id, student_id, plan_date, method, version)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [id, IDS.tenant, schoolId, studentId, SEED_SCHOOL_DATE, method, 1],
+  );
+}
+
 export async function seedSyntheticFixture(db: DbClient): Promise<boolean> {
   const existing = await db.get<{ c: number }>('SELECT COUNT(*) AS c FROM tenant');
   if (existing && Number(existing.c) > 0) return false;
@@ -280,16 +299,15 @@ export async function seedSyntheticFixture(db: DbClient): Promise<boolean> {
       ],
     );
 
-    await db.run(
-      `INSERT INTO pickup_plan (id, tenant_id, school_id, student_id, plan_date, method, version)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [IDS.planJordan, IDS.tenant, IDS.schoolOak, IDS.studentJordan, SEED_SCHOOL_DATE, 'car', 1],
-    );
-    await db.run(
-      `INSERT INTO pickup_plan (id, tenant_id, school_id, student_id, plan_date, method, version)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [IDS.planRiley, IDS.tenant, IDS.schoolOak, IDS.studentRiley, SEED_SCHOOL_DATE, 'car', 1],
-    );
+    // P2-131b: date-independent SEED_SCHOOL_DATE plans so Teacher/QA can exercise
+    // bus and walker success as well as METHOD_MISMATCH (no plan / wrong method).
+    //   Alice  — no plan (refusal)
+    //   Bob    — bus
+    //   Jordan — car (unchanged)
+    //   Riley  — walker (was car; car remains on Jordan)
+    await upsertSeedPickupPlan(db, IDS.planJordan, IDS.studentJordan, 'car');
+    await upsertSeedPickupPlan(db, IDS.planRiley, IDS.studentRiley, 'walker');
+    await upsertSeedPickupPlan(db, IDS.planBob, IDS.studentBob, 'bus');
 
     await db.run(
       `INSERT INTO vehicle (id, tenant_id, school_id, plate_jurisdiction, plate_normalized, family_id) VALUES (?, ?, ?, ?, ?, ?)`,

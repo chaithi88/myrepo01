@@ -17,6 +17,7 @@ import { authHeaders } from './helpers/authHeaders.js';
 import { TEST_DRIVERS, openTestDb } from './helpers/testDrivers.js';
 import { outboxPayloads, tableColumns } from './helpers/dbNeutral.js';
 import { standardPartyFixture } from './helpers/standardPartyFixture.js';
+import { contractErrors } from './helpers/contractSchema.js';
 
 function schoolDateOffset(days: number): string {
   const [y, m, d] = SEED_SCHOOL_DATE.split('-').map(Number);
@@ -176,6 +177,43 @@ for (const driver of TEST_DRIVERS) {
         ]),
         /other_method|CHECK|constraint|23514/i,
       );
+    });
+
+    it('GET /v1/parent/today matches ParentTodayChild; seed plans cover bus, walker, car, and no plan', async () => {
+      const plans = await db.all<{ student_id: string; method: string }>(
+        `SELECT student_id, method FROM pickup_plan WHERE school_id = ? AND plan_date = ?`,
+        [IDS.schoolOak, SEED_SCHOOL_DATE],
+      );
+      const byStudent = Object.fromEntries(plans.map((p) => [p.student_id, p.method]));
+      assert.equal(byStudent[IDS.studentAlice], undefined, 'Alice has no plan (METHOD_MISMATCH / no-plan refusals)');
+      assert.equal(byStudent[IDS.studentBob], 'bus');
+      assert.equal(byStudent[IDS.studentJordan], 'car');
+      assert.equal(byStudent[IDS.studentRiley], 'walker');
+
+      const today = await get(`/v1/parent/today?schoolDate=${SEED_SCHOOL_DATE}`, IDS.userOakGuardianAvery);
+      assert.equal(today.statusCode, 200, today.body);
+      const children = today.json().children as Array<Record<string, unknown>>;
+      assert.ok(children.length >= 1, today.body);
+      for (const child of children) {
+        assert.equal('accessGranted' in child, false, JSON.stringify(child));
+        assert.equal(contractErrors('ParentTodayChild', child), null, JSON.stringify(child));
+      }
+      const jordan = children.find((c) => c.studentId === IDS.studentJordan);
+      const riley = children.find((c) => c.studentId === IDS.studentRiley);
+      assert.equal(jordan?.pickupMethod, 'car');
+      assert.equal(jordan?.relationshipStatus, 'active');
+      assert.equal(riley?.pickupMethod, 'walker');
+
+      const pending = await get(`/v1/parent/today?schoolDate=${SEED_SCHOOL_DATE}`, IDS.userOakGuardianCasey);
+      assert.equal(pending.statusCode, 200, pending.body);
+      for (const child of pending.json().children as Array<Record<string, unknown>>) {
+        assert.equal('accessGranted' in child, false, JSON.stringify(child));
+        assert.equal(contractErrors('ParentTodayChild', child), null, JSON.stringify(child));
+      }
+      const caseyRiley = (pending.json().children as Array<Record<string, unknown>>).find(
+        (c) => c.studentId === IDS.studentRiley,
+      );
+      assert.equal(caseyRiley?.relationshipStatus, 'pending-school-approval');
     });
 
     it('session start provisions expected rows once; reopen and draft do not', async () => {
