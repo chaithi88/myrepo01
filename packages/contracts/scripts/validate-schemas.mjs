@@ -1838,7 +1838,9 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     const r = doc.paths['/sessions/{sessionId}/close'].post.responses['409'];
     const one = r.content['application/json'].schema.oneOf;
     if (one?.[0]?.$ref !== '#/components/schemas/DispositionIncompleteError') throw new Error('branch 1');
-    if (one[1].allOf[0].$ref !== '#/components/schemas/ErrorBody' || one[1].allOf[1].properties.code.not.const !== 'DISPOSITION_INCOMPLETE') throw new Error('branch 2');
+    // P2-131a3: branch 2 (plain) now excludes DISPOSITION_INCOMPLETE and RECONCILIATION_INCOMPLETE; branch 3 is ReconciliationIncompleteError.
+    if (one[1].allOf[0].$ref !== '#/components/schemas/ErrorBody' || JSON.stringify(one[1].allOf[1].properties.code.not.enum) !== JSON.stringify(['DISPOSITION_INCOMPLETE', 'RECONCILIATION_INCOMPLETE'])) throw new Error('branch 2');
+    if (one[2]?.$ref !== '#/components/schemas/ReconciliationIncompleteError' || one.length !== 3) throw new Error('branch 3');
     const d = flat(r.description);
     if (!d.includes('`HELD_STAFF_REQUIRED` is unchanged') || !d.includes('only after completeness')) throw new Error('HELD_STAFF_REQUIRED order');
     const eb = doc.components.schemas.ErrorBody;
@@ -2924,18 +2926,19 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
       if (op.requestBody.content['application/json'].schema.$ref !== `#/components/schemas/${want[k]}`) throw new Error(`${path} body schema`);
       if (!flat(op.description).includes('P2-131a')) throw new Error(`${path} must cite P2-131a`);
     }
-    if (Object.keys(doc.paths).some((p) => /\/(bus|walker)(\/|$)|correct-disposition|undo/.test(p))) throw new Error('no separate bus/walker or correction path (R1, Q2 default)');
+    if (Object.keys(doc.paths).some((p) => /\/(bus|walker)(\/|$)|correct-disposition|undo/.test(p))) throw new Error('no separate bus/walker path (R1)');
+    if (!doc.paths['/dismissals/{dismissalId}/revert']?.post) throw new Error('Q2 approved: revert route missing');
     return '5 paths';
   });
 
-  run('dispositions: classroom_staff assigned only; Q1/Q2/Q3 OPEN with fail-closed defaults', () => {
+  run('dispositions: classroom_staff assigned + school_admin school-scoped; Q1/Q2/Q3 approved; check order state before plan', () => {
     for (const path of [P.absent, P.other]) {
       const d = flat(doc.paths[path].post.description);
-      for (const k of ['`classroom_staff`', 'assigned classroom', 'CLASSROOM_DENIED', 'ROLE_DENIED', 'Q1 OPEN', 'Q2 OPEN', INV, 'STUDENT_UNAVAILABLE', 'decision 15', 'as reported by Coordinator']) if (!d.includes(k)) throw new Error(`${path}: ${k}`);
+      for (const k of ['`classroom_staff`', 'assigned classroom', 'CLASSROOM_DENIED', 'ROLE_DENIED', '`school_admin`', 'Q1 approved', 'Q2 approved', INV, 'STUDENT_UNAVAILABLE', 'decision 15', 'as reported by Coordinator', 't529s2288']) if (!d.includes(k)) throw new Error(`${path}: ${k}`);
       for (const k of ['SESSION_CLOSED', 'VERSION_CONFLICT', 'INVALID_TRANSITION', 'held student', 'IDEMPOTENCY_KEY_REUSE']) if (!d.includes(k)) throw new Error(`${path} check order: ${k}`);
     }
     const o = flat(doc.paths[P.other].post.description);
-    for (const k of ['Q3 OPEN', 'METHOD_MISMATCH', 'fail-closed default', 'Vehicle fields present', 'PRD-009.3', '`expected` / `staging_requested`', 'retain']) if (!o.includes(k)) throw new Error(`other: ${k}`);
+    for (const k of ['Q3 approved', 'METHOD_MISMATCH', 'Vehicle fields present', 'PRD-009.3', '`expected` / `staging_requested`', 'retain', 'state before plan']) if (!o.includes(k)) throw new Error(`other: ${k}`);
     // check order: closed session before stale version before held before plan mismatch
     const order = ['422 `VALIDATION`', '404 `DISMISSAL_NOT_FOUND`', '403 `CLASSROOM_DENIED`', '409 `SESSION_CLOSED`', '409 `VERSION_CONFLICT`', '409 `INVALID_TRANSITION`', '409 `METHOD_MISMATCH`'];
     const co = o.slice(o.indexOf('**Check order:**'));
@@ -3068,9 +3071,413 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     const rows = csv.map((l) => l.split(','));
     const has = (role, action, allowed) => rows.some((r) => r[0] === role && r[1] === action && r[3] === allowed);
     for (const [r, a, y] of [['school_admin', 'create_start_session', 'yes'], ['rcc_operator', 'create_start_session', 'yes'], ['school_admin', 'close_reopen_session', 'yes'], ['rcc_operator', 'close_reopen_session', 'no'],
-      ['classroom_staff', 'record_absent_disposition', 'yes'], ['classroom_staff', 'record_bus_walker_disposition', 'yes'], ['school_admin', 'record_student_disposition', 'no'], ['rcc_operator', 'record_student_disposition', 'no'],
-      ['pickup_staff', 'record_student_disposition', 'no'], ['any_authenticated', 'correct_recorded_disposition', 'no'], ['rcc_operator', 'confirm_visit_exit', 'yes'], ['rcc_operator', 'batch_begin_clearing_close', 'yes'],
+      ['classroom_staff', 'record_absent_disposition', 'yes'], ['classroom_staff', 'record_bus_walker_disposition', 'yes'], ['school_admin', 'record_absent_disposition', 'yes'], ['school_admin', 'record_bus_walker_disposition', 'yes'], ['school_admin', 'revert_disposition', 'yes'], ['rcc_operator', 'record_student_disposition', 'no'],
+      ['pickup_staff', 'record_student_disposition', 'no'], ['classroom_staff', 'revert_disposition', 'no'], ['any_authenticated', 'correct_recorded_disposition', 'no'], ['rcc_operator', 'confirm_visit_exit', 'yes'], ['rcc_operator', 'batch_begin_clearing_close', 'yes'],
       ['pickup_staff', 'confirm_visit_exit', 'no'], ['school_admin', 'batch_begin_clearing_close', 'no']]) if (!has(r, a, y)) throw new Error(`access-matrix ${r},${a},${y}`);
+  });
+}
+
+// P2-131a3: reconciliation gaps (visit cancel, batch discard, RECONCILIATION_INCOMPLETE details, snapshot item freeze). Base 9d47b32c.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const repo = join(root, '..', '..');
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-131a3 ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-131a3 ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const sch = (n) => {
+    const v = ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`);
+    if (!v) throw new Error(`schema ${n} not registered`);
+    return v;
+  };
+  const fx = (f) => loadJson(join(dir, f));
+  const okFx = (n, f) => { if (!sch(n)(fx(f))) throw new Error(`${f} vs ${n}: ${ajv.errorsText(sch(n).errors)}`); };
+  const badFx = (n, f) => { if (sch(n)(fx(f))) throw new Error(`${f} must be rejected by ${n}`); };
+  const CANCEL = '/visits/{visitId}/cancel';
+  const DISCARD = '/batches/{batchId}/discard';
+  const BLOCKERS = ['student_held', 'physical_handoff_recorded', 'release_committed', 'release_reservation_live', 'staging_in_progress', 'student_not_non_car', 'student_not_expected', 'not_disassociated'];
+  const KNOWN_CODES = new Set(['VALIDATION', 'ROLE_DENIED', 'CROSS_SCHOOL_DENIED', 'VISIT_NOT_FOUND', 'BATCH_NOT_FOUND', 'SESSION_CLOSED', 'SESSION_NOT_ACTIVE', 'VERSION_CONFLICT', 'STALE_VERSION', 'INVALID_TRANSITION', 'INVALID_STATE', 'RECONCILIATION_INCOMPLETE', 'IDEMPOTENCY_KEY_REUSE', 'IDEMPOTENCY_KEY_MISSING', 'VISIT_DISASSOCIATED', 'BATCH_UNRESOLVED', 'EXIT_NOT_CONFIRMED', 'DISPOSITION_INCOMPLETE', 'HELD_STAFF_REQUIRED', 'ACKNOWLEDGEMENT_INCOMPLETE', 'IDEMPOTENCY_CONFLICT', 'VERSION_REQUIRED', 'ALREADY_CLOSED']);
+
+  run('two operations (cancel, discard): rcc_operator, Idempotency-Key, school scope, strict bodies, cite P2-131a3', () => {
+    const want = { [CANCEL]: ['cancelVisit', 'VisitCancelRequest', 'Visit'], [DISCARD]: ['discardBatch', 'BatchDiscardRequest', 'BatchTransitionResponse'] };
+    for (const [path, [opId, body, resp]] of Object.entries(want)) {
+      const op = doc.paths[path]?.post;
+      if (!op) throw new Error(`missing POST ${path}`);
+      if (op.operationId !== opId) throw new Error(`${path} operationId`);
+      const refs = (op.parameters || []).map((p) => p.$ref);
+      for (const r of ['#/components/parameters/SchoolIdHeader', '#/components/parameters/IdempotencyKey']) if (!refs.includes(r)) throw new Error(`${path} missing ${r}`);
+      if (op.requestBody.content['application/json'].schema.$ref !== `#/components/schemas/${body}`) throw new Error(`${path} body schema`);
+      if (op.responses['200'].content['application/json'].schema.$ref !== `#/components/schemas/${resp}`) throw new Error(`${path} 200 schema`);
+      const d = flat(op.description);
+      for (const k of ['P2-131a3', '`rcc_operator`', 'Check order', '`ROLE_DENIED`', 'IDEMPOTENCY_KEY_REUSE', '`STALE_VERSION`', 'Never releases a student, clears holds, resolves cases']) if (!d.includes(k) && !(k.startsWith('Never') && d.includes('Never\nreleases'))) throw new Error(`${path}: ${k}`);
+      if (!op.responses['400'] || !op.responses['403'] || !op.responses['409'] || !op.responses['413'] || !op.responses['422']) throw new Error(`${path} responses`);
+      for (const c of d.match(/`[A-Z][A-Z_]{3,}`/g) || []) if (!KNOWN_CODES.has(c.slice(1, -1)) && c !== '`RCC_OPS_ROLES`') throw new Error(`${path}: new error code ${c} (no new codes in P2-131a3)`);
+    }
+    return 'both only reuse existing error codes';
+  });
+
+  run('VisitCancelRequest: strict, closed reasonCode enum, no free text; fixtures', () => {
+    const r = doc.components.schemas.VisitCancelRequest;
+    if (r.additionalProperties !== false || JSON.stringify(r.required) !== JSON.stringify(['expectedVersion', 'reasonCode'])) throw new Error('shape');
+    if (JSON.stringify(doc.components.schemas.VisitCancelReasonCode.enum) !== JSON.stringify(['all_students_non_car', 'false_detection'])) throw new Error('reason enum');
+    for (const f of ['visit-cancel-request.valid.json', 'visit-cancel-request.false-detection.valid.json']) okFx('VisitCancelRequest', f);
+    for (const f of ['free-text-reason', 'unknown-reason', 'missing-reason', 'plate']) badFx('VisitCancelRequest', `visit-cancel-request.${f}.invalid.json`);
+    okFx('Visit', 'visit.cancelled.response.json'); okFx('Visit', 'visit.cancelled-false-detection.response.json');
+    if (fx('visit.cancelled.response.json').state !== 'cancelled' || fx('visit.cancelled-false-detection.response.json').state !== 'cancelled') throw new Error('state');
+  });
+
+  run('cancel source states and refusals documented; held/commit/reservation/handoff/staging always block; never a release', () => {
+    const d = flat(doc.paths[CANCEL].post.description);
+    for (const k of ['`detected`, `needs_resolution`, `queued`, `assigned_to_batch`, `loading`', '`pickup_resolved` is **not** cancellable', 'details.blockers', 'Q-VC1', 'always** blocks', '`INVALID_STATE`', 'unbound', 'per-student release lock', 'Nothing is written']) if (!d.includes(k)) throw new Error(`cancel doc: ${k}`);
+    for (const b of BLOCKERS) if (!d.includes(`\`${b}\``)) throw new Error(`blocker ${b} not documented`);
+    if (JSON.stringify(doc.components.schemas.VisitCancelBlockerCode.enum) !== JSON.stringify(BLOCKERS)) throw new Error('blocker enum');
+    const vs = doc.components.schemas.VehicleVisitState.enum;
+    const dom = readFileSync(join(repo, 'packages', 'domain', 'src', 'states', 'vehicleVisit.ts'), 'utf8');
+    for (const st of ['detected', 'needs_resolution', 'queued', 'assigned_to_batch', 'loading']) if (!new RegExp(`${st}: \\{[^}]*cancel: 'cancelled'`).test(dom) || !vs.includes(st)) throw new Error(`domain cancel from ${st}`);
+    if (/pickup_resolved: \{[^}]*cancel/.test(dom)) throw new Error('domain now allows cancel from pickup_resolved; revisit the ruling');
+  });
+
+  run('VisitCancelBlockedError: closed details.blockers (ids and closed codes only); fixtures', () => {
+    const s = doc.components.schemas.VisitCancelBlockedError;
+    const det = s.allOf[1].properties.details;
+    if (det.additionalProperties !== false || det.items?.additionalProperties !== undefined) { /* details closed */ }
+    const it = det.properties.blockers.items;
+    if (it.additionalProperties !== false || JSON.stringify(it.required) !== JSON.stringify(['code']) || Object.keys(it.properties).sort().join() !== 'code,studentId') throw new Error('blocker item must be {code, studentId?}');
+    for (const f of ['visit-cancel-blocked.error.json', 'visit-cancel-blocked.not-disassociated.error.json']) { okFx('VisitCancelBlockedError', f); okFx('ErrorBody', f); }
+    for (const f of ['display-name', 'unknown-code', 'empty']) badFx('VisitCancelBlockedError', `visit-cancel-blocked.${f}.invalid.json`);
+    const b = fx('visit-cancel-blocked.error.json').details.blockers;
+    const order = b.map((x) => BLOCKERS.indexOf(x.code));
+    if (order.some((v, i) => i > 0 && v < order[i - 1])) throw new Error('fixture blockers must be in enum order');
+  });
+
+  run('BatchDiscardRequest: expectedVersion only (no reason, no physicalExitConfirmed); response is closed batch', () => {
+    const r = doc.components.schemas.BatchDiscardRequest;
+    if (r.additionalProperties !== false || JSON.stringify(r.required) !== JSON.stringify(['expectedVersion']) || Object.keys(r.properties).join() !== 'expectedVersion') throw new Error('shape');
+    okFx('BatchDiscardRequest', 'batch-discard-request.valid.json');
+    for (const f of ['physical-exit', 'reason']) badFx('BatchDiscardRequest', `batch-discard-request.${f}.invalid.json`);
+    okFx('BatchTransitionResponse', 'batch-transition.discarded.response.json');
+    if (fx('batch-transition.discarded.response.json').state !== 'closed') throw new Error('state');
+    const d = flat(doc.paths[DISCARD].post.description);
+    for (const k of ['`forming`, `locked`, `staging`, `loading`, `release_ready`, `held`', '`exit_authorized` / `clearing` / `closed` -> 409 `INVALID_TRANSITION`', 'every member visit is `cancelled`', 'details.remainingVisits', 'no `physicalExitConfirmed`']) if (!d.includes(k)) throw new Error(`discard doc: ${k}`);
+    const dom = readFileSync(join(repo, 'packages', 'domain', 'src', 'states', 'batch.ts'), 'utf8');
+    if (/discard/.test(dom)) throw new Error('domain already has discard; update the Backend delta in the handoff');
+  });
+
+  run('ReconciliationIncompleteError: optional closed details, ids/states/versions/closed codes only; fixtures; close 409 oneOf is exclusive', () => {
+    const s = doc.components.schemas.ReconciliationIncompleteError;
+    if (s.additionalProperties !== undefined || s.allOf[1].additionalProperties !== undefined) throw new Error('top level stays open like ErrorBody');
+    if (s.allOf[1].required.includes('details')) throw new Error('details must stay optional');
+    const det = s.allOf[1].properties.details;
+    if (det.additionalProperties !== false || JSON.stringify(det.required) !== JSON.stringify(['remainingCount', 'remainingVisits', 'remainingBatches'])) throw new Error('details');
+    const vi = det.properties.remainingVisits.items;
+    const bi = det.properties.remainingBatches.items;
+    if (vi.additionalProperties !== false || Object.keys(vi.properties).sort().join() !== 'batchId,blockingCode,state,version,visitId') throw new Error('visit item keys');
+    if (bi.additionalProperties !== false || Object.keys(bi.properties).sort().join() !== 'batchId,blockingCode,state,version') throw new Error('batch item keys');
+    const vstates = doc.components.schemas.VehicleVisitState.enum.filter((x) => x !== 'exited' && x !== 'cancelled');
+    const bstates = doc.components.schemas.BatchState.enum.filter((x) => x !== 'closed');
+    if (JSON.stringify([...vi.properties.state.enum].sort()) !== JSON.stringify([...vstates].sort())) throw new Error('visit state enum must be every non-terminal visit state');
+    if (JSON.stringify([...bi.properties.state.enum].sort()) !== JSON.stringify([...bstates].sort())) throw new Error('batch state enum must be every non-closed batch state');
+    const valid = ['reconciliation-incomplete.details.error.json', 'reconciliation-incomplete.legacy.error.json', 'batch-discard-reconciliation-incomplete.error.json', 'batch-reconciliation-incomplete.error.json'];
+    for (const f of valid) { okFx('ReconciliationIncompleteError', f); okFx('ErrorBody', f); }
+    for (const f of ['student-ids', 'free-text-reason', 'terminal-visit', 'closed-batch', 'plate']) badFx('ReconciliationIncompleteError', `reconciliation-incomplete.${f}.invalid.json`);
+    for (const f of ['reconciliation-incomplete.details.error.json', 'batch-discard-reconciliation-incomplete.error.json']) {
+      const d = fx(f).details;
+      if (d.remainingCount !== d.remainingVisits.length + d.remainingBatches.length) throw new Error(`${f}: remainingCount`);
+      const sorted = (a, k) => a.every((x, i) => i === 0 || a[i - 1][k] < x[k]);
+      if (!sorted(d.remainingVisits, 'visitId') || !sorted(d.remainingBatches, 'batchId')) throw new Error(`${f}: ordering`);
+    }
+    // blocking codes follow the state mapping documented in the schema
+    const vmap = { pickup_resolved: 'exit_required' };
+    for (const v of fx('reconciliation-incomplete.details.error.json').details.remainingVisits) if (v.blockingCode !== (vmap[v.state] ?? 'cancel_or_complete_required')) throw new Error('visit blockingCode mapping');
+    // the close 409 oneOf: each fixture matches exactly one branch
+    const oneOf = doc.paths['/sessions/{sessionId}/close'].post.responses['409'].content['application/json'].schema.oneOf;
+    const names = oneOf.map((o) => o.$ref ? o.$ref.split('/').pop() : null);
+    if (names[0] !== 'DispositionIncompleteError' || names[2] !== 'ReconciliationIncompleteError') throw new Error('oneOf order');
+    const branch = [sch('DispositionIncompleteError'), null, sch('ReconciliationIncompleteError')];
+    const plain = ajv.compile({ allOf: [{ $ref: 'rideguard-openapi#/components/schemas/ErrorBody' }, { properties: { code: { not: { enum: ['DISPOSITION_INCOMPLETE', 'RECONCILIATION_INCOMPLETE'] } } } }] });
+    branch[1] = plain;
+    const hits = (body) => branch.filter((b) => b(body)).length;
+    for (const f of ['reconciliation-incomplete.details.error.json', 'reconciliation-incomplete.legacy.error.json']) if (hits(fx(f)) !== 1) throw new Error(`${f}: must match exactly one oneOf branch`);
+    if (hits(fx('close-session.disposition-incomplete.error.json')) !== 1) throw new Error('DISPOSITION_INCOMPLETE must still match exactly one branch');
+    if (hits({ code: 'ALREADY_CLOSED', message: 'x', requestId: 'r' }) !== 1) throw new Error('plain code must match exactly one branch');
+  });
+
+  run('SessionSnapshot visits/batches frozen: Visit and BatchRow (closed); BatchRow = BatchTransitionResponse members', () => {
+    const S = doc.components.schemas;
+    if (S.SessionSnapshot.properties.visits.items.$ref !== '#/components/schemas/Visit') throw new Error('visits items');
+    if (S.SessionSnapshot.properties.batches.items.$ref !== '#/components/schemas/BatchRow') throw new Error('batches items');
+    if (S.Visit.additionalProperties !== false || S.BatchRow.additionalProperties !== false) throw new Error('closed');
+    if (JSON.stringify(Object.keys(S.BatchRow.properties)) !== JSON.stringify(Object.keys(S.BatchTransitionResponse.properties)) || JSON.stringify(S.BatchRow.required) !== JSON.stringify(S.BatchTransitionResponse.required)) throw new Error('BatchRow must equal BatchTransitionResponse members');
+    if (S.BatchRow.properties.state.$ref !== '#/components/schemas/BatchState') throw new Error('state ref');
+    if (JSON.stringify(Object.keys(S.BatchRow.properties)).match(/bay/i)) throw new Error('no bay fields');
+    okFx('SessionSnapshot', 'session-snapshot.visits-batches.response.json');
+    okFx('SessionSnapshot', 'session-snapshot.response.json');
+    for (const f of ['visit-extra-key', 'batch-bay', 'batch-unknown-state', 'batch-missing-visitids']) badFx('SessionSnapshot', `session-snapshot.${f}.invalid.json`);
+  });
+
+  run('drift check: recorded cloud-api snapshots (evidence/test-runs) conform to the frozen Visit and BatchRow', () => {
+    const base = join(repo, 'evidence', 'test-runs');
+    if (!existsSync(base)) return 'evidence not present, skipped';
+    let snaps = 0; let visits = 0; let batches = 0;
+    for (const d of readdirSync(base).filter((x) => !x.startsWith('.'))) {
+      for (const f of readdirSync(join(base, d)).filter((x) => /^http-bodies\.jsonl/.test(x))) {
+        for (const line of readFileSync(join(base, d, f), 'utf8').split('\n')) {
+          if (!line.trim()) continue;
+          let rec; try { rec = JSON.parse(line); } catch { continue; }
+          const b = rec.response;
+          if (!b || !Array.isArray(b.visits) || !Array.isArray(b.batches) || !b.session) continue;
+          snaps += 1;
+          for (const v of b.visits) { visits += 1; if (!sch('Visit')(v)) throw new Error(`${d}: visit ${ajv.errorsText(sch('Visit').errors)}`); }
+          for (const x of b.batches) { batches += 1; if (!sch('BatchRow')(x)) throw new Error(`${d}: batch ${ajv.errorsText(sch('BatchRow').errors)}`); }
+        }
+      }
+    }
+    return `${snaps} snapshots, ${visits} visits, ${batches} batches, 0 drift`;
+  });
+
+  run('event payload schemas + fixtures; effect flags const false; no student ids, no physicalExitConfirmed on discard', () => {
+    for (const n of ['visit-cancelled', 'batch-discarded']) {
+      const sc = loadJson(join(eventsDir, `${n}.payload.schema.json`));
+      for (const f of ['releasesStudent', 'clearsHolds', 'resolvesCases', 'grantsGuardianAuthority', 'writesSignalState']) if (sc.properties[f]?.const !== false || !sc.required.includes(f)) throw new Error(`${n}.${f}`);
+      if (sc.additionalProperties !== false) throw new Error(`${n} allowlist`);
+      for (const k of ['studentIds', 'studentId', 'plate', 'vehicleId', 'displayName', 'reason', 'note']) if (sc.properties[k]) throw new Error(`${n} must not carry ${k}`);
+      const vp = ajv.compile(sc);
+      const ev = loadJson(join(fixturesDir, `${n}.event.json`));
+      assertNoBayFields(ev, n);
+      if (!validateEnvelope(ev)) throw new Error(`${n} envelope: ${ajv.errorsText(validateEnvelope.errors)}`);
+      if (!vp(ev.payload)) throw new Error(`${n} payload: ${ajv.errorsText(vp.errors)}`);
+    }
+    if (loadJson(join(eventsDir, 'batch-discarded.payload.schema.json')).properties.physicalExitConfirmed) throw new Error('discard claims no physical exit');
+    const neg = [['visit-cancelled', 'visit-cancelled.releases-student.invalid.payload.json'], ['visit-cancelled', 'visit-cancelled.unknown-reason.invalid.payload.json'], ['visit-cancelled', 'visit-cancelled.student-ids.invalid.payload.json'], ['batch-discarded', 'batch-discarded.physical-exit.invalid.payload.json'], ['batch-discarded', 'batch-discarded.from-exit-authorized.invalid.payload.json']];
+    for (const [sc, f] of neg) if (ajv.compile(loadJson(join(eventsDir, `${sc}.payload.schema.json`)))(loadJson(join(fixturesDir, f)))) throw new Error(`${f} must be rejected`);
+    return `2 events, ${neg.length} negatives`;
+  });
+
+  run('audit catalog: same P2-131a conventions, closed reasons, shared denylist, no retention change', () => {
+    const prior = loadJson(join(root, 'audit', 'audit-events.p2-131a.json'));
+    const cat = loadJson(join(root, 'audit', 'audit-events.p2-131a3.json'));
+    if (JSON.stringify(cat.events.map((e) => e.action)) !== JSON.stringify(['visit.cancelled', 'batch.discarded'])) throw new Error('event list');
+    if (cat.table !== 'audit_event' || cat.outcome !== 'success' || !cat.sameTransactionAsStateChange || cat.refusalsAudited || cat.replaysAudited || !cat.canonicalIdsOnly || cat.freeTextReason !== false) throw new Error('conventions');
+    if (JSON.stringify(cat.forbiddenPayloadKeys) !== JSON.stringify(prior.forbiddenPayloadKeys) || JSON.stringify(cat.requiredFields) !== JSON.stringify(prior.requiredFields)) throw new Error('denylist/required fields must equal P2-131a');
+    for (const e of cat.events) {
+      if (e.actorRole !== 'rcc_operator' || e.changedRowsRequired !== 1 || !e.sameTransactionAsStateChange || e.gap !== 'P2-131a3' || e.outboxEventType !== e.action) throw new Error(`${e.action} fields`);
+      if (e.afterStateKeys.some((k) => cat.forbiddenPayloadKeys.includes(k) || /student|name|plate/i.test(k) && k !== 'studentCount')) throw new Error(`${e.action} afterState key`);
+    }
+    if (/retention|purge|delete/i.test(JSON.stringify(cat.invariants))) throw new Error('no retention change');
+    const rows = readFileSync(join(repo, 'docs', 'security', 'access-matrix.csv'), 'utf8').trim().split('\n').map((l) => l.split(','));
+    const has = (r, a, y) => rows.some((x) => x[0] === r && x[1] === a && x[3] === y);
+    for (const [r, a, y] of [['rcc_operator', 'cancel_visit', 'yes'], ['pickup_staff', 'cancel_visit', 'no'], ['rcc_operator', 'discard_batch', 'yes'], ['school_admin', 'discard_batch', 'no']]) if (!has(r, a, y)) throw new Error(`access-matrix ${r},${a},${y}`);
+    if (rows.some((x) => x[0] === 'rcc_operator' && x[1] === 'close_reopen_session' && x[3] === 'yes')) throw new Error('rcc_operator must not close sessions');
+  });
+
+  run('docs: design note, ADR-014 notes, handoff section 7 carry the rulings and OPEN items', () => {
+    const design = readFileSync(join(repo, 'docs', 'architecture', 'P2-131a3_RECONCILIATION_GAPS.md'), 'utf8');
+    for (const k of ['Q-VC1', 'Q-VC2', 'Q-LBL1', 'as reported by Coordinator', 'P2-131c', 'cancel', 'discard', 'fail-closed', 'RECONCILIATION_INCOMPLETE', 'Q-ID1']) if (!design.includes(k)) throw new Error(`design: ${k}`);
+    const adr = readFileSync(join(repo, 'docs', 'architecture', 'DECISIONS.md'), 'utf8');
+    for (const k of ['P2-131a3 notes', 'R5', 'Q-VC1']) if (!adr.includes(k)) throw new Error(`ADR-014: ${k}`);
+    const ho = readFileSync(join(repo, 'evidence', 'handoffs', 'TASK-P2-131a-architect.md'), 'utf8');
+    for (const k of ['## 7', 'P2-131a3', 'Backend P2-131c', 'Q-VC1', 'Q-VC2', 'Q-LBL1']) if (!ho.includes(k)) throw new Error(`handoff: ${k}`);
+  });
+}
+
+// P2-131a4: check-order/binding rulings, Q1-Q3 approved, revert, Security 6638d10b conditions, Q-A1..Q-A11.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const repo = join(root, '..', '..');
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-131a4 ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-131a4 ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const sch = (n) => {
+    const v = ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`);
+    if (!v) throw new Error(`schema ${n} not registered`);
+    return v;
+  };
+  const fx = (f) => loadJson(join(dir, f));
+  const okFx = (n, f) => { if (!sch(n)(fx(f))) throw new Error(`${f} vs ${n}: ${ajv.errorsText(sch(n).errors)}`); };
+  const badFx = (n, f) => { if (sch(n)(fx(f))) throw new Error(`${f} must be rejected by ${n}`); };
+  const REVERT = '/dismissals/{dismissalId}/revert';
+  const REASONS = ['parent_contacted_school', 'school_record', 'classroom_report', 'other_documented'];
+  const REVERT_REASONS = ['recorded_in_error', 'plan_changed'];
+  const REVERT_BLOCKERS = ['student_held', 'physical_handoff_recorded', 'release_committed', 'release_reservation_exists', 'qr_presentation_validated', 'already_released_on_date', 'visit_binding_live'];
+
+  run('ruling 1: dismiss-other-method checks INVALID_TRANSITION before METHOD_MISMATCH (state before plan)', () => {
+    const o = flat(doc.paths['/dismissals/{dismissalId}/dismiss-other-method'].post.description);
+    const co = o.slice(o.indexOf('**Check order'));
+    const a = co.indexOf('409 `INVALID_TRANSITION`');
+    const b = co.indexOf('409 `METHOD_MISMATCH`');
+    if (a < 0 || b < 0 || a >= b) throw new Error(`state must precede plan: it=${a} mm=${b}`);
+    if (!o.includes('state before plan') || !o.includes('does not leak plan information')) throw new Error('ruling 1 prose');
+  });
+
+  run('ruling 2: mark-absent keeps visitId; all_students_non_car covers a fully-absent bound visit; sibling stays on the visit', () => {
+    const d = flat(doc.paths['/dismissals/{dismissalId}/mark-absent'].post.description);
+    if (!d.includes('`visitId` unchanged') || !d.includes('P2-131a4 ruling 2')) throw new Error('visitId unchanged');
+    const c = flat(doc.paths['/visits/{visitId}/cancel'].post.description);
+    if (!c.includes('all_students_non_car') || !c.includes('`queued`')) throw new Error('cancel source');
+    const su = flat(doc.paths['/sessions/{sessionId}/start']?.post?.description || '') + ' ' + (doc.info?.description || '');
+    // STUDENT_UNAVAILABLE on reserve/commit/handoff/confirm is already contracted; pin the item-15 list plus Q-A3
+    const item = Object.values(doc.paths).some((p) => p.post && flat(p.post.description).includes('reserve, both commits, handoff, confirm-physical'));
+    if (!item && !flat(JSON.stringify(doc)).includes('reserve, both commits, handoff, confirm-physical')) throw new Error('car-pickup list');
+  });
+
+  run('Q1/Q2/Q3 approved: school_admin records with required reasonCode; classroom_staff optional; revert route; METHOD_MISMATCH approved', () => {
+    if (JSON.stringify(doc.components.schemas.DispositionReasonCode.enum) !== JSON.stringify(REASONS)) throw new Error('reason enum');
+    if (JSON.stringify(doc.components.schemas.DispositionRevertReasonCode.enum) !== JSON.stringify(REVERT_REASONS)) throw new Error('revert reason enum');
+    const op = doc.paths[REVERT]?.post;
+    if (!op) throw new Error('missing revert');
+    if (op.requestBody.content['application/json'].schema.$ref !== '#/components/schemas/DismissalRevertRequest') throw new Error('body');
+    const refs = (op.parameters || []).map((p) => p.$ref);
+    for (const r of ['#/components/parameters/SchoolIdHeader', '#/components/parameters/IdempotencyKey']) if (!refs.includes(r)) throw new Error(r);
+    const d = flat(op.description);
+    for (const k of ['Q2 approved', 't529s2288', '`school_admin`', 'SESSION_CLOSED', 'VERSION_CONFLICT', 'ROLE_DENIED', 'INVALID_TRANSITION', 'INVALID_STATE', 'must not revive', 'Never grants pickup authority', 'recorded_in_error', 'plan_changed']) if (!d.includes(k)) throw new Error(`revert: ${k}`);
+    for (const b of REVERT_BLOCKERS) if (!d.includes(`\`${b}\``)) throw new Error(`blocker ${b}`);
+    // classroom optional, admin required
+    for (const path of ['/dismissals/{dismissalId}/mark-absent', '/dismissals/{dismissalId}/dismiss-other-method']) {
+      const t = flat(doc.paths[path].post.description);
+      if (!t.includes('Required for `school_admin`') || !t.includes('Optional for `classroom_staff`') || !t.includes('1902b424')) throw new Error(`${path} reasonCode rules`);
+    }
+    if (!flat(doc.paths['/dismissals/{dismissalId}/dismiss-other-method'].post.description).includes('Q3 approved')) throw new Error('Q3');
+  });
+
+  run('request/response/error fixtures for reasonCode, revert, and student_not_expected', () => {
+    okFx('MarkAbsentRequest', 'mark-absent-request.valid.json');
+    okFx('MarkAbsentRequest', 'mark-absent-request.reason-code.valid.json');
+    badFx('MarkAbsentRequest', 'mark-absent-request.unknown-reason.invalid.json');
+    badFx('MarkAbsentRequest', 'mark-absent-request.reason-text.invalid.json');
+    okFx('DismissOtherMethodRequest', 'dismiss-other-method-request.reason-code.valid.json');
+    okFx('DismissalRevertRequest', 'revert-request.valid.json');
+    okFx('DismissalRevertRequest', 'revert-request.plan-changed.valid.json');
+    for (const f of ['missing-reason', 'free-text', 'unknown-reason']) badFx('DismissalRevertRequest', `revert-request.${f}.invalid.json`);
+    okFx('DismissalRow', 'dismissal-row.reverted-expected.response.json');
+    okFx('DismissalRow', 'dismissal-row.reverted-expected-bound.response.json'); // valid DismissalRow shape; not a revert 200 (Q-A13 refuses a live binding)
+    if (fx('dismissal-row.reverted-expected.response.json').state !== 'expected') throw new Error('state');
+    if (fx('dismissal-row.reverted-expected.response.json').visitId != null) throw new Error('successful revert leaves visitId null (never re-binds)');
+    okFx('DismissalRevertBlockedError', 'revert-blocked.error.json');
+    okFx('ErrorBody', 'revert-blocked.error.json');
+    for (const f of ['display-name', 'unknown-code']) badFx('DismissalRevertBlockedError', `revert-blocked.${f}.invalid.json`);
+    okFx('VisitCancelBlockedError', 'visit-cancel-blocked.student-not-expected.error.json');
+    const mixed = fx('visit-cancel-blocked.student-not-expected.error.json');
+    if (!mixed.details.blockers.some((b) => b.code === 'student_not_expected')) throw new Error('mixed case code');
+    okFx('ParentTodayChild', 'parent-today-child.reverted-expected.response.json');
+    const ptc = fx('parent-today-child.reverted-expected.response.json');
+    if (ptc.dismissalState !== 'expected' || ptc.otherMethod != null) throw new Error('parent mapping after revert');
+  });
+
+  run('Security 6638d10b: student_not_expected refuses the whole false_detection cancel; close is driven by student_dismissal; discard re-checks in-tx', () => {
+    const enumv = doc.components.schemas.VisitCancelBlockerCode.enum;
+    if (JSON.stringify(enumv) !== JSON.stringify(['student_held', 'physical_handoff_recorded', 'release_committed', 'release_reservation_live', 'staging_in_progress', 'student_not_non_car', 'student_not_expected', 'not_disassociated'])) throw new Error('enum order');
+    const c = flat(doc.paths['/visits/{visitId}/cancel'].post.description);
+    for (const k of ['student_not_expected', 'no partial unbind', '6638d10b', 'historical', 'student_dismissal']) if (!c.includes(k)) throw new Error(`cancel: ${k}`);
+    const close = flat(doc.paths['/sessions/{sessionId}/close'].post.description);
+    for (const k of ['driven by `student_dismissal`', 'Visit.studentIds', 'visit_student']) if (!close.includes(k)) throw new Error(`close: ${k}`);
+    const d = flat(doc.paths['/batches/{batchId}/discard'].post.description);
+    for (const k of ['in-transaction re-read of membership', 'allMemberVisitsCancelled', '4.3']) if (!d.includes(k)) throw new Error(`discard: ${k}`);
+  });
+
+  run('event schemas + fixtures: actorRole widened, staffReasonCode optional, revert event, effect flags false', () => {
+    const absent = loadJson(join(eventsDir, 'dismissal-marked-absent.payload.schema.json'));
+    if (JSON.stringify(absent.properties.actorRole.enum) !== JSON.stringify(['classroom_staff', 'school_admin'])) throw new Error('actorRole');
+    if (!absent.properties.staffReasonCode || absent.required.includes('staffReasonCode')) throw new Error('staffReasonCode optional');
+    const vp = ajv.compile(absent);
+    const ev = loadJson(join(fixturesDir, 'dismissal-marked-absent.event.json'));
+    if (!vp(ev.payload)) throw new Error(`classroom fixture: ${ajv.errorsText(vp.errors)}`);
+    const evA = loadJson(join(fixturesDir, 'dismissal-marked-absent.school-admin.event.json'));
+    if (!vp(evA.payload) || evA.payload.actorRole !== 'school_admin' || evA.payload.staffReasonCode !== 'school_record') throw new Error('admin fixture');
+    const sc = loadJson(join(eventsDir, 'dismissal-disposition-reverted.payload.schema.json'));
+    for (const f of ['releasesStudent', 'clearsHolds', 'resolvesCases', 'grantsGuardianAuthority', 'writesSignalState']) if (sc.properties[f]?.const !== false || !sc.required.includes(f)) throw new Error(f);
+    const rv = ajv.compile(sc);
+    const rev = loadJson(join(fixturesDir, 'dismissal-disposition-reverted.event.json'));
+    if (!validateEnvelope(rev)) throw new Error(`envelope: ${ajv.errorsText(validateEnvelope.errors)}`);
+    if (!rv(rev.payload)) throw new Error(`revert payload: ${ajv.errorsText(rv.errors)}`);
+    for (const f of ['dismissal-disposition-reverted.releases-student.invalid.payload.json', 'dismissal-disposition-reverted.free-text-reason.invalid.payload.json']) {
+      if (rv(loadJson(join(fixturesDir, f)))) throw new Error(`${f} must be rejected`);
+    }
+  });
+
+  run('audit catalog p2-131a4: revert + amendments; Q-A10c counts not ids; shared denylist', () => {
+    const prior = loadJson(join(root, 'audit', 'audit-events.p2-131a.json'));
+    const cat = loadJson(join(root, 'audit', 'audit-events.p2-131a4.json'));
+    if (cat.events.map((e) => e.action).join() !== 'dismissal.disposition_reverted') throw new Error('events');
+    if (cat.table !== 'audit_event' || !cat.sameTransactionAsStateChange || cat.refusalsAudited || cat.freeTextReason !== false) throw new Error('conventions');
+    if (JSON.stringify(cat.forbiddenPayloadKeys) !== JSON.stringify(prior.forbiddenPayloadKeys)) throw new Error('denylist');
+    const notes = JSON.stringify(cat.amendedEvents);
+    if (!notes.includes('staffReasonCode') || !notes.includes('unboundDismissalCount') || !notes.includes('Q-A10c')) throw new Error('amendments');
+  });
+
+  run('docs: design rulings, ADR-014 Q1-Q3 approved, handoff s8-s10, Q-A1..Q-A11, 0020 idempotent pattern', () => {
+    const design = readFileSync(join(repo, 'docs', 'architecture', 'P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md'), 'utf8');
+    for (const k of ['P2-131a4 ruling 1', 'P2-131a4 ruling 2', 't529s2288', 'Q-A1', 'Q-A2', 'Q-A3', 'Q-A4', 'Q-A5', 'Q-A6', 'Q-A7', 'Q-A8', 'Q-A9', 'Q-A10', 'Q-A11', 'ADD COLUMN IF NOT EXISTS', 'pg_constraint', 'schema.sqlite.sql', 'student_not_expected', '6638d10b']) if (!design.includes(k)) throw new Error(`design: ${k}`);
+    const adr = readFileSync(join(repo, 'docs', 'architecture', 'DECISIONS.md'), 'utf8');
+    for (const k of ['P2-131a4 notes', 't529s2288', 'Q1 approved', 'Q2 approved', 'Q3 approved', 'Q-A1']) if (!adr.includes(k)) throw new Error(`ADR: ${k}`);
+    const ho = readFileSync(join(repo, 'evidence', 'handoffs', 'TASK-P2-131a-architect.md'), 'utf8');
+    for (const k of ['## 8.', '## 9.', '## 10.', 'Backend P2-131c', 'Q-A1', 'Q-A11', 'p2-131-disposition-policy.ts', '1902b424']) if (!ho.includes(k)) throw new Error(`handoff: ${k}`);
+    const csv = readFileSync(join(repo, 'docs', 'security', 'access-matrix.csv'), 'utf8').trim().split('\n').map((l) => l.split(','));
+    const has = (r, a, y) => csv.some((x) => x[0] === r && x[1] === a && x[3] === y);
+    for (const [r, a, y] of [['school_admin', 'record_absent_disposition', 'yes'], ['school_admin', 'revert_disposition', 'yes'], ['classroom_staff', 'revert_disposition', 'no'], ['rcc_operator', 'revert_disposition', 'no'], ['enhanced_verifier', 'cancel_visit', 'no'], ['guardian', 'discard_batch', 'no'], ['edge_service', 'record_absent_disposition', 'no']]) if (!has(r, a, y)) throw new Error(`matrix ${r},${a},${y}`);
+    if (csv.some((x) => x.length !== 6)) throw new Error('every matrix row must have 6 columns (no commas in notes)');
+  });
+}
+
+// P2-131a4b: Q-A12..Q-A15, INV-REVERT-1, Q-C10 pending, revert route name.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const repo = join(root, '..', '..');
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-131a4b ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-131a4b ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const sch = (n) => {
+    const v = ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`);
+    if (!v) throw new Error(`schema ${n} not registered`);
+    return v;
+  };
+  const fx = (f) => loadJson(join(dir, f));
+  const okFx = (n, f) => { if (!sch(n)(fx(f))) throw new Error(`${f}: ${ajv.errorsText(sch(n).errors)}`); };
+  const d = flat(doc.paths['/dismissals/{dismissalId}/revert'].post.description);
+
+  run('revert route is Security placeholder POST /v1/dismissals/{id}/revert (OpenAPI omits /v1)', () => {
+    if (!doc.paths['/dismissals/{dismissalId}/revert']?.post) throw new Error('path');
+    if (!d.includes("POST /v1/dismissals/{id}/revert") || !d.includes('omit the `/v1` prefix')) throw new Error('placeholder binding');
+  });
+
+  run('Q-A12: one shared record schema; school_admin required closed reasonCode; classroom_staff may omit', () => {
+    const ma = doc.components.schemas.MarkAbsentRequest;
+    if (!ma.properties.reasonCode || ma.required.includes('reasonCode')) throw new Error('shared optional field');
+    if (JSON.stringify(doc.components.schemas.DispositionReasonCode.enum) !== JSON.stringify(['parent_contacted_school', 'school_record', 'classroom_report', 'other_documented'])) throw new Error('enum');
+    const t = flat(ma.description) + ' ' + flat(doc.paths['/dismissals/{dismissalId}/mark-absent'].post.description);
+    for (const k of ['Q-A12', 'one shared schema', 'Required for `school_admin`', 'Optional for `classroom_staff`']) if (!t.includes(k)) throw new Error(k);
+  });
+
+  run('Q-A13: refuse while a live visit is bound; successful revert never re-binds (visitId null)', () => {
+    for (const k of ['Q-A13', 'visit_binding_live', 'never re-binds', 'must cancel the visit first']) if (!d.includes(k)) throw new Error(k);
+    const enumv = doc.components.schemas.DismissalRevertBlockerCode.enum;
+    if (!enumv.includes('visit_binding_live')) throw new Error('enum');
+    okFx('DismissalRevertBlockedError', 'revert-blocked.visit-binding-live.error.json');
+    if (fx('revert-blocked.visit-binding-live.error.json').details.blockers[0].code !== 'visit_binding_live') throw new Error('fixture');
+    if (fx('dismissal-row.reverted-expected.response.json').visitId != null) throw new Error('200 body visitId');
+  });
+
+  run('Q-A14: held, retained and handed_over are INVALID_TRANSITION', () => {
+    for (const k of ['Q-A14', '`held`', 'retained', '`handed_over`', 'INVALID_TRANSITION']) if (!d.includes(k)) throw new Error(k);
+    if (!d.includes('`other_method` in {`bus`,`walker`}')) throw new Error('source');
+  });
+
+  run('Q-A15: any reservation, commit, handover or QR-validate row blocks, any status including expired or invalidated', () => {
+    for (const k of ['Q-A15', 'release_reservation_exists', 'qr_presentation_validated', 'expired', 'invalidated', 'whatever its status']) if (!d.includes(k)) throw new Error(k);
+    const enumv = doc.components.schemas.DismissalRevertBlockerCode.enum;
+    const want = ['student_held', 'physical_handoff_recorded', 'release_committed', 'release_reservation_exists', 'qr_presentation_validated', 'already_released_on_date', 'visit_binding_live'];
+    if (JSON.stringify(enumv) !== JSON.stringify(want)) throw new Error(`enum ${enumv}`);
+    okFx('DismissalRevertBlockedError', 'revert-blocked.error.json');
+    if (fx('revert-blocked.error.json').details.blockers.some((b) => b.code === 'release_reservation_live')) throw new Error('old live-only code must be gone');
+  });
+
+  run('INV-REVERT-1 and Q2 exactly as approved; Q-C10 pending (no extra safeguards)', () => {
+    for (const k of ['INV-REVERT-1', 'never clears a hold', 'never releases a student', 'never re-binds a visit', 'Q-C10', 'No extra safeguards']) if (!d.includes(k)) throw new Error(k);
+    const design = readFileSync(join(repo, 'docs', 'architecture', 'P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md'), 'utf8');
+    for (const k of ['Q-A12', 'Q-A13', 'Q-A14', 'Q-A15', 'INV-REVERT-1', 'Q-C10 pending', 'POST /v1/dismissals/{id}/revert']) if (!design.includes(k)) throw new Error(`design: ${k}`);
+    const ho = readFileSync(join(repo, 'evidence', 'handoffs', 'TASK-P2-131a-architect.md'), 'utf8');
+    for (const k of ['## 11.', 'Q-A12', 'Q-A15', 'INV-REVERT-1', 'Q-C10 pending']) if (!ho.includes(k)) throw new Error(`handoff: ${k}`);
   });
 }
 

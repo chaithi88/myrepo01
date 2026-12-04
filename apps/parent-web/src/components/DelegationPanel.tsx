@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { SEED_IDS } from '../api/demoActors';
 import { GuardianApiError } from '../api/errors';
+import { refusalNotice } from '../lib/serverRefusal';
 import type {
   CreateDelegationInput,
   DelegationDto,
@@ -80,7 +81,7 @@ export function DelegationPanel(props: {
       await load();
       props.onRefreshToday();
     } catch (err) {
-      setError(err instanceof GuardianApiError ? err.message : 'Create failed');
+      setError(refusalNotice(err, 'Create failed'));
     } finally {
       setBusy(false);
     }

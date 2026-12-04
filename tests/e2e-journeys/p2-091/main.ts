@@ -1,10 +1,11 @@
 /**
  * TASK-P2-091 (QA-owned) orchestrator. Usage (normally via run-p2091.sh):
  *   RG_QA_PG_ADMIN_URL=postgres://...@127.0.0.1:55480/postgres \
- *   node --import tsx tests/e2e-journeys/p2-091/main.ts --sha <sha> --out <evidenceDir> [--journeys J1,J2,...]
+ *   node --import tsx tests/e2e-journeys/p2-091/main.ts --sha <sha> --out <evidenceDir> [--journeys J1,J2,...|official3]
  * Per journey: fresh rg_qa_p2091_* DB (schema + product synthetic seed via openCloudDb pg) -> real cloud-api
  * HTTP on 127.0.0.1:4185 (CLOUD_DB_DRIVER=pg, /health must say pg) -> steps -> stop API -> drop DB.
- * Exit codes: 0 no failed steps; 1 failed steps; 2 setup failure (PG unreachable / API not pg) — loud.
+ * Exit codes are derived from counts: 0 only when failed=0, not-run=0, and every skip is in the declared Chandra allowlist;
+ * 1 if any failed / not-run / unexpected skip; 2 setup failure (PG unreachable / API not pg) — loud.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,6 +15,8 @@ import { probePg, createJourneyDb, dropJourneyDb, openFixtureDb, type PgInfo } f
 import { startApi, API_PORT, API_BASE } from './lib/stack.ts';
 import { setBodiesFile, setCtx } from './lib/http.ts';
 import { runJourney, notRunAll, type StepResult } from './lib/runner.ts';
+import { resolveBrowserLaunch } from './lib/browser-launch.ts';
+import { deriveExit, DECLARED_SKIPS } from './lib/exit-policy.ts';
 import type { JourneyModule } from './journeys/types.ts';
 import { J1 } from './journeys/j1-guardian-enhanced.ts';
 import { J1B } from './journeys/j1b-teacher-ui.ts';
@@ -36,8 +39,28 @@ const ct = (d = new Date()) => new Intl.DateTimeFormat('en-US', { timeZone: 'Ame
 
 const sha = arg('--sha') ?? execSync('git rev-parse HEAD', { cwd: REPO }).toString().trim();
 const out = path.resolve(arg('--out') ?? `/tmp/p2091-run-${Date.now()}`);
-const only = arg('--journeys')?.split(',').map((s) => s.trim().toUpperCase());
-const journeys = only ? ALL.filter((j) => only.includes(j.id)) : ALL;
+const SUITE_ALIASES = new Set(['ALL', 'OFFICIAL', 'OFFICIAL3', '*']);
+const journeyArg = arg('--journeys')?.trim() ?? '';
+const only = journeyArg ? journeyArg.split(',').map((s) => s.trim()).filter(Boolean).map((s) => s.toUpperCase()) : [];
+const knownIds = ALL.map((j) => j.id);
+let journeys: JourneyModule[];
+let journeySelectError: string | undefined;
+if (only.length === 0 || (only.length === 1 && SUITE_ALIASES.has(only[0]))) {
+  journeys = ALL;
+} else {
+  const unknown = only.filter((id) => !knownIds.includes(id) && !SUITE_ALIASES.has(id));
+  if (unknown.length) {
+    journeySelectError =
+      `P2-091 SETUP FAILED: unknown journey id(s): ${unknown.join(', ')}. Known: ${knownIds.join(', ')}. ` +
+      `Use official3 / official / all / '' for the full official suite.`;
+    journeys = [];
+  } else {
+    journeys = ALL.filter((j) => only.includes(j.id));
+    if (!journeys.length) {
+      journeySelectError = `P2-091 SETUP FAILED: --journeys ${journeyArg} selected no journeys. Known: ${knownIds.join(', ')}.`;
+    }
+  }
+}
 fs.mkdirSync(path.join(out, 'logs'), { recursive: true });
 const bodies = path.join(out, 'http-bodies.jsonl');
 fs.writeFileSync(bodies, '');
@@ -53,8 +76,9 @@ const journeyMeta: Array<Record<string, unknown>> = [];
 let teacher: WebHandle | undefined; let browser: any; let browserInfo: Record<string, unknown> | null = null;
 let pgInfo: PgInfo | undefined; let setupError: string | undefined; let apiHealth: unknown;
 
-try { pgInfo = await probePg(process.env.RG_QA_PG_ADMIN_URL); console.log(`PG ok: ${pgInfo.version.split(',')[0]} on ${pgInfo.host}:${pgInfo.port}`); }
-catch (e) { setupError = (e as Error).message; console.error(`\n${setupError}\n`); }
+if (journeySelectError) { setupError = journeySelectError; console.error(`\n${setupError}\n`); }
+try { pgInfo = await probePg(process.env.RG_QA_PG_ADMIN_URL); if (!setupError) console.log(`PG ok: ${pgInfo.version.split(',')[0]} on ${pgInfo.host}:${pgInfo.port}`); }
+catch (e) { setupError = setupError ?? (e as Error).message; if (!journeySelectError) console.error(`\n${setupError}\n`); }
 
 for (const j of journeys) {
   const steps = j.steps({ db: undefined as never });
@@ -76,10 +100,10 @@ for (const j of journeys) {
       if (!teacher) { console.log(`starting teacher-web on ${TEACHER_BASE} (NEXT_PUBLIC_API_BASE_URL=${API_BASE})`); teacher = await startTeacherWeb({ repoRoot: REPO, apiBase: API_BASE, logFile: path.join(out, 'logs', 'teacher-web.txt') }); }
       if (!browser) {
         const { chromium } = await import('playwright');
-        const display = process.env.P2091_DISPLAY ?? ':12';
-        try { browser = await chromium.launch({ channel: 'chrome', headless: process.env.P2091_HEADLESS === '1', env: { ...process.env, DISPLAY: display } }); }
-        catch (e) { throw new Error(`P2-091 BROWSER SETUP FAILED: Playwright Chrome launch failed (DISPLAY=${display}): ${(e as Error).message.split('\n')[0]}`); }
-        browserInfo = { channel: 'chrome', version: browser.version(), display, headless: process.env.P2091_HEADLESS === '1', teacherBase: TEACHER_BASE };
+        const plan = resolveBrowserLaunch();
+        try { browser = await chromium.launch({ channel: 'chrome', headless: plan.headless, env: plan.env }); }
+        catch (e) { throw new Error(`P2-091 BROWSER SETUP FAILED: Playwright Chrome launch failed (headless=${plan.headless}, display=${plan.display ?? 'none'}): ${(e as Error).message.split('\n')[0]}`); }
+        browserInfo = { channel: 'chrome', version: browser.version(), display: plan.display, headless: plan.headless, teacherBase: TEACHER_BASE };
       }
       bctx = await browser.newContext({ viewport: { width: 1280, height: 1000 } }); page = await bctx.newPage();
       page.on('console', (m: any) => fs.appendFileSync(path.join(out, 'logs', `browser-${j.id}.txt`), `[${m.type()}] ${m.text()}\n`));
@@ -141,5 +165,10 @@ lines.push('## Per journey', '');
 for (const m of journeyMeta) lines.push(`- ${m.journey}: db \`${m.db}\`, API log \`${m.apiLog}\`, ${m.startedAt} → ${m.endedAt}${m.setupError ? `, setup error: ${esc(m.setupError)}` : ''}`);
 lines.push('', '## Evidence', '', '- `results.json` (machine-readable, all steps)', '- `http-bodies.jsonl` (every request/response; tokens redacted)', '- `logs/api-*.txt` (cloud-api stdout/stderr per journey)', '- `logs/migrate.txt` (real infra/tcp-postgres/migrate.mjs output per journey DB; strict, nothing swallowed)', '- `logs/teacher-web.txt`, `logs/browser-J1B.txt`, `screens/J1B-*.png`, `logs/browser-J2B.txt`, `screens/J2B-*.png` (Teacher UI journeys)', '');
 fs.writeFileSync(path.join(out, 'SUMMARY.md'), lines.join('\n'));
-console.log(`\nTotals: ${JSON.stringify(totals)}\nResults: ${path.join(out, 'results.json')}`);
-process.exit(setupError ? 2 : totals.failed ? 1 : 0);
+const decision = deriveExit({ totals, setupError, skipped: doc.skipped });
+console.log(`\n${decision.summary}\nTotals: ${JSON.stringify(totals)}\nResults: ${path.join(out, 'results.json')}`);
+if (decision.unexpectedSkips.length) {
+  console.error(`P2-091 UNEXPECTED SKIP (not in declared Chandra allowlist ${DECLARED_SKIPS.join(', ')}): ` +
+    decision.unexpectedSkips.map((s) => `${s.step}${s.reason ? ' — ' + s.reason : ''}`).join('; '));
+}
+process.exit(decision.exit);

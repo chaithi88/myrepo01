@@ -1,0 +1,121 @@
+{
+  "$comment": "P2-131a3 (t529u, Thu 2026-12-03 6:49 PM CT, as reported by Coordinator; ADR-014): (b) NEW additive audit_event design ahead of Backend at 9d47b32c. Same conventions as audit-events.p2-131a.json (success only, no refusal or replay audits (Q-C OPEN), constant snake_case reasons from a closed enum, no free text, canonical ids from DB rows, identical forbiddenPayloadKeys, no retention change). Closing or cancelling never releases a student, clears holds, resolves cases or grants authority. See docs/architecture/P2-131a3_RECONCILIATION_GAPS.md.",
+  "version": 1,
+  "table": "audit_event",
+  "outcome": "success",
+  "sameTransactionAsStateChange": true,
+  "refusalsAudited": false,
+  "replaysAudited": false,
+  "canonicalIdsOnly": true,
+  "freeTextReason": false,
+  "requiredFields": [
+    "actor_id",
+    "afterState.actorRole",
+    "recorded_at",
+    "entity_id",
+    "session_id",
+    "beforeState.state",
+    "beforeState.version",
+    "afterState.state",
+    "afterState.version",
+    "state_version",
+    "reason"
+  ],
+  "forbiddenPayloadKeys": [
+    "claimToken",
+    "acceptToken",
+    "opaqueToken",
+    "tokenHash",
+    "token_hash",
+    "accept_token_hash",
+    "delegateName",
+    "delegate_name",
+    "delegateContact",
+    "delegate_contact",
+    "guardianUserId",
+    "guardian_user_id",
+    "note",
+    "permissions",
+    "plate",
+    "custodyDetail",
+    "email",
+    "phone",
+    "address",
+    "nonceHash",
+    "nonce_hash",
+    "qrPayload",
+    "claimId",
+    "claim_id",
+    "acceptTokenHash",
+    "delegateDisplayName"
+  ],
+  "events": [
+    {
+      "action": "visit.cancelled",
+      "gap": "P2-131a3",
+      "entityType": "vehicle_visit",
+      "entityId": "vehicle_visit.id",
+      "actor": {
+        "actorId": "authenticated actor.actorId",
+        "kind": "user"
+      },
+      "actorRole": "rcc_operator",
+      "reason": "all_students_non_car | false_detection (closed enum, server-verified; never free text)",
+      "stateVersion": "post-change aggregate.version",
+      "sessionIdColumn": "session row id (canonical)",
+      "recordedAt": "server time in the write transaction",
+      "sameTransactionAsStateChange": true,
+      "changedRowsRequired": 1,
+      "beforeStateKeys": [
+        "state",
+        "version"
+      ],
+      "afterStateKeys": [
+        "state",
+        "version",
+        "batchId",
+        "reasonCode",
+        "studentCount",
+        "unboundDismissalCount",
+        "actorRole"
+      ],
+      "outboxEventType": "visit.cancelled",
+      "writtenWhen": "cancelVisit: after CAS UPDATE changes === 1 (detected|needs_resolution|queued|assigned_to_batch|loading -> cancelled), after the per-student release lock and blocker re-check, same transaction"
+    },
+    {
+      "action": "batch.discarded",
+      "gap": "P2-131a3",
+      "entityType": "batch",
+      "entityId": "batch.id",
+      "actor": {
+        "actorId": "authenticated actor.actorId",
+        "kind": "user"
+      },
+      "actorRole": "rcc_operator",
+      "reason": "all_member_visits_cancelled",
+      "stateVersion": "post-change aggregate.version",
+      "sessionIdColumn": "session row id (canonical)",
+      "recordedAt": "server time in the write transaction",
+      "sameTransactionAsStateChange": true,
+      "changedRowsRequired": 1,
+      "beforeStateKeys": [
+        "state",
+        "version"
+      ],
+      "afterStateKeys": [
+        "state",
+        "version",
+        "visitCount",
+        "actorRole"
+      ],
+      "outboxEventType": "batch.discarded",
+      "writtenWhen": "discardBatch: after CAS UPDATE changes === 1 (forming|locked|staging|loading|release_ready|held -> closed) with every member visit cancelled, same transaction"
+    }
+  ],
+  "invariants": [
+    "Success only; a refused cancel or discard writes no audit and no outbox (Q-C OPEN).",
+    "visit.cancelled never changes a dismissal except unbinding visit_id on rows still 'expected' for reason false_detection.",
+    "No reservation, commit, hold, case, delegation, party, verification or signal row is written.",
+    "No free text: reason is a closed enum; no student ids, names, plate or custody data in before/after state."
+  ]
+}

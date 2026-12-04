@@ -1,0 +1,435 @@
+{
+ "steps": [
+  {
+   "name": "teacher snapshot dismissals (before)",
+   "rows": [
+    {
+     "s": "01",
+     "state": "expected",
+     "version": 1
+    },
+    {
+     "s": "02",
+     "state": "expected",
+     "version": 1
+    },
+    {
+     "s": "04",
+     "state": "ready_for_pickup",
+     "version": 1
+    },
+    {
+     "s": "05",
+     "state": "expected",
+     "version": 1
+    }
+   ]
+  },
+  {
+   "name": "parent today BEFORE",
+   "fieldKeys": [
+    "broadStatus",
+    "dismissalState",
+    "displayName",
+    "familyId",
+    "otherMethod",
+    "permissions",
+    "pickupMethod",
+    "relationshipStatus",
+    "studentId"
+   ],
+   "children": [
+    [
+     "Alice Synthetic",
+     null,
+     "expected",
+     null
+    ],
+    [
+     "Bob Synthetic",
+     "bus",
+     "expected",
+     null
+    ],
+    [
+     "Jordan Quinn",
+     "car",
+     "ready_for_pickup",
+     null
+    ],
+    [
+     "Riley Quinn",
+     "walker",
+     "expected",
+     null
+    ]
+   ]
+  },
+  {
+   "name": "record Alice absent (Teacher)",
+   "http": {
+    "status": 200,
+    "code": null,
+    "message": null,
+    "state": "absent",
+    "otherMethod": null
+   },
+   "responseKeys": [
+    "classroomId",
+    "dismissalId",
+    "otherMethod",
+    "releaseCommitId",
+    "schoolId",
+    "sessionId",
+    "state",
+    "studentId",
+    "version",
+    "visitId"
+   ]
+  },
+  {
+   "name": "record Bob bus (Teacher)",
+   "http": {
+    "status": 200,
+    "code": null,
+    "message": null,
+    "state": "dismissed_other_method",
+    "otherMethod": "bus"
+   },
+   "responseKeys": [
+    "classroomId",
+    "dismissalId",
+    "otherMethod",
+    "releaseCommitId",
+    "schoolId",
+    "sessionId",
+    "state",
+    "studentId",
+    "version",
+    "visitId"
+   ]
+  },
+  {
+   "name": "record Riley walker (Teacher)",
+   "http": {
+    "status": 200,
+    "code": null,
+    "message": null,
+    "state": "dismissed_other_method",
+    "otherMethod": "walker"
+   },
+   "responseKeys": [
+    "classroomId",
+    "dismissalId",
+    "otherMethod",
+    "releaseCommitId",
+    "schoolId",
+    "sessionId",
+    "state",
+    "studentId",
+    "version",
+    "visitId"
+   ]
+  },
+  {
+   "name": "Jordan (ready_for_pickup) absent refused",
+   "http": {
+    "status": 409,
+    "code": "INVALID_TRANSITION",
+    "message": "Cannot record absent from state ready_for_pickup"
+   }
+  },
+  {
+   "name": "Parent token cannot record (ROLE_DENIED)",
+   "http": {
+    "status": 403,
+    "code": "ROLE_DENIED",
+    "message": "Actor roles [guardian] lack required role(s): classroom_staff"
+   }
+  },
+  {
+   "name": "parent today AFTER",
+   "children": [
+    [
+     "Alice Synthetic",
+     null,
+     "other",
+     "absent",
+     null
+    ],
+    [
+     "Bob Synthetic",
+     "bus",
+     "other",
+     "dismissed_other_method",
+     "bus"
+    ],
+    [
+     "Jordan Quinn",
+     "car",
+     "in-progress",
+     "ready_for_pickup",
+     null
+    ],
+    [
+     "Riley Quinn",
+     "walker",
+     "other",
+     "dismissed_other_method",
+     "walker"
+    ]
+   ]
+  },
+  {
+   "name": "car visit for Alice(absent)",
+   "http": {
+    "status": 409,
+    "code": "STUDENT_UNAVAILABLE",
+    "message": "Student is not available for car pickup"
+   }
+  },
+  {
+   "name": "car visit for Bob(bus)",
+   "http": {
+    "status": 409,
+    "code": "STUDENT_UNAVAILABLE",
+    "message": "Student is not available for car pickup"
+   }
+  },
+  {
+   "name": "car visit for Riley(walker)",
+   "http": {
+    "status": 409,
+    "code": "STUDENT_UNAVAILABLE",
+    "message": "Student is not available for car pickup"
+   }
+  },
+  {
+   "name": "plan-change Alice(absent,no plan) → car",
+   "http": {
+    "status": 201,
+    "code": null,
+    "message": null,
+    "requestStatus": "pending_school_review"
+   },
+   "keys": [
+    "changeRequest",
+    "plan",
+    "policyNote"
+   ],
+   "planAfter": null
+  },
+  {
+   "name": "plan-change Bob(bus) → car",
+   "http": {
+    "status": 201,
+    "code": null,
+    "message": null,
+    "requestStatus": "pending_school_review"
+   },
+   "keys": [
+    "changeRequest",
+    "plan",
+    "policyNote"
+   ],
+   "planAfter": {
+    "method": "bus",
+    "version": 1
+   }
+  },
+  {
+   "name": "plan-change Riley(walker) → car",
+   "http": {
+    "status": 201,
+    "code": null,
+    "message": null,
+    "requestStatus": "pending_school_review"
+   },
+   "keys": [
+    "changeRequest",
+    "plan",
+    "policyNote"
+   ],
+   "planAfter": {
+    "method": "walker",
+    "version": 1
+   }
+  },
+  {
+   "name": "plan-change Jordan(undecided, car) → walker",
+   "http": {
+    "status": 201,
+    "code": null,
+    "message": null,
+    "requestStatus": "pending_school_review"
+   },
+   "keys": [
+    "changeRequest",
+    "plan",
+    "policyNote"
+   ],
+   "planAfter": {
+    "method": "car",
+    "version": 1
+   }
+  },
+  {
+   "name": "pickup-plan read exposes eligibility?",
+   "plans": {
+    "schoolDate": "2026-12-03",
+    "timezone": "America/Chicago",
+    "cutoffHhmm": "13:30",
+    "cutoffClass": "cutoff-passed-school-review",
+    "plans": [
+     {
+      "planId": "aaaa1111-1111-4111-8111-111111111103",
+      "studentId": "44444444-4444-4444-8444-444444444402",
+      "schoolId": "22222222-2222-4222-8222-222222222201",
+      "planDate": "2026-12-03",
+      "method": "bus",
+      "windowStart": null,
+      "windowEnd": null,
+      "version": 1
+     },
+     {
+      "planId": "aaaa1111-1111-4111-8111-111111111101",
+      "studentId": "44444444-4444-4444-8444-444444444404",
+      "schoolId": "22222222-2222-4222-8222-222222222201",
+      "planDate": "2026-12-03",
+      "method": "car",
+      "windowStart": null,
+      "windowEnd": null,
+      "version": 1
+     },
+     {
+      "planId": "aaaa1111-1111-4111-8111-111111111102",
+      "studentId": "44444444-4444-4444-8444-444444444405",
+      "schoolId": "22222222-2222-4222-8222-222222222201",
+      "planDate": "2026-12-03",
+      "method": "walker",
+      "windowStart": null,
+      "windowEnd": null,
+      "version": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "parent today after probes",
+   "children": [
+    [
+     "Alice Synthetic",
+     null,
+     "absent",
+     null
+    ],
+    [
+     "Bob Synthetic",
+     "bus",
+     "dismissed_other_method",
+     "bus"
+    ],
+    [
+     "Jordan Quinn",
+     "car",
+     "ready_for_pickup",
+     null
+    ],
+    [
+     "Riley Quinn",
+     "walker",
+     "dismissed_other_method",
+     "walker"
+    ]
+   ]
+  }
+ ],
+ "parentTodayAfter": {
+  "generatedAt": "2026-12-04T01:38:37.370Z",
+  "schoolId": "22222222-2222-4222-8222-222222222201",
+  "schoolName": "Oakridge Elementary (synthetic)",
+  "timezone": "America/Chicago",
+  "schoolDate": "2026-12-03",
+  "guardian": {
+   "userId": "33333333-3333-4333-8333-333333333306",
+   "displayName": "Avery Quinn (demo)"
+  },
+  "children": [
+   {
+    "studentId": "44444444-4444-4444-8444-444444444401",
+    "displayName": "Alice Synthetic",
+    "relationshipStatus": "active",
+    "permissions": [
+     "view_today",
+     "request_plan_change",
+     "create_delegation"
+    ],
+    "pickupMethod": null,
+    "broadStatus": "other",
+    "dismissalState": "absent",
+    "otherMethod": null,
+    "familyId": null
+   },
+   {
+    "studentId": "44444444-4444-4444-8444-444444444402",
+    "displayName": "Bob Synthetic",
+    "relationshipStatus": "active",
+    "permissions": [
+     "view_today",
+     "request_plan_change",
+     "create_delegation"
+    ],
+    "pickupMethod": "bus",
+    "broadStatus": "other",
+    "dismissalState": "dismissed_other_method",
+    "otherMethod": "bus",
+    "familyId": null
+   },
+   {
+    "studentId": "44444444-4444-4444-8444-444444444404",
+    "displayName": "Jordan Quinn",
+    "relationshipStatus": "active",
+    "permissions": [
+     "view_today",
+     "request_plan_change",
+     "create_delegation"
+    ],
+    "pickupMethod": "car",
+    "broadStatus": "in-progress",
+    "dismissalState": "ready_for_pickup",
+    "otherMethod": null,
+    "familyId": null
+   },
+   {
+    "studentId": "44444444-4444-4444-8444-444444444405",
+    "displayName": "Riley Quinn",
+    "relationshipStatus": "active",
+    "permissions": [
+     "view_today",
+     "request_plan_change",
+     "create_delegation"
+    ],
+    "pickupMethod": "walker",
+    "broadStatus": "other",
+    "dismissalState": "dismissed_other_method",
+    "otherMethod": "walker",
+    "familyId": null
+   }
+  ],
+  "privacyNote": "Fictional — synthetic demo data"
+ },
+ "staffLeakCheck": {
+  "hasTeacherUserId": false,
+  "keys": [
+   "broadStatus",
+   "dismissalState",
+   "displayName",
+   "familyId",
+   "otherMethod",
+   "permissions",
+   "pickupMethod",
+   "relationshipStatus",
+   "studentId"
+  ]
+ }
+}
