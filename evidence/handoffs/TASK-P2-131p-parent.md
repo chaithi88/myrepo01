@@ -38,3 +38,44 @@ Wording never says collected/released/handed over (INV-DISP-1/5). Labels are sug
 3. The contract table says Parent shows `absent` with `otherMethod: null`; absent is distinguishable only by `dismissalState: absent`. Parent relies on that.
 4. Pre-existing, unchanged: ChildCard has "Request plan change" / "Self-report arrival" buttons for every child, including ones with a recorded disposition. Not dispositions, but Coordinator may want them disabled for absent/bus/walker.
 5. Q1–Q3 (ADR-014) remain open; PRD-009.1 stays Not met / OPEN. No G1 / Enhanced-complete / production-ready claim.
+
+---
+# Follow-up (Thu 2026-12-03, ~7:35–8:00 PM CT): live re-check vs Backend P2-131b/c + flag-4
+
+Evidence: `evidence/test-runs/2026-12-03-p2-131p-followup/`. Backend tip `1902b424` (branch task/P2-131bc-dispositions-exit-close, NOT merged) was run
+read-only from a detached checkout on a throwaway TCP pg (:55496) with cloud-api :4199 and parent-web :3200. The real Teacher routes recorded the dispositions.
+
+## 1. Live results per child (guardian Avery sees four children)
+| Child (plan) | Real route used | Server result | parent-web (real server) |
+|---|---|---|---|
+| Alice (no plan) | Teacher `POST /dismissals/:id/mark-absent` | 200 `absent`, `otherMethod` null | `Absent (recorded by school)` |
+| Bob (bus) | Teacher `dismiss-other-method` `bus` | 200 `dismissed_other_method`, `otherMethod: bus` | `Bus (recorded by school; not a vehicle pickup)` |
+| Riley (walker) | Teacher `dismiss-other-method` `walker` | 200 `otherMethod: walker` | `Walker (recorded by school; not a vehicle pickup)` |
+| Jordan (car, ready_for_pickup) | absent attempted | 409 `INVALID_TRANSITION` | no badge; Self-report + Plan change buttons as before |
+- Parent token calling mark-absent: 403 `ROLE_DENIED` (no parent-side mutation path). Parent-web issued 0 non-GET requests on load; the only writes
+  in the UI run were the plan-change POSTs I triggered through the existing Pickup plan UI.
+- `GET /v1/parent/today` child keys: broadStatus, dismissalState, displayName, familyId, otherMethod, permissions, pickupMethod, relationshipStatus, studentId (`accessGranted` gone).
+  No staff id/name or reason text in the payload or DOM.
+
+## 2. Flag-4 (server behaviour observed, then followed)
+| Disposition | Car visit (what a self-report would lead to) | Plan-change `POST /v1/pickup-plans/:id/change-requests` (toMethod car) |
+|---|---|---|
+| absent (Alice, no plan) | 409 `STUDENT_UNAVAILABLE` "Student is not available for car pickup" | 201 `pending_school_review`, plan stays null |
+| bus (Bob) | 409 `STUDENT_UNAVAILABLE` | 201 `pending_school_review`, live plan stays bus |
+| walker (Riley) | 409 `STUDENT_UNAVAILABLE` | 201 `pending_school_review`, live plan stays walker |
+| undecided (Jordan, car → walker) | n/a | 201 `pending_school_review` (baseline) |
+- No eligibility signal exists in `GET /v1/pickup-plans*` (plans, cutoffHhmm, cutoffClass only).
+- **a. Self-report arrival**: the button was a UI stub with no handler or server route (cloud-api has no guardian self-report route). It is now hidden for absent/bus/walker (`child.disposition`);
+  unchanged for undecided, held, retained, field-absent, unknown-value and pending-link children.
+- **b. Request plan change**: NOT gated, because the server accepts plan-change for these children (201, school review) and exposes no signal. The button only opens the Pickup plan tab.
+  New `refusalNotice()` renders any server refusal as `message (CODE)` in the Pickup plan and Delegation panels; `STUDENT_UNAVAILABLE` also gets an explanatory line.
+  Part B (labelled mock, since the live server never refuses) confirmed the rendering.
+- Tolerance: with Backend 131b absent, `otherMethod` is missing → no badge, buttons unchanged (tests: field-absent case).
+- Tests: `test/flag4SelfReportAndRefusal.test.ts` (15; 4 fail without the change). The disposition markup test now expects exactly one fewer button (self-report) and nothing added.
+
+## Gaps outside Parent paths (flagged, not changed)
+1. Server accepts plan-change requests for a child with a final disposition (201 pending_school_review). Backend/Architect may want a refusal or a documented rule; parent-web follows whatever the server does.
+2. No guardian self-report route exists server-side, while the UI shows a "Self-report arrival" button (now hidden after dispositions only).
+3. The seed links Alice/Bob to no guardian; I added synthetic relationship rows in the throwaway DB to see them in Parent Today (reset-and-link.sh). A seed-level guardian link for Alice/Bob would let QA see all three dispositions in Parent.
+4. The Backend worktree `/workspace/rideguard-wt-backend-P2-131` has uncommitted modifications (test files); I used only the committed tip `1902b424`.
+5. Still no walker `ParentTodayChild` contract fixture (carried over).
