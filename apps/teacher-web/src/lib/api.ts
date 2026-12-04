@@ -22,6 +22,7 @@ import {
   buildMarkAbsentBody,
   dismissOtherMethodPath,
   markAbsentPath,
+  type DispositionReasonCode,
   type OtherMethod,
 } from './classroomDisposition';
 
@@ -296,11 +297,12 @@ export function markDismissalAbsent(
   dismissal: Pick<DismissalDto, 'dismissalId' | 'version'>,
   idempotencyKey: string,
   signal?: AbortSignal,
+  reasonCode?: DispositionReasonCode | null,
 ): Promise<DismissalDto> {
   return apiRequest<DismissalDto>(markAbsentPath(dismissal.dismissalId), {
     auth,
     method: 'POST',
-    body: buildMarkAbsentBody(dismissal),
+    body: buildMarkAbsentBody(dismissal, reasonCode),
     idempotencyKey,
     signal,
   });
@@ -316,11 +318,12 @@ export function dismissOtherMethod(
   method: OtherMethod,
   idempotencyKey: string,
   signal?: AbortSignal,
+  reasonCode?: DispositionReasonCode | null,
 ): Promise<DismissalDto> {
   return apiRequest<DismissalDto>(dismissOtherMethodPath(dismissal.dismissalId), {
     auth,
     method: 'POST',
-    body: buildDismissOtherMethodBody(dismissal, method),
+    body: buildDismissOtherMethodBody(dismissal, method, reasonCode),
     idempotencyKey,
     signal,
   });
