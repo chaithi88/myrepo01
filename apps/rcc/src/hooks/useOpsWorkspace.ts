@@ -37,6 +37,21 @@ import {
 } from '../lib/secondaryApproval.js';
 import type { SecondaryReviewDto } from '../api/types.js';
 import type { SessionCloseRequest, SessionReopenRequest } from '../components/SessionClosePanel.js';
+import type {
+  BatchBeginClearingRequest,
+  BatchCloseRequest,
+  ReconSnapshot,
+  VisitExitRequest,
+} from '../components/ReconciliationSection.js';
+import {
+  canClearBatches,
+  canExitVisits,
+  classifyReconError,
+  explainReconError,
+  nextReconAttempt,
+  reconAttemptRetryable,
+  type ReconAttempt,
+} from '../lib/reconciliation.js';
 import {
   apiExceptionToView,
   decideExceptionResolve,
@@ -79,6 +94,10 @@ export function useOpsWorkspace() {
   >({});
   const [sessionResult, setSessionResult] = useState<string | null>(null);
   const [sessionRemaining, setSessionRemaining] = useState<RemainingStudents | null>(null);
+  // P2-131r: snapshot rows for the reconciliation section of SessionClosePanel.
+  const [reconSnapshot, setReconSnapshot] = useState<ReconSnapshot | null>(null);
+  const [reconResult, setReconResult] = useState<string | null>(null);
+  const reconAttempt = useRef<ReconAttempt | null>(null);
   const [ownerResults, setOwnerResults] = useState<Record<string, string>>({});
   const ownerAttemptRef = useRef<OwnerAttempt | null>(null);
   /** exceptionId → server eligible-owners list (null = not loaded) or a plain-words read error. */
@@ -118,12 +137,16 @@ export function useOpsWorkspace() {
         listed.sessions[0] ??
         null;
       setSession(picked);
+      if (!picked) setReconSnapshot(null);
       let derived: ExceptionCaseView[] = [];
       if (picked) {
         const snap = await client.getSessionSnapshot(picked.sessionId);
         derived = deriveExceptionsFromDismissals(snap?.dismissals ?? [], {
           sessionId: picked.sessionId,
         });
+        setReconSnapshot(
+          snap ? { visits: snap.visits ?? [], batches: snap.batches ?? [], dismissals: snap.dismissals ?? [] } : null,
+        );
       }
       let apiCases: ExceptionCaseView[] | null = null;
       if (picked) {
@@ -428,6 +451,98 @@ export function useOpsWorkspace() {
     [client, refresh, roles, session],
   );
 
+  /**
+   * P2-131r: visit exit and batch begin-clearing / close (P2-131a), rcc_operator only. One
+   * Idempotency-Key per attempt, reused only when retrying the same target + body after no answer.
+   * STALE_VERSION / VERSION_CONFLICT are conflicts (reload, never auto-retry); every other contract
+   * 409 is a refusal shown as "CODE: plain words (server detail)".
+   */
+  const runRecon = useCallback(
+    async (
+      label: string,
+      route: 'visit-exit' | 'batch-begin-clearing' | 'batch-close',
+      targetId: string,
+      body: unknown,
+      send: (key: string) => Promise<{ state: string; version: number }>,
+      describe: (res: { state: string; version: number }) => string,
+    ) => {
+      const allowed = route === 'visit-exit' ? canExitVisits(roles) : canClearBatches(roles);
+      if (!allowed) {
+        setReconResult(`ROLE_DENIED: ${label} is rcc_operator only. No request was sent.`);
+        return;
+      }
+      if (offline) {
+        setReconResult(`OFFLINE: ${label} is not queued while offline. No request was sent.`);
+        return;
+      }
+      const attempt = nextReconAttempt(reconAttempt.current, route, targetId, body);
+      reconAttempt.current = attempt;
+      setAction({ phase: 'pending', label, detail: `${label} pending` });
+      try {
+        const res = await send(attempt.key);
+        reconAttempt.current = { ...attempt, open: false };
+        setReconResult(describe(res));
+        setAction({ phase: 'committed', label, detail: `${res.state} v${res.version}` });
+        void refresh();
+      } catch (err) {
+        reconAttempt.current = { ...attempt, open: reconAttemptRetryable(err) };
+        const kind = classifyReconError(err);
+        const text = explainReconError(err);
+        if (kind === 'conflict') setConflict(text);
+        if (kind === 'offline') setOffline(true);
+        setReconResult(text);
+        setAction({
+          phase: 'failed',
+          label,
+          detail: err instanceof CloudApiError ? err.code : 'NETWORK',
+        });
+      }
+    },
+    [offline, refresh, roles],
+  );
+
+  const exitVisit = useCallback(
+    (request: VisitExitRequest) =>
+      runRecon(
+        'visit exit',
+        'visit-exit',
+        request.visitId,
+        request.body,
+        (key) => client.exitVisit(request.visitId, request.body, key),
+        (res) =>
+          `Visit ${request.visitId.slice(0, 8)} is ${res.state} at server version ${res.version}. No student changed, nobody was marked collected, and no signal was sent.`,
+      ),
+    [client, runRecon],
+  );
+
+  const beginBatchClearing = useCallback(
+    (request: BatchBeginClearingRequest) =>
+      runRecon(
+        'batch begin clearing',
+        'batch-begin-clearing',
+        request.batchId,
+        request.body,
+        (key) => client.beginBatchClearing(request.batchId, request.body, key),
+        (res) =>
+          `Batch ${request.batchId.slice(0, 8)} is ${res.state} at server version ${res.version}. No visit or student changed; no signal was sent.`,
+      ),
+    [client, runRecon],
+  );
+
+  const closeBatch = useCallback(
+    (request: BatchCloseRequest) =>
+      runRecon(
+        'batch close',
+        'batch-close',
+        request.batchId,
+        request.body,
+        (key) => client.closeBatch(request.batchId, request.body, key),
+        (res) =>
+          `Batch ${request.batchId.slice(0, 8)} is ${res.state} at server version ${res.version}. No visit was exited by this, no student changed, no signal was sent. The session is still open until a school admin closes it.`,
+      ),
+    [client, runRecon],
+  );
+
   const proposeResolution = useCallback(
     async (item: ExceptionCaseView, proposedResolution: string) => {
       const review = reviews[item.exceptionId]?.review ?? null;
@@ -704,6 +819,11 @@ export function useOpsWorkspace() {
     approveSecondary,
     sessionResult,
     sessionRemaining,
+    reconSnapshot,
+    reconResult,
+    exitVisit,
+    beginBatchClearing,
+    closeBatch,
     closeSession,
     reopenSession,
     eligibleOwners,

@@ -94,6 +94,41 @@ export interface DismissalDto {
   responsibleStaffId?: string | null;
   /** P2-050b hold/retain detail: the reason exactly as the server stored it (null when none). */
   reason?: string | null;
+  /**
+   * P2-131a (ADR-014, additive) DismissalRow.otherMethod: `bus` | `walker` only on a
+   * `dismissed_other_method` row recorded by POST /dismissals/{id}/dismiss-other-method. Null or
+   * absent on every other row, including retained rows. Never a vehicle release, never collected.
+   * Typed as string so an unknown value is shown raw rather than dropped.
+   */
+  otherMethod?: string | null;
+}
+
+/** P2-131a VisitExitRequest (strict allowlist). physicalExitConfirmed false is 400 EXIT_NOT_CONFIRMED. */
+export interface VisitExitBody {
+  expectedVersion: number;
+  physicalExitConfirmed: true;
+}
+
+/** P2-131a BatchBeginClearingRequest (strict allowlist). */
+export interface BatchBeginClearingBody {
+  expectedVersion: number;
+}
+
+/** P2-131a BatchCloseRequest (strict allowlist). physicalExitConfirmed false is 400 EXIT_NOT_CONFIRMED. */
+export interface BatchCloseBody {
+  expectedVersion: number;
+  physicalExitConfirmed: true;
+}
+
+/** P2-131a BatchTransitionResponse (begin-clearing / close). No bay fields; no signal command. */
+export interface BatchTransitionResponse {
+  batchId: string;
+  sessionId: string;
+  schoolId: string;
+  laneId: string;
+  state: string;
+  version: number;
+  visitIds: string[];
 }
 
 export interface SignalCommandDto {

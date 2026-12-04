@@ -11,6 +11,8 @@
  * Consume (delegation reserve→commit) ≠ authorize-release ≠ confirm-physical.
  */
 
+import { dispositionLabel } from './dispositions.js';
+
 export type BroadPickupStatus =
   | 'expected'
   | 'in-progress'
@@ -65,7 +67,14 @@ export function broadStatusLabel(broad: BroadPickupStatus | null | undefined): s
  * Keep broadStatusLabel as the secondary broad status (for example, Pickup in progress
  * or Completed); these labels are the primary domain outcome chips.
  */
-export function domainOutcomeLabel(state: string | null | undefined): string {
+export function domainOutcomeLabel(
+  state: string | null | undefined,
+  /** P2-131a: DismissalRow.otherMethod / disposition, so bus and walker are named (never releases). */
+  detail?: { otherMethod?: string | null; disposition?: string },
+): string {
+  if (state === 'dismissed_other_method' || state === 'absent') {
+    return dispositionLabel({ state, otherMethod: detail?.otherMethod, disposition: detail?.disposition }) ?? state;
+  }
   switch (state) {
     case 'expected':
       return 'Expected';
@@ -104,6 +113,8 @@ export type DismissalOutcomeView = {
 export function dismissalOutcomeView(input: {
   state: string;
   releaseCommitId?: string | null;
+  otherMethod?: string | null;
+  disposition?: string;
 }): DismissalOutcomeView {
   const broad = mapDismissalToBroad(input.state);
   const hasReleaseCommit = Boolean(input.releaseCommitId);
@@ -119,7 +130,7 @@ export function dismissalOutcomeView(input: {
     state: input.state,
     broad,
     broadLabel: broadStatusLabel(broad),
-    domainLabel: domainOutcomeLabel(input.state),
+    domainLabel: domainOutcomeLabel(input.state, input),
     hasReleaseCommit,
     tone,
   };

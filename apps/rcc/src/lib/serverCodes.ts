@@ -90,6 +90,27 @@ export const SERVER_CODE_COPY: Record<string, string> = {
     'Student is not available for car pickup (absent or dismissed another way).',
   HANDOFF_ALREADY_CONFIRMED: 'Physical handoff already recorded.',
   TAKEOVER_NOT_ELIGIBLE: 'Delegate pass or release can still complete.',
+  // P2-131a / ADR-014: visit exit, batch begin-clearing / close, dispositions. Codes as contracted.
+  EXIT_NOT_CONFIRMED:
+    'Physical exit was not confirmed. A staff member must confirm the vehicle actually left before this is recorded.',
+  BATCH_UNRESOLVED:
+    'A student on this visit has no final outcome yet (handed over, absent, or dismissed another way). The visit cannot be exited.',
+  METHOD_MISMATCH:
+    "The method does not match the student's live pickup plan for this date, or the student is on a car visit. Use the plan-change workflow first.",
+  SESSION_CLOSED: 'The session is closed. Nothing can be recorded on it.',
+  SESSION_NOT_ACTIVE: 'The session has not started (draft or ready). Nothing can be recorded on it yet.',
+  INVALID_TRANSITION:
+    'The record is not in a state that allows this action (it may already have moved on). Refresh to see the current state.',
+  VERSION_CONFLICT:
+    'The record changed since it was loaded. Refresh to get the current version. Not retried automatically.',
+  IDEMPOTENCY_KEY_REUSE:
+    'This request key was already used with a different request. Nothing changed. Start a new attempt.',
+  VISIT_NOT_FOUND: 'Visit not found in this school.',
+  BATCH_NOT_FOUND: 'Batch not found in this school.',
+  DISMISSAL_NOT_FOUND: 'Student dismissal not found in this school.',
+  CLASSROOM_DENIED: "The student's classroom is not assigned to the signed-in staff member.",
+  CROSS_SCHOOL_DENIED: 'The signed-in user has no active membership at this school.',
+  PAYLOAD_TOO_LARGE: 'The request was too large and was refused.',
 };
 
 export function explainServerCode(code: string, message?: string, fallback = 'The server refused the request.'): string {
@@ -122,6 +143,12 @@ export const NON_CONFLICT_409 = new Set([
   'STUDENT_UNAVAILABLE',
   'HANDOFF_ALREADY_CONFIRMED',
   'TAKEOVER_NOT_ELIGIBLE',
+  // P2-131a (new codes, first used by P2-131r). Refreshing does not fix these.
+  'BATCH_UNRESOLVED',
+  'METHOD_MISMATCH',
+  'SESSION_CLOSED',
+  'SESSION_NOT_ACTIVE',
+  'IDEMPOTENCY_KEY_REUSE',
 ]);
 
 export function isRefusalNotConflict(status: number, code: string): boolean {
