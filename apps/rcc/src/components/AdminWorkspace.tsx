@@ -97,6 +97,11 @@ export function AdminWorkspace(props: { ops: Ops }) {
             disabled={ops.action.phase === 'pending' || ops.screenState === 'denied'}
             result={ops.sessionResult}
             remaining={ops.sessionRemaining}
+            recon={ops.reconSnapshot}
+            reconResult={ops.reconResult}
+            onExitVisit={(request) => void ops.exitVisit(request)}
+            onBeginClearing={(request) => void ops.beginBatchClearing(request)}
+            onCloseBatch={(request) => void ops.closeBatch(request)}
             onClose={(request) => void ops.closeSession(request)}
             onReopen={(request) => void ops.reopenSession(request)}
           />

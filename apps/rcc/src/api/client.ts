@@ -5,7 +5,11 @@ import type {
   EligibleExceptionOwnersResponse,
   AuthorizeExitResponse,
   BatchDto,
+  BatchBeginClearingBody,
+  BatchCloseBody,
+  BatchTransitionResponse,
   DismissalDto,
+  VisitExitBody,
   MeResponse,
   OperatingMode,
   SessionDto,
@@ -364,6 +368,68 @@ export class CloudApiClient {
     return this.request('POST', `/v1/batches/${batchId}/hold`, {
       body,
       idempotencyKey: newIdempotencyKey('batch-hold'),
+    });
+  }
+
+  /**
+   * P2-131a POST /v1/visits/{visitId}/exit (operationId exitVisit). rcc_operator only on the server.
+   * Body {expectedVersion, physicalExitConfirmed: true}. A staff confirmation, not a sensor; never
+   * changes a dismissal, never marks a student collected, never writes a signal command.
+   * The caller passes the Idempotency-Key (one per attempt, reused only to retry that attempt).
+   */
+  exitVisit(visitId: string, body: VisitExitBody, idempotencyKey: string): Promise<VisitDto> {
+    return this.request('POST', `/v1/visits/${encodeURIComponent(visitId)}/exit`, { body, idempotencyKey });
+  }
+
+  /**
+   * P2-131a POST /v1/batches/{batchId}/begin-clearing (beginBatchClearing). rcc_operator only.
+   * exit_authorized -> clearing. No visit or dismissal change; no signal command.
+   */
+  beginBatchClearing(
+    batchId: string,
+    body: BatchBeginClearingBody,
+    idempotencyKey: string,
+  ): Promise<BatchTransitionResponse> {
+    return this.request('POST', `/v1/batches/${encodeURIComponent(batchId)}/begin-clearing`, {
+      body,
+      idempotencyKey,
+    });
+  }
+
+  /**
+   * P2-131a POST /v1/batches/{batchId}/close (closeBatch). rcc_operator only. clearing -> closed,
+   * needs physicalExitConfirmed. Never exits visits (each visit is exited explicitly first).
+   * Not the session close (that stays POST /v1/sessions/{id}/close, school_admin only).
+   */
+  closeBatch(batchId: string, body: BatchCloseBody, idempotencyKey: string): Promise<BatchTransitionResponse> {
+    return this.request('POST', `/v1/batches/${encodeURIComponent(batchId)}/close`, { body, idempotencyKey });
+  }
+
+  /**
+   * P2-131a POST /v1/dismissals/{id}/mark-absent and /dismiss-other-method. classroom_staff only
+   * (assigned classroom) per the contract's Q1 fail-closed default. The RCC renders NO control that
+   * calls these (P2-131r item 4); they exist so a later, role-gated control (see
+   * lib/dispositions.ts canRecordDispositionInRcc) and real-API tests can bind to the exact routes.
+   */
+  markDismissalAbsent(
+    dismissalId: string,
+    body: { expectedVersion: number },
+    idempotencyKey: string,
+  ): Promise<DismissalDto> {
+    return this.request('POST', `/v1/dismissals/${encodeURIComponent(dismissalId)}/mark-absent`, {
+      body,
+      idempotencyKey,
+    });
+  }
+
+  dismissOtherMethod(
+    dismissalId: string,
+    body: { expectedVersion: number; method: 'bus' | 'walker' },
+    idempotencyKey: string,
+  ): Promise<DismissalDto> {
+    return this.request('POST', `/v1/dismissals/${encodeURIComponent(dismissalId)}/dismiss-other-method`, {
+      body,
+      idempotencyKey,
     });
   }
 

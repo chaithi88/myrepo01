@@ -27,6 +27,7 @@ import { BatchCard } from '../src/components/BatchCard.js';
 import { handoffOrBlock } from '../src/lib/handoffBlock.js';
 import { classifyLiveError } from '../src/lib/liveErrorClass.js';
 import { explainAlreadyConsumed, explainServerCode, isAlreadyConsumed } from '../src/lib/serverCodes.js';
+import { unusedSchoolDate } from './unusedSchoolDate.js';
 
 let db: DbClient;
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -177,7 +178,7 @@ describe('P2-118r real cloud-api: harness', () => {
 
 describe('P2-118r real cloud-api: second release of the same student on the same school date', () => {
   it('handoff (RCC call site 1): 409 ALREADY_CONSUMED, nothing changes, the RCC message shows', async () => {
-    const date = '2027-05-10';
+    const date = unusedSchoolDate();
     await releasedInSessionA(date, IDS.studentAlice);
     // Session B, same school, same school date; the same student is ready again.
     const sessionB = await closedSessionFixture(date);
@@ -214,7 +215,7 @@ describe('P2-118r real cloud-api: second release of the same student on the same
     // Real routes cannot reach this guard in sequence: session A's handed_over makes session B's
     // handoff refuse first (call site 1). The server guard exists for legacy / pre-fix rows, so the
     // session-B release_authorized row (with its commit id) is inserted test-locally.
-    const date = '2027-05-11';
+    const date = unusedSchoolDate();
     await releasedInSessionA(date, IDS.studentBob);
     const sessionB = await closedSessionFixture(date);
     const visitB = await insertVisit(sessionB, [IDS.studentBob]);
@@ -238,8 +239,8 @@ describe('P2-118r real cloud-api: second release of the same student on the same
   });
 
   it('control: a different school date is not blocked (the guard is per date)', async () => {
-    await releasedInSessionA('2027-05-12', IDS.studentCarol);
-    const sessionB = await standardSession('2027-05-13');
+    await releasedInSessionA(unusedSchoolDate(), IDS.studentCarol);
+    const sessionB = await standardSession(unusedSchoolDate());
     const visitB = await insertVisit(sessionB, [IDS.studentCarol]);
     const dB = await insertDismissal(sessionB, IDS.studentCarol, visitB, 'ready_for_pickup');
     await recordEligibleGuardianParty(visitB, IDS.studentCarol);
