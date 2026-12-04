@@ -79,3 +79,32 @@ read-only from a detached checkout on a throwaway TCP pg (:55496) with cloud-api
 3. The seed links Alice/Bob to no guardian; I added synthetic relationship rows in the throwaway DB to see them in Parent Today (reset-and-link.sh). A seed-level guardian link for Alice/Bob would let QA see all three dispositions in Parent.
 4. The Backend worktree `/workspace/rideguard-wt-backend-P2-131` has uncommitted modifications (test files); I used only the committed tip `1902b424`.
 5. Still no walker `ParentTodayChild` contract fixture (carried over).
+
+---
+# Follow-up 3 (Thu 2026-12-03, ~8:04 PM CT): P2-131a4 / a4b fixtures — Q2 revert + official walker
+
+Authority: Architect contract on local main `d3c97391`. Parent deltas in `evidence/handoffs/TASK-P2-131a-architect.md` §10.4 and §11.4.
+Branch `task/P2-131p3-revert-fixtures`. Evidence: `evidence/test-runs/2026-12-03-p2-131a4-parent/`. Fixture-level only; no live run (Backend Avery Synthetic `211b90bc` unmerged).
+
+## What the UI shows
+| Official fixture / row | Badge (`disposition-status`) | Existing labels (unchanged, t461u item 7) | Actions |
+|---|---|---|---|
+| `parent-today-child.absent.response.json` | `Absent (recorded by school)` | broadStatus `other` → "Other method"; dismissalLabel "Absent" | Plan change; Self-report hidden |
+| `…bus.response.json` | `Bus (recorded by school; not a vehicle pickup)` | "Other method" + "Other method" | Plan change; Self-report hidden |
+| `…walker.response.json` (3fb49100) | `Walker (recorded by school; not a vehicle pickup)` | "Other method" + "Other method" | Plan change; Self-report hidden |
+| retained (`dismissed_other_method`, `otherMethod` null) | none | unchanged | Self-report stays (not a recorded bus/walker) |
+| **Q2 revert** `…reverted-expected.response.json` | **none** (badge gone) | `broadStatus: expected` → "Expected"; dismissalLabel "Expected"; method "No method" (fixture `pickupMethod` is null) | **Self-report and Request plan change return**, same chrome as a never-dispositioned expected child. No "reverted-from" mark (Q-C10 pending; Q2 approved with none). |
+| unknown / missing `otherMethod`, leftover `otherMethod` on an `expected` row, pending link | none (fail closed) | unchanged | Self-report stays |
+
+Staff names, reason text, `reasonCode` / `staffReasonCode`, `actorRole`, and revert-actor keys (`revertedBy`, `revertedFrom`, `fromState`, `toState`) are not copied off the DTO (`pickDispositionSource` allowlists only `relationshipStatus`, `dismissalState`, `otherMethod`) and do not render even when injected. No parent record or revert action.
+
+## Code
+- `src/lib/dispositionStatus.ts`: `pickDispositionSource`, `isOrdinaryExpectedChild`, early return in `childDisposition` for an ordinary expected / reverted row. Comments cite §10.4 / §11.4.
+- `src/api/mapParentToday.ts` maps disposition through `pickDispositionSource` only.
+- Tests: `test/dispositionRevertFixtures.test.ts` (official walker + revert fixtures, leftover leaks, helpers). `test/dispositionStatus.test.ts` now uses the official walker fixture (no longer derived from bus). 4 helper/allowlist tests fail if the production change is removed. Existing suites unchanged.
+
+## Contract gaps outside Parent paths (flagged, not changed)
+1. Official reverted fixture has `pickupMethod: null` (Alice-shaped, no plan). A child who had a bus/walker plan and is then reverted would keep that plan on the server; there is no official "reverted, plan still bus/walker" ParentTodayChild fixture.
+2. Q-C10 is still pending (no visible "reverted-from" mark, and Parent does not add one).
+3. Backend Avery Synthetic guardian (`211b90bc`) is not merged; live recheck of revert is deferred until Coordinator pings.
+4. Still no parent-mobile work this wave (contract does not require it).
