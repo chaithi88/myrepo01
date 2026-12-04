@@ -3160,7 +3160,13 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     const d = flat(doc.paths[DISCARD].post.description);
     for (const k of ['`forming`, `locked`, `staging`, `loading`, `release_ready`', '`held` / `exit_authorized` / `clearing` / `closed` -> 409 `INVALID_TRANSITION`', 'every member visit is `cancelled`', 'details.remainingVisits', 'no `physicalExitConfirmed`']) if (!d.includes(k)) throw new Error(`discard doc: ${k}`);
     const dom = readFileSync(join(repo, 'packages', 'domain', 'src', 'states', 'batch.ts'), 'utf8');
-    if (/discard/.test(dom)) throw new Error('domain already has discard; update the Backend delta in the handoff');
+    // P2-131a5b: domain may now carry discard (Backend P2-131c2). If it does, discard must map to closed from exactly
+    // forming|locked|staging|loading|release_ready, and never from held|exit_authorized|clearing|closed (Q-A1 fail-closed).
+    if (/discard/.test(dom)) {
+      const row = (st) => { const m = dom.match(new RegExp(`^\\s*${st}:\\s*\\{([^}]*)\\}`, 'm')); if (!m) throw new Error(`domain batch.ts: no ${st} row`); return m[1]; };
+      for (const st of ['forming', 'locked', 'staging', 'loading', 'release_ready']) if (!/\bdiscard:\s*'closed'/.test(row(st))) throw new Error(`domain: ${st} must allow discard -> closed`);
+      for (const st of ['held', 'exit_authorized', 'clearing', 'closed']) if (/\bdiscard\b/.test(row(st))) throw new Error(`domain: ${st} must not allow discard (P2-131a5)`);
+    }
   });
 
   run('ReconciliationIncompleteError: optional closed details, ids/states/versions/closed codes only; fixtures; close 409 oneOf is exclusive', () => {
