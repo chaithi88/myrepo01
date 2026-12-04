@@ -1,8 +1,8 @@
-# P2-131q acceptance plan (Phase 1 + P2-131a5 follow-up)
+# P2-131q acceptance plan (Phase 1 + P2-131a5 + P2-131a6 NF-33)
 
-**Task:** P2-131q Phase 1 (Coordinator, 2026-12-03 8:04 PM CT) plus P2-131a5 contract fold-in (Coordinator, 2026-12-03 8:24 PM CT). Do **not** execute the wave against Backend's unmerged tip (`211b90bc` is held on a Security ruling; a cancel/discard + Q1/Q2 follow-up is coming).
+**Task:** P2-131q Phase 1 (8:04 PM CT) plus P2-131a5 (8:24 PM CT) plus P2-131a6 / NF-33 fold-in (Coordinator, 2026-12-03 9:35 PM CT). Do **not** execute the wave against Backend's unmerged tip (`211b90bc` is held on a Security ruling; a cancel/discard + Q1/Q2 follow-up is coming).
 
-**Contract baseline:** local main `09e297d4` (Merge P2-131a5 contracts: held batch is not a discard or cancel path), which includes Phase 1 merge `52874dce` and earlier `d3c97391` (P2-131a4b). Authority: Chandra **t529u** (Thu 2026-12-03 6:49 PM CT, as reported by Coordinator) plus later Q1/Q2/Q3 approval (t529s2288, 7:47 PM CT) and P2-131a4b revert rulings (7:58 PM CT). Oracles are the contract (file:line), never implementation. Disposable synthetic fixtures only. Product routes only — no manual DB edits to force a close.
+**Contract baseline:** local main `b759c2ba` (P2-131a6 NF-33; includes `09e297d4` and Phase-1/a5 merge `19f80dd8`). Earlier a5 baseline was `09e297d4` (Merge P2-131a5 contracts: held batch is not a discard or cancel path), which includes Phase 1 merge `52874dce` and earlier `d3c97391` (P2-131a4b). Authority: Chandra **t529u** (Thu 2026-12-03 6:49 PM CT, as reported by Coordinator) plus later Q1/Q2/Q3 approval (t529s2288, 7:47 PM CT) and P2-131a4b revert rulings (7:58 PM CT). Oracles are the contract (file:line), never implementation. Disposable synthetic fixtures only. Product routes only — no manual DB edits to force a close.
 
 **Sources:** `evidence/handoffs/TASK-P2-131a-architect.md` §10.5, §11.2, and **§12 (P2-131a5)**; `docs/architecture/P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md`; `docs/architecture/P2-131a3_RECONCILIATION_GAPS.md`; ADR-014 (`docs/architecture/DECISIONS.md`:240); `packages/contracts/openapi/openapi.yaml` (mark-absent ~5348, dismiss-other-method ~5450, revert ~5566, exitVisit ~5727, cancelVisit ~5808, discardBatch ~5944, begin-clearing ~6025, closeBatch ~6091).
 
@@ -20,6 +20,19 @@ Delta authority: `evidence/handoffs/TASK-P2-131a-architect.md` §12 (8:19 PM CST
 
 Affected existing cases are **updated or superseded by citation**, never weakened: `Q131q-10.5.12a` (details now require `hold_resolution_required`; points at the new 12.2 cases), `Q131q-C-HOLD-01`, `Q131q-C-SESS-01`, `Q131q-10.5.7` (still the in-tx re-check on remaining *non-held* sources). Phase 2 execution still waits on Backend's merge. New API cases stay not-run `awaiting P2-131b/c merge` until those routes exist on main.
 
+
+## P2-131a6 / NF-33 follow-up (Coordinator, 2026-12-03 9:35 PM CT)
+
+Delta authority: `evidence/handoffs/TASK-P2-131a-architect.md` §13.2; design `P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md` §15 (INV-TERMINAL-VISIT-NO-AUTH). Q-A15 stays OPEN (`visit_party_on_cancelled_visit` is additive). C-VC1 dynamic checks in Security test S (`p2-131bc-c2-writers.test.mts`:234-245) are not edited.
+
+**Discrepancy vs the Architect's QA message:** the message's item 1 listed reserve (visit + delegation), commit (both), driver-verifications, guardian-takeover, handoff, confirm-physical-handoff, and QR validate, and omitted `confirmGuardianArrival`. Design §15's route table includes it (already contracted). This plan follows the contract and includes guardian-arrival (one cell per terminal state).
+
+**Ruling (summary):** a visit in `cancelled`, `exited`, or `pickup_resolved` refuses every Enhanced authorization write tied to that visit with 409 `INVALID_TRANSITION` and zero writes. Check order: after not-found and scope, before student-level checks. Not bypassable through a stale `visit_student` or `visit_party` while the dismissal is unbound. QR validate is 409, not 200 `WRONG_SCOPE`. Revert with any `visit_party` (including `checkpoint_confirm`) on a cancelled visit is 409 `INVALID_STATE` / `visit_party_on_cancelled_visit`; revert after cancel with no party is still 200 (test S). Security probe C2W-STALE-PARTY (test V, `:250-267`) must PASS.
+
+Cells whose fixtures cannot be built via product routes (delegation on a derived date; commit/confirm-physical on a cancelled visit after a live reservation/commit; QR-party both-blockers without a date-aligned mint) are not-run with that reason. Implemented cells that FAIL on current main are real NF-33 findings (the a6 contract is merged; the Backend guard is not).
+
+P2-131b/c/c2 is now on main (`03b6c904` / `3f1c8781`). Prior catalog cases still marked `awaiting P2-131b/c merge` were **not** executed in this wave; Phase 2 should flip and run them. Coordinator granted Backend a one-time exception to edit QA-owned `tests/state-machine/batch.test.ts` and `tests/state-machine/studentDismissal.test.ts`; reviewed read-only (see handoff).
+
 ## Pass criteria and reporting
 
 - Every case is reported as exactly one of `passed`, `failed`, `skipped`, `not-run`.
@@ -33,7 +46,7 @@ Affected existing cases are **updated or superseded by citation**, never weakene
 
 ## Case counts
 
-Total **79** catalogued cases: **7** runnable on current main (4 of those are external baseline suites), **58** not-run awaiting a merge, **14** BLOCKED-ON-CONTRACT skips. Eight new §12 cases were added in the P2-131a5 follow-up; runnable and blocked counts are unchanged.
+Total **115** catalogued cases: **33** marked runnable (4 are external baseline suites; 26 are P2-131a6 NF-33 cells implemented in this wave), **68** not-run (prior catalog still awaiting Phase 2 execution now that P2-131b/c/c2 is on main, plus NF-33 cells that cannot be fixtured via product routes, plus matrix notes), **14** BLOCKED-ON-CONTRACT skips.
 
 | Area | runnable | awaiting (not-run) | blocked (skip) | total |
 |---|---:|---:|---:|---:|
@@ -43,6 +56,7 @@ Total **79** catalogued cases: **7** runnable on current main (4 of those are ex
 | §10.5 | 0 | 23 | 0 | 23 |
 | §11.2 | 0 | 9 | 0 | 9 |
 | §12 P2-131a5 | 0 | 8 | 0 | 8 |
+| §13/§15 P2-131a6 NF-33 | 26 | 10 | 0 | 36 |
 | BLOCKED-ON-CONTRACT | 0 | 0 | 14 | 14 |
 
 No new official3 journeys are registered in this phase (adding them would change the 138/0/5/0 baseline). Browser cases are catalogued as journey-browser and will be added under `tests/e2e-journeys/` only when the routes exist and the addition is clean.
