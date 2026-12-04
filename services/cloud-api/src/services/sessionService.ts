@@ -9,6 +9,7 @@ import { assertSchoolDate } from '../util/schoolDate.js';
 import { schoolDateOnly } from '../util/dbTime.js';
 import { insertSuccessAuditEvent } from '../util/auditEvent.js';
 import { provisionExpectedDismissals } from './rosterProvisioning.js';
+import { collectReconciliationDetails, throwReconciliationIncomplete } from './reconciliationDetails.js';
 
 export interface SessionRow {
   id: string;
@@ -575,33 +576,14 @@ async function closeSessionInTransaction(
     });
   }
 
-  const visits = await db.all<VisitStateRow>(
-    `SELECT id, state FROM vehicle_visit
-     WHERE session_id = ? AND school_id = ? AND tenant_id = ?`,
-    [sessionId, actor.schoolId, actor.tenantId],
-  );
-  for (const visit of visits) {
-    if (!RECONCILED_VISIT_STATES.has(String(visit.state))) {
-      throw new ApiError(
-        409,
-        'RECONCILIATION_INCOMPLETE',
-        `Visit ${visit.id} is ${visit.state} and is not reconciled`,
-      );
-    }
-  }
-  const batches = await db.all<BatchStateRow>(
-    `SELECT id, state FROM batch
-     WHERE session_id = ? AND school_id = ? AND tenant_id = ?`,
-    [sessionId, actor.schoolId, actor.tenantId],
-  );
-  for (const batch of batches) {
-    if (String(batch.state) !== 'closed') {
-      throw new ApiError(
-        409,
-        'RECONCILIATION_INCOMPLETE',
-        `Batch ${batch.id} is ${batch.state} and is not reconciled`,
-      );
-    }
+  const recon = await collectReconciliationDetails(db, actor, { sessionId });
+  if (recon) {
+    const firstVisit = recon.remainingVisits[0];
+    const firstBatch = recon.remainingBatches[0];
+    const message = firstVisit
+      ? `Visit ${firstVisit.visitId} is ${firstVisit.state} and is not reconciled`
+      : `Batch ${firstBatch.batchId} is ${firstBatch.state} and is not reconciled`;
+    throwReconciliationIncomplete(message, recon);
   }
 
   const cases = await db.all<OpenCaseRow>(

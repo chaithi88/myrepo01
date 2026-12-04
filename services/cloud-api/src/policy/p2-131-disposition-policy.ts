@@ -1,23 +1,40 @@
 /**
- * P2-131b/c fail-closed policy defaults (ADR-014 Q1 / Q2 / Q3).
+ * P2-131b/c disposition policy (ADR-014 Q1 / Q2 / Q3).
  *
- * Isolated in this one file so a later Chandra answer is a small, reviewable change
- * here rather than a hunt through routes and services. These are contract defaults,
- * not final policy: Q1, Q2 and Q3 were asked of Chandra via Coordinator and are OPEN.
+ * Q1, Q2 and Q3 were approved by Chandra on 2026-12-03 7:47 PM CT, as reported
+ * by Coordinator (t529s2288). Local synthetic only.
  *
- * Q1 OPEN — May school_admin and/or rcc_operator also record absent / bus / walker?
- *   Default: classroom_staff only. Every other role is 403 ROLE_DENIED.
+ * Q1 approved — school_admin may record absent / bus / walker at school scope
+ * (required closed reasonCode). classroom_staff remains assigned-classroom
+ * only (reasonCode optional). Every other role is 403 ROLE_DENIED.
  *
- * Q2 OPEN — Who, if anyone, may correct a wrong disposition?
- *   Default: no correction route exists; terminal rows stay terminal; session
- *   reopen does not revert or re-provision (session close/reopen is reused
- *   unchanged and must stay that way).
+ * Q2 approved — school_admin may revert an absent / bus / walker disposition
+ * via POST /v1/dismissals/:dismissalId/revert. No extra safeguards (Q-C10
+ * pending). classroom_staff and rcc_operator are 403 ROLE_DENIED.
  *
- * Q3 OPEN — Method differs from the live pickup plan, or there is no plan?
- *   Default: refuse 409 METHOD_MISMATCH and use the existing plan-change workflow.
- *   A row already bound to a car visit (visit_id not null) is also METHOD_MISMATCH.
+ * Q3 approved — Method differs from the live pickup plan, or there is no plan?
+ * Refuse 409 METHOD_MISMATCH and use the existing plan-change workflow.
+ * A row already bound to a car visit (visit_id not null) is also METHOD_MISMATCH
+ * for dismiss-other-method. No admin override.
  */
-export const DISPOSITION_RECORD_ROLES = ['classroom_staff'] as const;
+import { ApiError } from '../util/errors.js';
+
+export const DISPOSITION_RECORD_ROLES = ['classroom_staff', 'school_admin'] as const;
+
+export const DISPOSITION_REVERT_ROLES = ['school_admin'] as const;
+
+export const DISPOSITION_STAFF_REASON_CODES = [
+  'parent_contacted_school',
+  'school_record',
+  'classroom_report',
+  'other_documented',
+] as const;
+
+export const DISPOSITION_REVERT_REASON_CODES = ['recorded_in_error', 'plan_changed'] as const;
+
+export type DispositionStaffReasonCode = (typeof DISPOSITION_STAFF_REASON_CODES)[number];
+export type DispositionRevertReasonCode = (typeof DISPOSITION_REVERT_REASON_CODES)[number];
+export type DispositionRecordRole = (typeof DISPOSITION_RECORD_ROLES)[number];
 
 /** Allowed source states for mark-absent and dismiss-other-method (service-level narrowing). */
 export const DISPOSITION_SOURCE_STATES = ['expected', 'staging_requested'] as const;
@@ -65,4 +82,63 @@ export function isDispositionSourceState(state: string): boolean {
 
 export function isVisitExitTerminalState(state: string): boolean {
   return (VISIT_EXIT_TERMINAL_STATES as readonly string[]).includes(state);
+}
+
+export function isStaffReasonCode(value: unknown): value is DispositionStaffReasonCode {
+  return (
+    typeof value === 'string' &&
+    (DISPOSITION_STAFF_REASON_CODES as readonly string[]).includes(value)
+  );
+}
+
+export function isRevertReasonCode(value: unknown): value is DispositionRevertReasonCode {
+  return (
+    typeof value === 'string' &&
+    (DISPOSITION_REVERT_REASON_CODES as readonly string[]).includes(value)
+  );
+}
+
+/** Prefer school_admin when both record roles are present. */
+export function dispositionRecordRole(roles: readonly string[]): DispositionRecordRole | null {
+  if (roles.includes('school_admin')) return 'school_admin';
+  if (roles.includes('classroom_staff')) return 'classroom_staff';
+  return null;
+}
+
+/** Assigned-classroom check is skipped for school_admin (still school-scoped). */
+export function requiresAssignedClassroom(roles: readonly string[]): boolean {
+  return dispositionRecordRole(roles) === 'classroom_staff';
+}
+
+/**
+ * reasonCode is required for school_admin on record routes (422 VALIDATION if
+ * missing or not in the closed enum). Optional for classroom_staff; if present
+ * it must be in the enum. Existing `{expectedVersion}` bodies stay valid for classroom.
+ */
+export function readRecordReasonCode(
+  body: Record<string, unknown>,
+  roles: readonly string[],
+): DispositionStaffReasonCode | undefined {
+  const role = dispositionRecordRole(roles);
+  const present = Object.prototype.hasOwnProperty.call(body, 'reasonCode');
+  if (!present || body.reasonCode === undefined) {
+    if (role === 'school_admin') {
+      throw new ApiError(422, 'VALIDATION', 'reasonCode is required for school_admin');
+    }
+    return undefined;
+  }
+  if (!isStaffReasonCode(body.reasonCode)) {
+    throw new ApiError(422, 'VALIDATION', 'reasonCode must be a closed staff reason code');
+  }
+  return body.reasonCode;
+}
+
+export function readRevertReasonCode(body: Record<string, unknown>): DispositionRevertReasonCode {
+  if (!Object.prototype.hasOwnProperty.call(body, 'reasonCode') || body.reasonCode === undefined) {
+    throw new ApiError(422, 'VALIDATION', 'reasonCode is required');
+  }
+  if (!isRevertReasonCode(body.reasonCode)) {
+    throw new ApiError(422, 'VALIDATION', 'reasonCode must be recorded_in_error or plan_changed');
+  }
+  return body.reasonCode;
 }

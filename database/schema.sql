@@ -394,7 +394,9 @@ CREATE TABLE student_dismissal (
   CONSTRAINT student_dismissal_other_method_values
     CHECK (other_method IS NULL OR other_method IN ('bus', 'walker')),
   CONSTRAINT student_dismissal_other_method_state
-    CHECK (other_method IS NULL OR state = 'dismissed_other_method')
+    CHECK (other_method IS NULL OR state = 'dismissed_other_method'),
+  CONSTRAINT student_dismissal_other_method_unbound
+    CHECK (other_method IS NULL OR visit_id IS NULL)
 );
 
 CREATE UNIQUE INDEX student_dismissal_one_handoff

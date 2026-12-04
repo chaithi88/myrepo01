@@ -7,6 +7,7 @@ import { ApiError } from '../util/errors.js';
 import { getSessionScoped } from './sessionService.js';
 import { getVisitScoped } from './visitService.js';
 import { insertRawAuditEvent } from '../util/rawAudit.js';
+import { assertStudentAvailable } from './releaseAvailability.js';
 
 /**
  * Enhanced Security driver-verification WRITE (M1 path).
@@ -67,6 +68,9 @@ export async function recordDriverVerification(
   // Same row locks as QR/arrival/takeover; re-resolve canonical identity after acquiring them.
   const students=await db.all<{student_id:string}>(`SELECT student_id FROM visit_student WHERE visit_id = ? ORDER BY student_id`,[visitId]);
   for(const student of students) await lockVisitParty(db,visitId,String(student.student_id));
+  for(const student of students) await assertStudentAvailable(db, actor.schoolId, String(visit.session_id), String(student.student_id));
+  const boundDismissals=await db.all<{student_id:string}>(`SELECT student_id FROM student_dismissal WHERE visit_id = ? AND school_id = ? AND tenant_id = ?`,[visitId,actor.schoolId,actor.tenantId]);
+  for(const d of boundDismissals) await assertStudentAvailable(db, actor.schoolId, String(visit.session_id), String(d.student_id));
   const bound=await assertDriverPersonBound(db,actor,visitId,body.driverPersonId);
   const personId=bound.personId;
   // C1: compare a sent revision for a delegate party AFTER the 403 binding check; store/echo

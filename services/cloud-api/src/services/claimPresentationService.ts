@@ -6,6 +6,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { DbClient } from '../db/types.js';
 import { ApiError } from '../util/errors.js';
+import { assertStudentAvailable } from './releaseAvailability.js';
 import { sha256 } from '../util/hash.js';
 import { isoTs, schoolDateOnly } from '../util/dbTime.js';
 import { lazyExpireDelegation } from './delegationService.js';
@@ -431,6 +432,16 @@ export async function mintOrRenewPresentation(
       'ACCESS_NOT_APPROVED',
       'Approve access (possession step) before minting or renewing a presentation',
     );
+  }
+
+  const dated = await db.get<{ id: string }>(
+    `SELECT id FROM dismissal_session
+     WHERE school_id = ? AND school_date = ?
+     ORDER BY CASE WHEN status IN ('active', 'reopened') THEN 0 ELSE 1 END, version DESC`,
+    [ctx.grant.school_id, schoolDateOnly(ctx.grant.school_date)],
+  );
+  if (dated) {
+    await assertStudentAvailable(db, String(ctx.grant.school_id), String(dated.id), String(ctx.grant.student_id));
   }
 
   // Optional: if previousOpaque provided, it should match a known (possibly already expired) hash

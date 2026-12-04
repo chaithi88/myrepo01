@@ -72,6 +72,10 @@ export interface TransitionContext {
   allVisitDispositionsResolved?: boolean;
   /** Physical exit confirmed (not timeout alone) */
   physicalExitConfirmed?: boolean;
+  /** P2-131a3 discard: every member visit is cancelled (or the batch has no members) */
+  allMemberVisitsCancelled?: boolean;
+  /** P2-131a4b revert: other_method on a dismissed_other_method row (bus|walker). */
+  otherMethod?: string | null;
   /** Controller epoch fencing */
   controllerEpoch?: number;
   activeControllerEpoch?: number;

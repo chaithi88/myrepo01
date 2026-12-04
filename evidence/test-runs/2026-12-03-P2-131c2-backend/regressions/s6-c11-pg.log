@@ -1,0 +1,70 @@
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s","file":"/workspace/rideguard-wt-backend-P2-131c2/tests/security/p2-125s6/p2-125s6-c11.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55951,"urlHost":"127.0.0.1","urlPort":55951,"url":"postgresql://rg131c2:***@127.0.0.1:55951/rg_sec_p2125s_33972848d983478b","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55951,"current_database":"rg_sec_p2125s_33972848d983478b","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql","0020_p2_131_dismissal_other_method.sql"],"at":"2026-12-04T02:40:13.166Z"}
+C11[pg/fixed] opened pg root=/workspace/rideguard-wt-backend-P2-131c2/services/cloud-api
+C11[pg/fixed] student UPPER / visit lower reserve 200/ok want 200 => PASS {"reservationId":"25aa50e2-b7c9-48f2-946c-facf8d9b4bd2","partyType":"guardian","delegationId":null,"studentId":"abcdefab-cdef-4abc-8def-abcdefabcd06","visitId":"f15cd425-7ddd-49c7-9b80-715de9e71ef9","
+C11[pg/fixed] student UPPER / visit lower release_reservation row canonical (student_id=abcdefab-cdef-4abc-8def-abcdefabcd06 visit_id=f15cd425-7ddd-49c7-9b80-715de9e71ef9) => PASS 
+C11[pg/fixed] student UPPER / visit lower release.reserve audit after_state canonical (studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=f15cd425-7ddd-49c7-9b80-715de9e71ef9); new audit rows with an UPPER uuid: 0 => PASS []
+C11[pg/fixed] student UPPER / visit lower response keys=reservationId,partyType,delegationId,studentId,visitId,sessionId,edgeEpoch,expiresAt,releaseCommitId,replay studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=f15cd425-7ddd-49c7-9b80-715de9e71ef9
+C11[pg/fixed] student UPPER / visit lower response ids canonical (studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=f15cd425-7ddd-49c7-9b80-715de9e71ef9) => PASS 
+C11[pg/fixed] student UPPER / visit lower replay same key (same casing) -> 200/ok same reservationId, no domain/audit write (diff=none) => PASS 
+C11[pg/fixed] student UPPER / visit lower replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=idempotency_record(1->2)) => PASS 
+C11[pg/fixed] C11-OBS-1 re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student UPPER / visit lower] => FINDING idempotency_record(1->2)
+▶ P2-125s6 C11 party route [pg/fixed]
+  ✔ student UPPER / visit lower (97.989191ms)
+C11[pg/fixed] student Mixed / visit lower reserve 200/ok want 200 => PASS {"reservationId":"adac8405-37bc-4a7b-b55b-7095859b3f5f","partyType":"guardian","delegationId":null,"studentId":"abcdefab-cdef-4abc-8def-abcdefabcd06","visitId":"3554a506-fcd8-4ef2-a162-f8a0952f109e","
+C11[pg/fixed] student Mixed / visit lower release_reservation row canonical (student_id=abcdefab-cdef-4abc-8def-abcdefabcd06 visit_id=3554a506-fcd8-4ef2-a162-f8a0952f109e) => PASS 
+C11[pg/fixed] student Mixed / visit lower release.reserve audit after_state canonical (studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=3554a506-fcd8-4ef2-a162-f8a0952f109e); new audit rows with an UPPER uuid: 0 => PASS []
+C11[pg/fixed] student Mixed / visit lower response keys=reservationId,partyType,delegationId,studentId,visitId,sessionId,edgeEpoch,expiresAt,releaseCommitId,replay studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=3554a506-fcd8-4ef2-a162-f8a0952f109e
+C11[pg/fixed] student Mixed / visit lower response ids canonical (studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=3554a506-fcd8-4ef2-a162-f8a0952f109e) => PASS 
+C11[pg/fixed] student Mixed / visit lower replay same key (same casing) -> 200/ok same reservationId, no domain/audit write (diff=none) => PASS 
+C11[pg/fixed] student Mixed / visit lower replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=idempotency_record(3->4)) => PASS 
+C11[pg/fixed] C11-OBS-1 re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student Mixed / visit lower] => FINDING idempotency_record(3->4)
+  ✔ student Mixed / visit lower (46.570064ms)
+C11[pg/fixed] student lower / visit UPPER reserve 200/ok want 200 => PASS {"reservationId":"8fde9caa-618d-4a8e-b1c3-b05fb4ca2912","partyType":"guardian","delegationId":null,"studentId":"abcdefab-cdef-4abc-8def-abcdefabcd06","visitId":"993e8f6f-332c-493c-9e9f-8ff4641deab3","
+C11[pg/fixed] student lower / visit UPPER release_reservation row canonical (student_id=abcdefab-cdef-4abc-8def-abcdefabcd06 visit_id=993e8f6f-332c-493c-9e9f-8ff4641deab3) => PASS 
+C11[pg/fixed] student lower / visit UPPER release.reserve audit after_state canonical (studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=993e8f6f-332c-493c-9e9f-8ff4641deab3); new audit rows with an UPPER uuid: 0 => PASS []
+C11[pg/fixed] student lower / visit UPPER response keys=reservationId,partyType,delegationId,studentId,visitId,sessionId,edgeEpoch,expiresAt,releaseCommitId,replay studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=993e8f6f-332c-493c-9e9f-8ff4641deab3
+C11[pg/fixed] student lower / visit UPPER response ids canonical (studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=993e8f6f-332c-493c-9e9f-8ff4641deab3) => PASS 
+C11[pg/fixed] student lower / visit UPPER replay same key (same casing) -> 200/ok same reservationId, no domain/audit write (diff=none) => PASS 
+C11[pg/fixed] student lower / visit UPPER replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=idempotency_record(5->6)) => PASS 
+C11[pg/fixed] C11-OBS-1 re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student lower / visit UPPER] => FINDING idempotency_record(5->6)
+  ✔ student lower / visit UPPER (44.290013ms)
+C11[pg/fixed] student UPPER / visit UPPER reserve 200/ok want 200 => PASS {"reservationId":"39c0278a-ee82-4bda-9ea8-4b404f2f1780","partyType":"guardian","delegationId":null,"studentId":"abcdefab-cdef-4abc-8def-abcdefabcd06","visitId":"9430911d-b360-49d2-9369-959664920f06","
+C11[pg/fixed] student UPPER / visit UPPER release_reservation row canonical (student_id=abcdefab-cdef-4abc-8def-abcdefabcd06 visit_id=9430911d-b360-49d2-9369-959664920f06) => PASS 
+C11[pg/fixed] student UPPER / visit UPPER release.reserve audit after_state canonical (studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=9430911d-b360-49d2-9369-959664920f06); new audit rows with an UPPER uuid: 0 => PASS []
+C11[pg/fixed] student UPPER / visit UPPER response keys=reservationId,partyType,delegationId,studentId,visitId,sessionId,edgeEpoch,expiresAt,releaseCommitId,replay studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=9430911d-b360-49d2-9369-959664920f06
+C11[pg/fixed] student UPPER / visit UPPER response ids canonical (studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=9430911d-b360-49d2-9369-959664920f06) => PASS 
+C11[pg/fixed] student UPPER / visit UPPER replay same key (same casing) -> 200/ok same reservationId, no domain/audit write (diff=none) => PASS 
+C11[pg/fixed] student UPPER / visit UPPER replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=idempotency_record(7->8)) => PASS 
+C11[pg/fixed] C11-OBS-1 re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student UPPER / visit UPPER] => FINDING idempotency_record(7->8)
+  ✔ student UPPER / visit UPPER (33.952518ms)
+C11[pg/fixed] student Mixed / visit Mixed reserve 200/ok want 200 => PASS {"reservationId":"1e473b4a-6b6e-4015-9b79-bcc4c8d28c45","partyType":"guardian","delegationId":null,"studentId":"abcdefab-cdef-4abc-8def-abcdefabcd06","visitId":"1e720cfc-e55b-4778-952b-1dcc47b7eb83","
+C11[pg/fixed] student Mixed / visit Mixed release_reservation row canonical (student_id=abcdefab-cdef-4abc-8def-abcdefabcd06 visit_id=1e720cfc-e55b-4778-952b-1dcc47b7eb83) => PASS 
+C11[pg/fixed] student Mixed / visit Mixed release.reserve audit after_state canonical (studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=1e720cfc-e55b-4778-952b-1dcc47b7eb83); new audit rows with an UPPER uuid: 0 => PASS []
+C11[pg/fixed] student Mixed / visit Mixed response keys=reservationId,partyType,delegationId,studentId,visitId,sessionId,edgeEpoch,expiresAt,releaseCommitId,replay studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=1e720cfc-e55b-4778-952b-1dcc47b7eb83
+C11[pg/fixed] student Mixed / visit Mixed response ids canonical (studentId=abcdefab-cdef-4abc-8def-abcdefabcd06 visitId=1e720cfc-e55b-4778-952b-1dcc47b7eb83) => PASS 
+C11[pg/fixed] student Mixed / visit Mixed replay same key (same casing) -> 200/ok same reservationId, no domain/audit write (diff=none) => PASS 
+C11[pg/fixed] student Mixed / visit Mixed replay same key (lower-case path) -> 200/ok same reservationId, no domain/audit write (diff=idempotency_record(9->10)) => PASS 
+C11[pg/fixed] C11-OBS-1 re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student Mixed / visit Mixed] => FINDING idempotency_record(9->10)
+  ✔ student Mixed / visit Mixed (39.712065ms)
+C11[pg/fixed] E7 OBS-9 info: commit UPPER rid -> 200/ok; release.commit audit row with canonical entity=true
+C11[pg/fixed] E7-OBS-9 commit-consumption with an UPPER reservation id returns 2xx with canonical audit (200/ok) => PASS 
+C11[pg/fixed] BAD(0)=[]
+C11[pg/fixed] FINDINGS(5) exit 3 = known open finding(s), not a regression: ["C11-OBS-1 re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student UPPER / visit lower]: idempotency_record(1->2)","C11-OBS-1 re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student Mixed / visit lower]: idempotency_record(3->4)","C11-OBS-1 re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student lower / visit UPPER]: idempotency_record(5->6)","C11-OBS-1 re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student UPPER / visit UPPER]: idempotency_record(7->8)","C11-OBS-1 re-cased same-key retry adds no idempotency_record (route target register.ts:1502 uses client-cased params) [student Mixed / visit Mixed]: idempotency_record(9->10)"]
+  ✔ info: commit with UPPER reservation id (E7 OBS-9, known open) (20.88186ms)
+✔ P2-125s6 C11 party route [pg/fixed] (595.328052ms)
+✖ tests/security/p2-125s6/p2-125s6-c11.test.mts (793.898097ms)
+ℹ tests 7
+ℹ suites 1
+ℹ pass 6
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 799.621797
+
+✖ failing tests:
+
+test at tests/security/p2-125s6/p2-125s6-c11.test.mts:1:1
+✖ tests/security/p2-125s6/p2-125s6-c11.test.mts (793.898097ms)
+  'test failed'
+# EXIT 1 2026-12-03 20:40:13 CST

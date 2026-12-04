@@ -40,7 +40,7 @@ import {
   VERIFICATION_WRITE_ROLES,
   VISIT_RESOLVE_ROLES,
 } from '../auth/roles.js';
-import { DISPOSITION_RECORD_ROLES } from '../policy/p2-131-disposition-policy.js';
+import { DISPOSITION_RECORD_ROLES, DISPOSITION_REVERT_ROLES } from '../policy/p2-131-disposition-policy.js';
 import { ApiError, errorBody } from '../util/errors.js';
 import { claimsRateLimiter } from '../util/claimsRateLimit.js';
 import { beginIdempotent, completeIdempotentOrReplay, createIdempotentInTx } from '../services/idempotency.js';
@@ -592,6 +592,15 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     },
   );
 
+  app.post<{ Params: { visitId: string }; Body: unknown }>(
+    '/v1/visits/:visitId/cancel',
+    async (req) => {
+      const actor = await resolveActor(db, req);
+      requireRole(actor, RCC_OPS_ROLES);
+      return visits.cancelVisit(db, actor, req.params.visitId, req.body, requireIdempotencyKey(req));
+    },
+  );
+
   app.post<{ Params: { batchId: string }; Body: unknown }>(
     '/v1/batches/:batchId/begin-clearing',
     async (req) => {
@@ -607,6 +616,15 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       const actor = await resolveActor(db, req);
       requireRole(actor, RCC_OPS_ROLES);
       return batches.closeBatch(db, actor, req.params.batchId, req.body, requireIdempotencyKey(req));
+    },
+  );
+
+  app.post<{ Params: { batchId: string }; Body: unknown }>(
+    '/v1/batches/:batchId/discard',
+    async (req) => {
+      const actor = await resolveActor(db, req);
+      requireRole(actor, RCC_OPS_ROLES);
+      return batches.discardBatch(db, actor, req.params.batchId, req.body, requireIdempotencyKey(req));
     },
   );
 
@@ -1581,7 +1599,7 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
     return dismissals.returnToClass(db,actor,req.params.dismissalId,req.body,requireIdempotencyKey(req));
   });
 
-  // P2-131b: classroom_staff only (Q1 fail-closed). Service owns createIdempotentInTx.
+  // P2-131b/c: classroom_staff (assigned) and school_admin (school-scoped, required reasonCode).
   app.post<{ Params: { dismissalId: string }; Body: unknown }>(
     '/v1/dismissals/:dismissalId/mark-absent',
     async (req) => {
@@ -1597,6 +1615,15 @@ export async function registerRoutes(app: FastifyInstance, db: DbClient): Promis
       const actor = await resolveActor(db, req);
       requireRole(actor, DISPOSITION_RECORD_ROLES);
       return dismissals.dismissOtherMethod(db, actor, req.params.dismissalId, req.body, requireIdempotencyKey(req));
+    },
+  );
+
+  app.post<{ Params: { dismissalId: string }; Body: unknown }>(
+    '/v1/dismissals/:dismissalId/revert',
+    async (req) => {
+      const actor = await resolveActor(db, req);
+      requireRole(actor, DISPOSITION_REVERT_ROLES);
+      return dismissals.revertDismissalDisposition(db, actor, req.params.dismissalId, req.body, requireIdempotencyKey(req));
     },
   );
 

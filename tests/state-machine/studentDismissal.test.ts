@@ -140,4 +140,49 @@ describe('StudentDismissal state machine', () => {
     assert.equal(r.ok, true);
     if (r.ok) assert.equal(r.to, 'dismissed_other_method');
   });
+
+  it('revert_disposition from absent -> expected', () => {
+    const r = transitionStudentDismissal('absent', 'revert_disposition', baseCtx({}));
+    assert.equal(r.ok, true);
+    if (r.ok) assert.equal(r.to, 'expected');
+  });
+
+  for (const method of ['bus', 'walker'] as const) {
+    it(`revert_disposition from dismissed_other_method with ${method} -> expected`, () => {
+      const r = transitionStudentDismissal(
+        'dismissed_other_method',
+        'revert_disposition',
+        baseCtx({ otherMethod: method }),
+      );
+      assert.equal(r.ok, true);
+      if (r.ok) assert.equal(r.to, 'expected');
+    });
+  }
+
+  it('revert_disposition from dismissed_other_method without otherMethod is INVALID_TRANSITION', () => {
+    const r = transitionStudentDismissal(
+      'dismissed_other_method',
+      'revert_disposition',
+      baseCtx({ otherMethod: null }),
+    );
+    assert.equal(r.ok, false);
+    if (!r.ok) assert.equal(r.code, 'INVALID_TRANSITION');
+  });
+
+  for (const from of [
+    'expected',
+    'staging_requested',
+    'staging_acknowledged',
+    'ready_for_pickup',
+    'release_authorized',
+    'handed_over',
+    'held',
+  ] as const) {
+    it(`revert_disposition from ${from} is INVALID_TRANSITION`, () => {
+      const r = transitionStudentDismissal(from, 'revert_disposition', baseCtx({}));
+      assert.equal(r.ok, false);
+      if (!r.ok) assert.equal(r.code, 'INVALID_TRANSITION');
+    });
+  }
+
 });
