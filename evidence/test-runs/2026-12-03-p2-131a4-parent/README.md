@@ -17,3 +17,8 @@ Scope: parent-web only. No live run — Backend Avery Synthetic (`211b90bc`) is 
 ## Suites
 `npm test -w @rideguard/<app>` and `npm run typecheck -w @rideguard/<app>`. See final-*.log on the merged commit.
 Without the production change (`src/lib/dispositionStatus.ts` helpers + mapper wiring), 4 tests in `test/dispositionRevertFixtures.test.ts` fail. Official fixture UI assertions already matched the pre-change mapper (badge / Self-report behaviour was already correct); the new helpers and allowlist pick make that contract explicit.
+
+## Final suites on merged commit 2ccf479a (8:08 PM CT, Thu 2026-12-03)
+`npm test -w @rideguard/<app>` / `npm run typecheck -w @rideguard/<app>`:
+parent-web 121/121 (0 fail, 0 skip), parent-mobile 20/20, delegate-web 53/53; tsc 0 errors for all three.
+Logs added in an evidence-only commit after 2ccf479a (code tree identical).
