@@ -97,3 +97,53 @@ All on the Today path only. Do **not** change accept-invitation.
 4. No migration, no OpenAPI change on Backend's side, no Parent-web change. Accept-invitation `accessGranted` (if present on that response) stays.
 
 SEC-013 / SEC-012 evidence that cited Today `accessGranted: false` remains valid as a description of the pending-chip behaviour; the public signal is `relationshipStatus`.
+
+## 7. P2-131a3 follow-up (reconciliation gaps; Thu 2026-12-03, 7:33 PM CST onward)
+
+Authority: Coordinator task 7:32 PM CT, based on RCC P2-131r (merged main `9d47b32c`); within t529u (visit-exit and batch-close as needed to reconcile the session) **as reported by Coordinator**. Branch `task/P2-131a3-reconciliation-gaps` from main `9d47b32c` (main had not moved, clean). Contracts / docs / handoff only; Q1, Q2, Q3 unchanged and fail-closed. 5432 untouched. Full reasoning: `docs/architecture/P2-131a3_RECONCILIATION_GAPS.md`; ADR-014 "P2-131a3 notes" (R5–R8).
+
+### 7.1 Rulings
+
+| Item | Ruling |
+|---|---|
+| (4) Blocking | **Add `POST /visits/{visitId}/cancel` and `POST /batches/{batchId}/discard`; do not extend exit.** Cancel: `rcc_operator`; sources `detected`, `needs_resolution`, `queued`, `assigned_to_batch`, `loading`; closed server-verified `reasonCode` (`all_students_non_car`, `false_detection`); 409 `INVALID_STATE` + `details.blockers` (closed codes + `studentId`) for held / committed / live reservation / handed over / staging / not non-car / not disassociated; check order and effects in the OpenAPI description; audit + outbox `visit.cancelled`. Discard: `rcc_operator`; sources `forming|locked|staging|loading|release_ready|held`; every member visit cancelled else 409 `RECONCILIATION_INCOMPLETE`; audit + outbox `batch.discarded`. No new error codes. |
+| (2) details | Done: `ReconciliationIncompleteError` with optional closed `details` (remaining visits and batches: id, state, version, closed blocking code). No PII. |
+| (3) freeze | Done: `SessionSnapshot.visits[]` = `Visit`, `batches[]` = `BatchRow`, closed. No key drift; 0 violations in 51 recorded snapshots (66 visits, 24 batches). |
+| (5) label | **OPEN (Q-LBL1); not added.** Q-ID1/Q-ID2 undecided. Only as-built name is `remainingStudents[].displayName` on the school_admin 409; not reused. |
+
+### 7.2 Files
+
+OpenAPI (2 paths; `VisitCancelRequest`, `VisitCancelReasonCode`, `VisitCancelBlockerCode`, `VisitCancelBlockedError`, `BatchDiscardRequest`, `ReconciliationIncompleteError` and its code enums, `BatchRow`; snapshot items; close 409 `oneOf` third branch; descriptions on session close, exit and batch close); 2 event schemas + fixtures + 5 negatives; `audit/audit-events.p2-131a3.json`; 4 `docs/security/access-matrix.csv` rows (separate commit; Security area, as in §5); ~35 fixtures; validator block "P2-131a3". One existing assertion in the P2-097p4 close-409 test was updated for the three-branch `oneOf` (plain branch now `not.enum`, still ErrorBody-based).
+
+### 7.3 Backend delta for the snapshot freeze
+
+None required for keys. Constraint: do not add keys to `visitService.toDto` or `batchService.toDto` without a contract change.
+
+### 7.4 Backend P2-131c list (numbered)
+
+1. **Domain `batch.ts`:** add command `discard` -> `closed` from `forming|locked|staging|loading|release_ready|held`; reject from `exit_authorized|clearing|closed` with `INVALID_TRANSITION`; guard ctx `allMemberVisitsCancelled` (missing/false -> result code mapped to 409 `RECONCILIATION_INCOMPLETE`). Add unit tests (all source/target pairs). Do not change `vehicleVisit.ts` (cancel already exists; `pickup_resolved` stays non-cancellable).
+2. **`POST /v1/visits/:visitId/cancel`** (`visitService.cancelVisit`), `RCC_OPS_ROLES`, body allowlist `{expectedVersion, reasonCode}`, check order exactly as OpenAPI, `Idempotency-Key` via `beginIdempotent`/`createIdempotentInTx`.
+3. **Blocker evaluation** (outside and again inside the transaction after `lockStudentRelease` in ascending `studentId`): bound students = `visit_student` ∪ `student_dismissal.visit_id = visit`. Per student emit every applicable code: `student_held` (`held`), `physical_handoff_recorded` (`handed_over`), `release_committed` (`release_authorized`, or dismissal `release_commit_id` non-null, or any `release_reservation` for `session_id`+`student_id` with `release_commit_id` non-null), `release_reservation_live` (same key, `release_commit_id IS NULL AND expires_at > transaction time`; a reservation with null `visit_id` still counts), `staging_in_progress` (`staging_requested|staging_acknowledged|ready_for_pickup`), `student_not_non_car` (reason `all_students_non_car` and state not `absent|dismissed_other_method`); visit-level `not_disassociated` for `false_detection` without a `visit_disassociation` row. `all_students_non_car` needs >= 1 bound student. Return all, ordered by enum order then `studentId`, as 409 `INVALID_STATE` with `details.blockers`; write nothing.
+4. **Cancel effects (one transaction):** CAS `UPDATE vehicle_visit … WHERE id AND school_id AND version AND state IN (source set)`; `changes===1` else 409 `STALE_VERSION` (or `INVALID_TRANSITION` if the state moved). For `false_detection` only: unbind each `expected` dismissal bound to the visit (`visit_id = NULL`, `version + 1`, CAS `changes===1`); never for `all_students_non_car`. Do not touch `batch_visit`, reservations, holds, cases, signals.
+5. **Audit + outbox** `visit.cancelled` per `audit-events.p2-131a3.json` and `events/visit-cancelled.payload.schema.json` (`insertSuccessAuditEvent` + raw outbox writer, same transaction; constant reason = `reasonCode`; `studentCount`, `unboundDismissalCount`; no ids of students, no free text; effect flags all false). No refusal or replay audit (Q-C OPEN).
+6. **`POST /v1/batches/:batchId/discard`** (`batchService.discardBatch`), `RCC_OPS_ROLES`, `{expectedVersion}`; order per OpenAPI; do **not** call `assertBatchHasNoDisassociatedVisit`; precondition all member `vehicle_visit.state = 'cancelled'` (zero members allowed) else 409 `RECONCILIATION_INCOMPLETE` with `details`; domain `discard`; CAS (`batchRaceConflict`); audit + outbox `batch.discarded` (reason `all_member_visits_cancelled`, `visitCount`); no signal command; response `BatchTransitionResponse`.
+7. **`RECONCILIATION_INCOMPLETE` details** on session close, batch close and batch discard: collect **all** visits not `exited|cancelled` and batches not `closed` (session scope; batch routes: that batch's members), compute `blockingCode` per the mapping in the schema, order by id (UTF-16), `remainingCount = visits + batches`, never truncate; ids/states/versions/codes only. Existing check order and code are unchanged; keep the legacy no-`details` body acceptable to clients.
+8. **Snapshot:** no change; add a conformance test that `getSessionSnapshot` visits/batches validate against `Visit`/`BatchRow` (and fail on an extra key).
+9. **Access:** `rcc_operator` only; `pickup_staff`, `school_admin`, `classroom_staff`, `enhanced_verifier`, `exception_operator`, parent roles -> 403 `ROLE_DENIED`; cross-school -> 403 `CROSS_SCHOOL_DENIED`.
+10. **Tests** (three drivers + canonical TCP pg): cancel after absent/bus/walker (the P2-131r session closes via product APIs only: start, mark-absent, cancel, close); each blocker alone and combined; reservation expiry clears `release_reservation_live`; `false_detection` unbinds and the row can bind a new visit; held student blocks; stale/concurrent CAS; replay and key reuse; no audit on refusal; discard of an all-cancelled batch; discard refused with a live member; `details` content and ordering; session close succeeds after cancel + discard; reopen does not revert anything.
+11. **Docs:** `services/cloud-api/README.md` routes table (two rows); do not touch session close/reopen, dismissal routes, or migrations (none needed).
+
+### 7.5 OPEN (for Chandra via Coordinator; fail-closed as contracted)
+
+- **Q-VC1** May staff cancel a visit whose students are still `expected` because the pickup was abandoned? Default: no (only `all_students_non_car` / `false_detection`).
+- **Q-VC2** A `pickup_resolved` visit in a `held` batch, or a batch mixing cancelled and live visits, has no terminal path. Default: session stays unclosable; `details` names it.
+- **Q-LBL1** Student label on dismissal rows (Q-ID1/Q-ID2 undecided). Default: none; RCC keeps its client synthetic label.
+- Unchanged: Q1, Q2, Q3, SEC-004, RG-016, PRD-009.1 (Not met / OPEN), audit retention, custody, offline policy, QR bypass, delegate-without-QR, edge parity.
+
+### 7.6 Not verified
+
+- Nothing executed against cloud-api or a DB (contract only); blocker SQL is by code and schema reading.
+- Recorded snapshots contain only `queued`/`assigned_to_batch` visits and `staging` batches; other states are by code reading.
+- Behaviour of batch lock/stage/authorize-exit with an already `cancelled` member visit not read in depth (Q-VC2).
+- Whether `visit_student` and `student_dismissal.visit_id` can disagree in legacy data (the union is specified to be safe).
+- `docs/security/access-matrix.csv` rows: Security review not requested here.
