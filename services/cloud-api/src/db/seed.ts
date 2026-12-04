@@ -80,8 +80,8 @@ async function upsertSeedAverySyntheticGuardian(
   db: DbClient,
   rolesCol: string,
   permsCol: string,
-  roleVal: (roles: string[]) => unknown,
-  permVal: (perms: string[]) => unknown,
+  roleVal: (roles: string[]) => string | string[],
+  permVal: (perms: string[]) => string | string[],
 ): Promise<void> {
   const userId = IDS.userOakGuardianAverySynth;
   const existingUser = await db.get<{ id: string }>(`SELECT id FROM app_user WHERE id = ?`, [userId]);
