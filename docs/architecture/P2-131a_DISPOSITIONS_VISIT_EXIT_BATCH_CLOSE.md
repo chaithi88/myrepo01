@@ -10,7 +10,7 @@
 | Scope | Local synthetic. Standard and Enhanced only. No GPS, geofence, hardware or QR bypass. |
 | Out of scope | Bus routing, transport logistics, vehicle identification, new custody authority, displays (PRD-006.4), native apps, website, SMS, identity integration, analytics, publishing, cloud, pilot, live hardware. Audit retention, custody, offline policy, old Q1/Q2/Q4, QR bypass, delegate-without-QR untouched. SEC-004 stays open. Edge parity deferred (item 8). |
 
-Written Thu 2026-12-03, 7:00–8:30 PM CST (America/Chicago).
+Written Thu 2026-12-03, 7:00–7:15 PM CST (America/Chicago).
 
 ---
 

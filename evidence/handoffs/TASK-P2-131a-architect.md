@@ -5,7 +5,7 @@
 - Kind: **(b) NEW required behavior, contract ahead of Backend.** Contracts / ADR / docs / handoff only. No product code, no cloud-api, no apps, no migration file.
 - Design: `docs/architecture/P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md`; ADR-014 in `docs/architecture/DECISIONS.md`.
 - Contracts: `packages/contracts/openapi/openapi.yaml` (5 paths, 8 schemas, `DismissalRow.otherMethod`, `ParentTodayChild.otherMethod`, start/close notes), 5 event payload schemas + fixtures, `audit/audit-events.p2-131a.json`, response/request/error fixtures, validator block "P2-131a".
-- Written Thu 2026-12-03, 7:00–8:30 PM CST.
+- Written Thu 2026-12-03, 7:00–7:15 PM CST.
 
 ## 1. Backend (P2-131b dispositions + provisioning; P2-131c visit/batch)
 
