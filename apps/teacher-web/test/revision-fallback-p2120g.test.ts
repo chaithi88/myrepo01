@@ -4,9 +4,8 @@
  * never send `null` (422 VALIDATION). Omit when unknown; send the observed value as-is.
  * Scope: teacher-web product source + its live request suites, teacher-mobile, display.
  * Display-only fallbacks (`?? '—'`) are not request values and are allowed.
- * Documented exception: the guardian-party live fixture sends the contract-valid constant 1
- * because the as-built server still requires the field (400 INVALID_VERIFICATION) until
- * Backend ships P2-120f AR-1/2/3; it is a literal, not a fallback, and is checked below.
+ * P2-131t: the former documented exception (guardian live fixture literal 1) is gone — Backend
+ * AR P2-123k-a (6de37649) accepts omission, so the fixture omits the field; checked below.
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -52,9 +51,11 @@ describe('P2-120g C4/C6: no guessed or null authorizationRevision in teacher-own
       assert.deepEqual(bad.map((b) => `${b.n}: ${b.l.trim()}`), []);
     });
   }
-  it('documented exception: guardian live fixture uses a literal 1 with the Backend-gap comment', () => {
+  it('P2-131t: guardian live fixture omits authorizationRevision (no literal, no exception left)', () => {
     const g = readFileSync(join(APP, 'test', 'integration-guardian-pickup.test.ts'), 'utf8');
-    assert.match(g, /authorizationRevision: 1,/);
-    assert.match(g, /still REQUIRES the field \(400 INVALID_VERIFICATION\)/);
+    const code = g.split('\n').filter((l) => !/^\s*(\/\/|\*)/.test(l)).join('\n');
+    assert.doesNotMatch(code, /authorizationRevision\s*:/);
+    assert.match(g, /authorizationRevision omitted per Security P2-120f/);
+    assert.match(code, /recordDriverVerification\(/);
   });
 });

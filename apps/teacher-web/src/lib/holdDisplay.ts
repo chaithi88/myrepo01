@@ -15,6 +15,7 @@
  * held/retained status comes from `state` (server truth), and missing detail is
  * shown as "unavailable".
  */
+import { recordedDisposition, recordedDispositionLabel, type DispositionKind } from './classroomDisposition';
 import { isHeldDismissal, isRetainedDismissal } from './eligibility';
 import type { DismissalDto } from './types';
 
@@ -39,6 +40,15 @@ export type SupervisionView =
       label: string;
       reason: DetailValue;
       safeDisposition: DetailValue;
+    }
+  | {
+      /**
+       * P2-131t: classroom-recorded absent / bus / walker (server row shows it). Terminal and
+       * not a pickup release; handoff stays blocked via isRetainedDismissal (unchanged).
+       */
+      kind: 'recorded';
+      disposition: DispositionKind;
+      label: string;
     };
 
 function detail(raw: unknown, unavailable: string): DetailValue {
@@ -53,6 +63,10 @@ function detail(raw: unknown, unavailable: string): DetailValue {
  * Retained is checked first: dismissed_other_method is terminal-not-collected.
  */
 export function supervisionView(d: DismissalDto): SupervisionView {
+  const recorded = recordedDisposition(d);
+  if (recorded) {
+    return { kind: 'recorded', disposition: recorded, label: recordedDispositionLabel(recorded) };
+  }
   if (isRetainedDismissal(d)) {
     return {
       kind: 'retained',
@@ -76,6 +90,7 @@ export function supervisionSummary(d: DismissalDto): string {
   const v = supervisionView(d);
   if (v.kind === 'none') return '';
   if (v.kind === 'held') return `held, not collected · ${v.reason.text}`;
+  if (v.kind === 'recorded') return `${v.label} · not a pickup release`;
   return `retained, not collected · ${v.safeDisposition.text} · ${v.reason.text}`;
 }
 

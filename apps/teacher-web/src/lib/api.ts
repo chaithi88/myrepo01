@@ -17,6 +17,13 @@ import type {
   VisitDto,
   VisitStudentGuardiansResponse,
 } from './types';
+import {
+  buildDismissOtherMethodBody,
+  buildMarkAbsentBody,
+  dismissOtherMethodPath,
+  markAbsentPath,
+  type OtherMethod,
+} from './classroomDisposition';
 
 export const DEFAULT_API_BASE = 'http://127.0.0.1:4000';
 
@@ -277,6 +284,45 @@ export function retainDismissal(
     method: 'POST',
     body,
     idempotencyKey,
+  });
+}
+
+/**
+ * P2-131t / P2-131a §2.1 — POST /v1/dismissals/:id/mark-absent (classroom_staff, assigned only).
+ * Body is exactly MarkAbsentRequest. Server-authoritative; never a release; no optimistic success.
+ */
+export function markDismissalAbsent(
+  auth: ActorAuth,
+  dismissal: Pick<DismissalDto, 'dismissalId' | 'version'>,
+  idempotencyKey: string,
+  signal?: AbortSignal,
+): Promise<DismissalDto> {
+  return apiRequest<DismissalDto>(markAbsentPath(dismissal.dismissalId), {
+    auth,
+    method: 'POST',
+    body: buildMarkAbsentBody(dismissal),
+    idempotencyKey,
+    signal,
+  });
+}
+
+/**
+ * P2-131t / P2-131a §2.2 — POST /v1/dismissals/:id/dismiss-other-method (bus | walker).
+ * Body is exactly DismissOtherMethodRequest: no vehicle, visit, QR or release field.
+ */
+export function dismissOtherMethod(
+  auth: ActorAuth,
+  dismissal: Pick<DismissalDto, 'dismissalId' | 'version'>,
+  method: OtherMethod,
+  idempotencyKey: string,
+  signal?: AbortSignal,
+): Promise<DismissalDto> {
+  return apiRequest<DismissalDto>(dismissOtherMethodPath(dismissal.dismissalId), {
+    auth,
+    method: 'POST',
+    body: buildDismissOtherMethodBody(dismissal, method),
+    idempotencyKey,
+    signal,
   });
 }
 
