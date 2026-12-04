@@ -5363,10 +5363,11 @@ paths:
         `school_admin` through `POST /dismissals/{dismissalId}/revert` while
         the session is `active` or `reopened`.
 
-        **Body:** `{ expectedVersion, reasonCode? }` (strict allowlist). No
-        free-text reason. `reasonCode` is the closed `DispositionReasonCode`
-        enum. **Required for `school_admin`** (omitted or not in the enum ->
-        422 `VALIDATION`). **Optional for `classroom_staff`** (as-built at
+        **Body (Q-A12: one shared schema):** `{ expectedVersion, reasonCode? }`
+        (strict allowlist). No free-text reason. `reasonCode` is the closed
+        `DispositionReasonCode` enum. **Required for `school_admin`** (omitted
+        or not in the enum -> 422 `VALIDATION`). **Optional for `classroom_staff`**
+        (as-built at
         Backend `1902b424` has no reason field and does not require one;
         if sent, it must be in the enum). The audit action reason stays the
         constant `marked_absent`; when `reasonCode` is present it is stored
@@ -5567,13 +5568,26 @@ paths:
       operationId: revertDismissalDisposition
       summary: Revert an absent, bus or walker disposition back to expected (school_admin only; never a grant)
       description: |
-        **P2-131a4 (Q2 approved, Chandra, 2026-12-03 7:47 PM CT, as reported
-        by Coordinator (t529s2288); ADR-014; (b) NEW).** Domain
-        `revert_disposition`: `absent` / `dismissed_other_method` ->
-        `expected`, `other_method` cleared. History is kept: this is a new
-        transition plus an audit event, never a deletion or an in-place
-        rewrite of the prior audit. Reopen of the session does not itself
-        revert anything.
+        **P2-131a4 / P2-131a4b (Q2 approved, Chandra, 2026-12-03 7:47 PM CT,
+        as reported by Coordinator (t529s2288); ADR-014; (b) NEW).** Path
+        `POST /dismissals/{dismissalId}/revert` is the OpenAPI form of
+        Security's placeholder `POST /v1/dismissals/{id}/revert` (paths in
+        this file omit the `/v1` prefix, same as every other route). Domain
+        `revert_disposition`: `absent`, or `dismissed_other_method` with
+        `other_method` in {`bus`,`walker`}, -> `expected`, `other_method`
+        cleared. History is kept: this is a new transition plus an audit
+        event, never a deletion or an in-place rewrite of the prior audit.
+        Reopen of the session does not itself revert anything.
+
+        **Q2 is written exactly as approved.** No extra safeguards (no second
+        actor, no notification, no time window, no visible "reverted-from"
+        mark). Those are **Q-C10**, pending Chandra; they are not added here.
+
+        **INV-REVERT-1 (Chandra approval boundary, as reported by
+        Coordinator):** a revert never clears a hold, never releases a
+        student, and never re-binds a visit. It never writes `hold_*` /
+        `retain_*` / `held_responsible_staff_id` / `invalidated_*` /
+        `release_commit_id`, and it never sets `visit_id` to a visit.
 
         **Role:** `school_admin` only, scoped to its own school. Every other
         role 403 `ROLE_DENIED` (including `classroom_staff` and
@@ -5588,44 +5602,64 @@ paths:
         `reopened`. Closed -> 409 `SESSION_CLOSED`. Draft or ready -> 409
         `SESSION_NOT_ACTIVE`.
 
+        **Source states (Q-A14):** `absent`, or `dismissed_other_method` with
+        `other_method` in {`bus`,`walker`} only. `held`, retained
+        (`dismissed_other_method` with `other_method` NULL /
+        `hold_disposition` `retained`), and `handed_over` are **refused**
+        409 `INVALID_TRANSITION`. Nothing is written.
+
         **Refuses (409 `INVALID_STATE`, `details.blockers`) if any release
-        exists for this student on this school date** (fail-closed: any live
-        reservation, commit, physical handoff or confirm, held, or any
-        per-student-per-date release including on a closed session of the
-        same date, decision 15). Closed blocker codes:
-        `student_held`, `physical_handoff_recorded`, `release_committed`,
-        `release_reservation_live`, `already_released_on_date`. 409
-        `INVALID_STATE` is used rather than `ALREADY_CONSUMED` (that code
-        is a consumed authorization on a reserve/commit/handoff path; a live
-        unconsumed reservation is not consumed; the blocker list must say
-        exactly what blocks). All applicable blockers are listed, enum order
+        exists for this student on this school date (Q-A15, fail-closed
+        default; OPEN for Chandra if a narrower reading is wanted).**
+        "Any release" means any of the following rows for this student on
+        this school date (any session of this school), **whatever its
+        status**, including live, expired, invalidated, consumed or
+        committed: a `release_reservation` row; a release commit
+        (`release_commit_id` on the dismissal or a reservation, including
+        after return-to-class invalidation); a physical handoff /
+        `handed_over` / confirm-physical row; an authorize-release /
+        `release_authorized` artefact; a successful QR validate
+        (`visit_party` row — Coordinator listed this). Closed blocker
+        codes, in enum order: `student_held`, `physical_handoff_recorded`,
+        `release_committed`, `release_reservation_exists`,
+        `qr_presentation_validated`, `already_released_on_date`,
+        `visit_binding_live`. 409 `INVALID_STATE` is used rather than
+        `ALREADY_CONSUMED`. All applicable blockers are listed, enum order
         then `studentId`. Nothing is written.
+
+        **Q-A13 (fail-closed):** an `absent` or bus/walker row whose
+        `visit_id` is set and whose visit is still **live** (not `cancelled`
+        or `exited`, or the visit is missing) is refused 409 `INVALID_STATE`
+        with `visit_binding_live`. Staff must cancel the visit first (or it
+        must already be `exited`). After `all_students_non_car` (visit
+        `cancelled`; dismissal `visit_id` may still be set because cancel
+        leaves those rows untouched), revert is allowed and **clears**
+        `visit_id` to NULL. A revert **never re-binds** a visit (it never
+        writes a new `visit_id`; after a successful revert `visit_id` is
+        NULL). After `false_detection` the student is already `expected`
+        (`visit_id` NULL) — revert is 409 `INVALID_TRANSITION`.
 
         **Check order:** 400 / 413; 403 `CROSS_SCHOOL_DENIED`; 403
         `ROLE_DENIED`; 400 `IDEMPOTENCY_KEY_MISSING`; 409
         `IDEMPOTENCY_KEY_REUSE` / stored replay; 422 `VALIDATION`; 404
         `DISMISSAL_NOT_FOUND`; 409 `SESSION_CLOSED` / `SESSION_NOT_ACTIVE`;
-        409 `VERSION_CONFLICT`; 409 `INVALID_TRANSITION` (not `absent` or
-        `dismissed_other_method`); 409 `INVALID_STATE` with blockers;
-        in-transaction per-student release lock, re-read, re-check, CAS ->
-        409 `STALE_VERSION` / `INVALID_TRANSITION`.
+        409 `VERSION_CONFLICT`; 409 `INVALID_TRANSITION` (not `absent`, and
+        not `dismissed_other_method` with `other_method` `bus` or `walker`;
+        includes `held`, retained, and `handed_over`); 409 `INVALID_STATE`
+        with blockers (any release, or `visit_binding_live`); in-transaction
+        per-student release lock, re-read, re-check, CAS -> 409
+        `STALE_VERSION` / `INVALID_TRANSITION`.
 
         **Effects (one transaction):** state `expected`, `other_method` NULL,
-        version + 1. **Visit binding:** if the row's `visit_id` points at a
-        visit that is still in `detected` / `needs_resolution` / `queued` /
-        `assigned_to_batch` / `loading`, the binding **stays** (the student
-        can resume that live car visit; every car-pickup check still runs).
-        If the visit is `pickup_resolved`, `exited` or `cancelled`, or the
-        visit is missing, `visit_id` is set NULL (CAS). A revert **must not
-        revive** a visit already cancelled as `all_students_non_car` (or
-        `false_detection`); a new car visit is required. Audit + outbox
+        version + 1, `visit_id` NULL (cleared if it pointed at a cancelled
+        or exited visit). A cancelled visit is not revived (a revert **must not revive** a visit already cancelled as `all_students_non_car` or `false_detection`); a new car visit is required to bind again (R2). Audit + outbox
         `dismissal.disposition_reverted` (reason = `reasonCode`, from/to,
         versions, `actorRole: school_admin`) in the same transaction.
-        **Never grants pickup authority.** A revert never grants pickup authority, never releases a student,
-        never clears holds, never resolves cases, and never writes a
-        signal.** It restores `expected` only. Subsequent reserve, commit,
-        handoff and confirm run every existing check, including
-        `STUDENT_UNAVAILABLE` if another same-date disposition still blocks.
+        **Never grants pickup authority.** INV-REVERT-1: a revert never
+        clears a hold, never releases a student, and never re-binds a
+        visit. It never writes a signal. It restores `expected` only.
+        Subsequent reserve, commit, handoff and confirm run every existing
+        check.
 
         **Idempotency:** `Idempotency-Key` required; same key + same body
         replays the stored 200 (no new audit or outbox); same key +
@@ -5679,7 +5713,7 @@ paths:
                     requestId: req_synthetic_p2_131a4_revert_blocked
                     details:
                       blockers:
-                        - { code: release_reservation_live, studentId: 44444444-4444-4444-8444-444444444431 }
+                        - { code: release_reservation_exists, studentId: 44444444-4444-4444-8444-444444444431 }
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
@@ -9264,10 +9298,13 @@ components:
       type: object
       additionalProperties: false
       description: |
-        P2-131a / P2-131a4. Strict allowlist; no free-text reason (audit action
-        reason is the constant `marked_absent`). `reasonCode` optional for
-        `classroom_staff`, required for `school_admin` (enforced in the
-        service; the schema allows omit so existing classroom fixtures stay valid).
+        P2-131a4b Q-A12: **one shared schema** for classroom_staff and
+        school_admin. No free-text reason (audit action reason is the
+        constant `marked_absent`). `reasonCode` is the same closed
+        `DispositionReasonCode` enum: optional for `classroom_staff`
+        (as-built `1902b424` has no reason field; they may omit it),
+        required for `school_admin` (enforced in the service; the schema
+        allows omit so existing classroom fixtures stay valid).
       required: [expectedVersion]
       properties:
         expectedVersion: { type: integer, minimum: 1 }
@@ -9300,15 +9337,20 @@ components:
     DismissalRevertBlockerCode:
       type: string
       description: |
-        P2-131a4. Closed enum for 409 `INVALID_STATE` on revert. A release on
-        this school date always blocks (fail-closed reading of "any release
-        exists", including closed sessions, decision 15).
+        P2-131a4b (Q-A15 fail-closed default; Q-A13). Closed enum for 409
+        `INVALID_STATE` on revert. Any reservation, commit, handover or
+        QR-validate row for this student on this school date blocks,
+        whatever its status (live, expired, invalidated, consumed).
+        `visit_binding_live` blocks while visit_id points at a visit that
+        is not cancelled or exited.
       enum:
         - student_held
         - physical_handoff_recorded
         - release_committed
-        - release_reservation_live
+        - release_reservation_exists
+        - qr_presentation_validated
         - already_released_on_date
+        - visit_binding_live
     DismissalRevertBlockedError:
       description: |
         P2-131a4. Body of `POST /dismissals/{dismissalId}/revert` 409

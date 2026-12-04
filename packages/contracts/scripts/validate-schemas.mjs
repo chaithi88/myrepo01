@@ -3299,7 +3299,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   const REVERT = '/dismissals/{dismissalId}/revert';
   const REASONS = ['parent_contacted_school', 'school_record', 'classroom_report', 'other_documented'];
   const REVERT_REASONS = ['recorded_in_error', 'plan_changed'];
-  const REVERT_BLOCKERS = ['student_held', 'physical_handoff_recorded', 'release_committed', 'release_reservation_live', 'already_released_on_date'];
+  const REVERT_BLOCKERS = ['student_held', 'physical_handoff_recorded', 'release_committed', 'release_reservation_exists', 'qr_presentation_validated', 'already_released_on_date', 'visit_binding_live'];
 
   run('ruling 1: dismiss-other-method checks INVALID_TRANSITION before METHOD_MISMATCH (state before plan)', () => {
     const o = flat(doc.paths['/dismissals/{dismissalId}/dismiss-other-method'].post.description);
@@ -3350,9 +3350,9 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     okFx('DismissalRevertRequest', 'revert-request.plan-changed.valid.json');
     for (const f of ['missing-reason', 'free-text', 'unknown-reason']) badFx('DismissalRevertRequest', `revert-request.${f}.invalid.json`);
     okFx('DismissalRow', 'dismissal-row.reverted-expected.response.json');
-    okFx('DismissalRow', 'dismissal-row.reverted-expected-bound.response.json');
+    okFx('DismissalRow', 'dismissal-row.reverted-expected-bound.response.json'); // valid DismissalRow shape; not a revert 200 (Q-A13 refuses a live binding)
     if (fx('dismissal-row.reverted-expected.response.json').state !== 'expected') throw new Error('state');
-    if (fx('dismissal-row.reverted-expected-bound.response.json').visitId == null) throw new Error('binding kept fixture');
+    if (fx('dismissal-row.reverted-expected.response.json').visitId != null) throw new Error('successful revert leaves visitId null (never re-binds)');
     okFx('DismissalRevertBlockedError', 'revert-blocked.error.json');
     okFx('ErrorBody', 'revert-blocked.error.json');
     for (const f of ['display-name', 'unknown-code']) badFx('DismissalRevertBlockedError', `revert-blocked.${f}.invalid.json`);
@@ -3416,6 +3416,68 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     const has = (r, a, y) => csv.some((x) => x[0] === r && x[1] === a && x[3] === y);
     for (const [r, a, y] of [['school_admin', 'record_absent_disposition', 'yes'], ['school_admin', 'revert_disposition', 'yes'], ['classroom_staff', 'revert_disposition', 'no'], ['rcc_operator', 'revert_disposition', 'no'], ['enhanced_verifier', 'cancel_visit', 'no'], ['guardian', 'discard_batch', 'no'], ['edge_service', 'record_absent_disposition', 'no']]) if (!has(r, a, y)) throw new Error(`matrix ${r},${a},${y}`);
     if (csv.some((x) => x.length !== 6)) throw new Error('every matrix row must have 6 columns (no commas in notes)');
+  });
+}
+
+// P2-131a4b: Q-A12..Q-A15, INV-REVERT-1, Q-C10 pending, revert route name.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const repo = join(root, '..', '..');
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-131a4b ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-131a4b ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const sch = (n) => {
+    const v = ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`);
+    if (!v) throw new Error(`schema ${n} not registered`);
+    return v;
+  };
+  const fx = (f) => loadJson(join(dir, f));
+  const okFx = (n, f) => { if (!sch(n)(fx(f))) throw new Error(`${f}: ${ajv.errorsText(sch(n).errors)}`); };
+  const d = flat(doc.paths['/dismissals/{dismissalId}/revert'].post.description);
+
+  run('revert route is Security placeholder POST /v1/dismissals/{id}/revert (OpenAPI omits /v1)', () => {
+    if (!doc.paths['/dismissals/{dismissalId}/revert']?.post) throw new Error('path');
+    if (!d.includes("POST /v1/dismissals/{id}/revert") || !d.includes('omit the `/v1` prefix')) throw new Error('placeholder binding');
+  });
+
+  run('Q-A12: one shared record schema; school_admin required closed reasonCode; classroom_staff may omit', () => {
+    const ma = doc.components.schemas.MarkAbsentRequest;
+    if (!ma.properties.reasonCode || ma.required.includes('reasonCode')) throw new Error('shared optional field');
+    if (JSON.stringify(doc.components.schemas.DispositionReasonCode.enum) !== JSON.stringify(['parent_contacted_school', 'school_record', 'classroom_report', 'other_documented'])) throw new Error('enum');
+    const t = flat(ma.description) + ' ' + flat(doc.paths['/dismissals/{dismissalId}/mark-absent'].post.description);
+    for (const k of ['Q-A12', 'one shared schema', 'Required for `school_admin`', 'Optional for `classroom_staff`']) if (!t.includes(k)) throw new Error(k);
+  });
+
+  run('Q-A13: refuse while a live visit is bound; successful revert never re-binds (visitId null)', () => {
+    for (const k of ['Q-A13', 'visit_binding_live', 'never re-binds', 'must cancel the visit first']) if (!d.includes(k)) throw new Error(k);
+    const enumv = doc.components.schemas.DismissalRevertBlockerCode.enum;
+    if (!enumv.includes('visit_binding_live')) throw new Error('enum');
+    okFx('DismissalRevertBlockedError', 'revert-blocked.visit-binding-live.error.json');
+    if (fx('revert-blocked.visit-binding-live.error.json').details.blockers[0].code !== 'visit_binding_live') throw new Error('fixture');
+    if (fx('dismissal-row.reverted-expected.response.json').visitId != null) throw new Error('200 body visitId');
+  });
+
+  run('Q-A14: held, retained and handed_over are INVALID_TRANSITION', () => {
+    for (const k of ['Q-A14', '`held`', 'retained', '`handed_over`', 'INVALID_TRANSITION']) if (!d.includes(k)) throw new Error(k);
+    if (!d.includes('`other_method` in {`bus`,`walker`}')) throw new Error('source');
+  });
+
+  run('Q-A15: any reservation, commit, handover or QR-validate row blocks, any status including expired or invalidated', () => {
+    for (const k of ['Q-A15', 'release_reservation_exists', 'qr_presentation_validated', 'expired', 'invalidated', 'whatever its status']) if (!d.includes(k)) throw new Error(k);
+    const enumv = doc.components.schemas.DismissalRevertBlockerCode.enum;
+    const want = ['student_held', 'physical_handoff_recorded', 'release_committed', 'release_reservation_exists', 'qr_presentation_validated', 'already_released_on_date', 'visit_binding_live'];
+    if (JSON.stringify(enumv) !== JSON.stringify(want)) throw new Error(`enum ${enumv}`);
+    okFx('DismissalRevertBlockedError', 'revert-blocked.error.json');
+    if (fx('revert-blocked.error.json').details.blockers.some((b) => b.code === 'release_reservation_live')) throw new Error('old live-only code must be gone');
+  });
+
+  run('INV-REVERT-1 and Q2 exactly as approved; Q-C10 pending (no extra safeguards)', () => {
+    for (const k of ['INV-REVERT-1', 'never clears a hold', 'never releases a student', 'never re-binds a visit', 'Q-C10', 'No extra safeguards']) if (!d.includes(k)) throw new Error(k);
+    const design = readFileSync(join(repo, 'docs', 'architecture', 'P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md'), 'utf8');
+    for (const k of ['Q-A12', 'Q-A13', 'Q-A14', 'Q-A15', 'INV-REVERT-1', 'Q-C10 pending', 'POST /v1/dismissals/{id}/revert']) if (!design.includes(k)) throw new Error(`design: ${k}`);
+    const ho = readFileSync(join(repo, 'evidence', 'handoffs', 'TASK-P2-131a-architect.md'), 'utf8');
+    for (const k of ['## 11.', 'Q-A12', 'Q-A15', 'INV-REVERT-1', 'Q-C10 pending']) if (!ho.includes(k)) throw new Error(`handoff: ${k}`);
   });
 }
 

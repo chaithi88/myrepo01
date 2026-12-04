@@ -258,6 +258,8 @@ No audit deletion, purge or retention change (decision 3).
 - **INV-DISP-3** No audit deletion or retention change.
 - **INV-DISP-4** Bus/walker rows carry no vehicle evidence; `visit_id` stays NULL (PRD-009.3).
 - **INV-DISP-5** Visit exit and batch close never change a dismissal or mark a student collected; batch close never exits a visit.
+- **INV-REVERT-1** (Chandra approval boundary, as reported by Coordinator): a revert never clears a hold, never releases a student, and never re-binds a visit.
+
 
 ## 7. Status mapping (Teacher / RCC / Parent)
 
@@ -294,7 +296,10 @@ Item 7: existing `parentStatus`/`broadStatus` meanings are not redefined; `other
 | **Q2** | **Approved** | `school_admin` may revert `absent` / `dismissed_other_method` to `expected` via `POST /dismissals/{id}/revert` while the session is `active` or `reopened`. Closed `reasonCode` required (`recorded_in_error`, `plan_changed`). History is a new transition plus audit, never a deletion. Refused if any release exists for that student on that school date (409 `INVALID_STATE` + `details.blockers`, not `ALREADY_CONSUMED`). Never grants pickup authority; never revives a cancelled visit. |
 | **Q3** | **Approved** | A method that differs from the live plan, or no plan, is 409 `METHOD_MISMATCH`. The fix is the existing plan-change flow. A row bound to a car visit is also `METHOD_MISMATCH`. Absent is not plan-checked. |
 
-**Still OPEN (fail-closed defaults stand):** Q4 / PRD-009.1 (R4; whether spec 08:19 counts as approved method-specific confirmation — Not met / OPEN), Q-VC1, Q-VC2 (= Q-A1), Q-LBL1, Q-A2/Q-C4, Q-A3. Untouched: audit retention, custody, offline, old Q1/Q2/Q4, QR bypass, delegate-without-QR, SEC-004, edge parity (Q-A9).
+**Still OPEN (fail-closed defaults stand):** Q4 / PRD-009.1 (R4; whether spec 08:19 counts as approved method-specific confirmation — Not met / OPEN), Q-VC1, Q-VC2 (= Q-A1), Q-LBL1, Q-A2/Q-C4, Q-A3, **Q-A15** (breadth of "any release"; contract ships the fail-closed default in §13), **Q-C10** (extra revert safeguards; asked of Chandra separately — Q2 stays approved with none added). Untouched: audit retention, custody, offline, old Q1/Q2/Q4, QR bypass, delegate-without-QR, SEC-004, edge parity (Q-A9).
+
+**Q2 remains exactly as approved** (table above). This wave adds no extra safeguards (no second actor, no notification, no time window, no visible "reverted-from" mark). Q-C10 is pending and is not added here.
+
 
 ---
 
@@ -344,7 +349,7 @@ Answers for Coordinator. Policy questions are OPEN with a fail-closed default; I
 | **Q-A1** | OPEN (policy; overlaps **Q-VC2**) | A `pickup_resolved` visit in a `held` batch, a batch mixing cancelled and live visits, or a visit with a **held** student still has no new terminal path. Fail-closed default: session stays unclosable; `RECONCILIATION_INCOMPLETE.details` names the visit and batch; cancel keeps refusing `student_held`; exit keeps refusing a held or unresolved batch. Existing hold/retain / return-to-class must be used first where they already apply. No force-close, no cancel-from-held, and no held-batch exit until Chandra answers Q-VC2. Question for Chandra: what is the sanctioned route (retain, a defined hold-resolution workflow, or school_admin force-close with a closed reason)? |
 | **Q-A2** | Technical mitigation + OPEN (policy = **Q-C4**) | After Q1, `school_admin` can record a disposition for any student of the school, including a row with no assigned or a reassigned classroom — so "can never be recorded" is no longer true for the unstaffed-classroom case. Fail-closed for deactivated / withdrawn students: the provisioned row **stays** and still blocks close until a disposition is recorded (`school_admin` can record one). No close override, no auto-exclude, no new "excused" disposition until Chandra answers Q-C4. Question for Chandra: (a) admin must record a disposition [default]; (b) inactive students auto-excluded at close with audit; (c) an "excused" disposition? |
 | **Q-A3** | OPEN (policy) with a contract fail-closed default | Should driver-verification, QR validate, presentation mint (and renew), and guardian-arrival also refuse 409 `STUDENT_UNAVAILABLE`? Fail-closed default, written as (b) NEW in OpenAPI: **yes**. They are steps toward a car pickup; nothing is written. No override. Question for Chandra: confirm this widening of decision 15, or keep the block on reserve/commit/handoff/confirm only? |
-| **Q-A4** | Technical + interaction with Q2 | A disposition recorded while a reservation or commit already exists **does not touch** `release_reservation` (INV-DISP-1: recording never clears a grant). The pass stays committed-but-unusable; every use point refuses `STUDENT_UNAVAILABLE` (and Q-A3 default). **Interaction with revert:** Q2 revert is refused with 409 `INVALID_STATE` (`release_committed` / `release_reservation_live` / `already_released_on_date`) — staff cannot revert in order to make that pass usable again. Auto-invalidation like return-to-class is not added (that would be a new clear of a grant). OPEN only if Chandra wants invalidation; default is leave the pass unusable and refuse revert. |
+| **Q-A4** | Technical + interaction with Q2 | A disposition recorded while a reservation or commit already exists **does not touch** `release_reservation` (INV-DISP-1: recording never clears a grant). The pass stays committed-but-unusable; every use point refuses `STUDENT_UNAVAILABLE` (and Q-A3 default). **Interaction with revert:** Q2 revert is refused with 409 `INVALID_STATE` (`release_committed` / `release_reservation_exists` / `already_released_on_date` (Q-A15 also expired, invalidated, and QR-validate rows)) — staff cannot revert in order to make that pass usable again. Auto-invalidation like return-to-class is not added (that would be a new clear of a grant). OPEN only if Chandra wants invalidation; default is leave the pass unusable and refuse revert. |
 | **Q-A5** | Technical | Yes: add `CHECK (other_method IS NULL OR visit_id IS NULL)` to 0020 (INV-DISP-4). This still allows an **absent** row to keep `visit_id` (ruling 2). Mutual exclusion with `hold_disposition` is already implied by the state CHECK (`other_method` only when `dismissed_other_method`). Specified, not written. |
 | **Q-A6** | Technical | 0020 must be idempotent: `ADD COLUMN IF NOT EXISTS` (0019 style) and `DO $$ IF NOT EXISTS (SELECT 1 FROM pg_constraint ...) THEN ADD CONSTRAINT` (0018 style; 0019 has no CHECK to copy). Unguarded `ADD CONSTRAINT` is forbidden. **sql.js cannot ADD CONSTRAINT**; `schema.sqlite.sql` must carry the CHECKs as column-level CHECKs. |
 | **Q-A7** | Technical | `rosterRowsProvisioned` is the count of rows **actually inserted by this start invocation**. A replay or second start that writes none reports `0`. It is not the active roster size. |
@@ -353,3 +358,56 @@ Answers for Coordinator. Policy questions are OPEN with a fail-closed default; I
 | **Q-A10** | Technical (done in this wave) | (a) close/roster/unresolved read `student_dismissal` only; `visit_student` / `Visit.studentIds` are historical. (b) `student_not_expected`; whole cancel refused; no partial unbind. (c) one `visit.cancelled` audit/event with `studentCount` and `unboundDismissalCount`; no per-row dismissal audit and no student ids. |
 | **Q-A11** | Technical (done in this wave) | Discard check order requires in-transaction membership re-read and re-check before CAS. |
 
+
+## 13. P2-131a4b — revert route, Q-A12 through Q-A15 (Coordinator 7:58 PM CT)
+
+**Authority:** Coordinator 2026-12-03 7:58 PM CT, folding Security's revised plan `e7cd2fe4` (`docs/security/P2-131s-recheck-plan.md`, read-only). Fail-closed technical defaults. Product-policy breadth is marked OPEN with the default that ships in this contract. Q2 is not re-opened.
+
+### Revert route (adopted)
+
+The contract path is `POST /dismissals/{dismissalId}/revert` (`operationId: revertDismissalDisposition`). That is Security's placeholder `POST /v1/dismissals/{id}/revert`. OpenAPI paths in this repo omit the `/v1` prefix (cloud-api serves `/v1/...`), same as every other dismissal route. Adopted as-is; no alternate path.
+
+### Q-A12 — teacher vs school_admin record payloads: **same schema**
+
+`MarkAbsentRequest` and `DismissOtherMethodRequest` are one shared schema per route for `classroom_staff` and `school_admin`. `reasonCode` is the same closed `DispositionReasonCode` enum (`parent_contacted_school`, `school_record`, `classroom_report`, `other_documented`). It is optional in the schema so existing classroom fixtures and as-built `1902b424` `{expectedVersion}` bodies stay valid. The service requires it for `school_admin` (422 `VALIDATION` if omitted or not in the enum). `classroom_staff` may omit it; if they send one, it must be in the same enum. There is no second body type.
+
+This is a technical confirmation of the Q1-approved contract, not a new product policy.
+
+### Q-A13 — revert of an absent row still bound to a visit: **refuse while the visit is live**
+
+Fail-closed default: if `visit_id` is set and the visit is still live (not `cancelled` or `exited`, or the visit is missing), revert is 409 `INVALID_STATE` with blocker `visit_binding_live`. Nothing is written. Staff must cancel the visit first (or it must already be `exited`). After `all_students_non_car` (visit `cancelled`; the dismissal `visit_id` may still be set because cancel leaves those rows untouched), revert is allowed and **clears** `visit_id` to NULL. After `false_detection` the student is already `expected` — revert is 409 `INVALID_TRANSITION`.
+
+This **overrides** the P2-131a4 "keep a live detected..loading binding" effect. A successful revert always leaves `visit_id` NULL. A revert never writes a new `visit_id`.
+
+### Q-A14 — revert of a retained or held student: **refuse**
+
+Security's default, adopted. Source states are `absent`, or `dismissed_other_method` with `other_method` in {`bus`,`walker`} only. `held`, retained (`dismissed_other_method`, `other_method` NULL, `hold_disposition` `retained`), and `handed_over` are 409 `INVALID_TRANSITION`. Zero writes. A revert never clears a hold.
+
+### Q-A15 — "any release" defined (fail-closed default; **OPEN** for Chandra)
+
+Default that ships in this contract: any of the following rows for that student on that school date (any session of that school), **whatever its status**, including live, expired, invalidated, consumed or committed, counts as a release and blocks revert with 409 `INVALID_STATE`:
+
+- any `release_reservation` row (`release_reservation_exists`; replaces the earlier live-only `release_reservation_live` on this route);
+- any release commit (`release_committed`: dismissal or reservation `release_commit_id`, including after return-to-class invalidation);
+- any physical handoff / `handed_over` / confirm-physical row (`physical_handoff_recorded`);
+- any authorize-release / `release_authorized` artefact;
+- any successful QR validate / `visit_party` row (Coordinator listed this; `qr_presentation_validated`);
+- `already_released_on_date` as a catch-all for any other same-date handover artefact;
+- `student_held` if a hold is present (in addition to the Q-A14 source-state refusal).
+
+This is tighter than visit-cancel's live-only reservation blocker, and tighter than the P2-131a4 revert text. It reaches beyond a purely technical reading of "any release" (expired / invalidated / QR-validate-only may be product policy). **OPEN for Chandra:** if a narrower reading is wanted (for example excluding expired or invalidated reservations, or QR-validate-only with no reserve), say so; until then the fail-closed default stands.
+
+### INV-REVERT-1
+
+A revert never clears a hold, never releases a student, and never re-binds a visit. It never grants pickup authority, never writes `hold_*` / `retain_*` / `held_responsible_staff_id` / `invalidated_*` / `release_commit_id`, never sets `visit_id` to a visit, and never writes a signal.
+
+### Q2 / Q-C10
+
+Q2 is written **exactly as approved**. This wave adds no extra safeguards: no dual control, no second actor, no notification to teacher or guardian, no time window, no visible "reverted-from" mark. **Q-C10 pending.** Whether reverts need any of those is being asked of Chandra separately.
+
+### Acceptance additions (Backend / QA / Security)
+
+14. Q-A12: one body schema; `school_admin` 422 without `reasonCode`; `classroom_staff` may omit it.
+15. Q-A13: revert of an absent row bound to a live (queued / loading / etc.) visit is 409 `INVALID_STATE` / `visit_binding_live`, zero writes. After the visit is cancelled, revert 200 and `visitId` is null. A revert never re-binds.
+16. Q-A14: revert of `held`, retained, or `handed_over` is 409 `INVALID_TRANSITION`, zero writes; the hold stays.
+17. Q-A15: expired, invalidated, and consumed reservations, plus a QR-validate `visit_party` row with no reservation, each block revert. No extra Q-C10 safeguard is required or checked.
