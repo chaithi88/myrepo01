@@ -1,0 +1,53 @@
+# RUN 2026-12-03 20:14:21 CST probe=tests/security/p2-125s5/p2-125s5-au3.test.mts driver=sqljs expect=fixed target=211b90bc root=/workspace/rideguard-wt-security-p2131bc-mutant/services/cloud-api
+R2[sqljs/fixed] opened sqljs root=/workspace/rideguard-wt-security-p2131bc-mutant/services/cloud-api
+R2[sqljs/fixed] F commit-time => N/A sql.js has no deferred constraint triggers
+R2[sqljs/fixed] F ["session.started/insert: 200/ok changed=dismissal_session(2->2),idempotency_record(1->2),student_dismissal(4->8)","dismissal.release_authorized/insert: 200/ok changed=idempotency_record(4->5),student_dismissal(12->12)","dismissal.physical_handoff_confirmed/insert: 200/ok changed=idempotency_record(8->9),student_dismissal(16->16)","guardian_invitation.created/insert: 201/ok changed=guardian_invitation(1->2),idempotency_record(9->10)","guardian_invitation.accepted/insert: 200/ok changed=guardian_invitation(3->3),idempotency_record(11->12)","guardian_invitation.approved/insert: 200/ok changed=guardian_invitation(4->4),guardian_student_relationship(8->9),idempotency_record(14->15)","guardian_invitation.denied/insert: 200/ok changed=guardian_invitation(5->5),idempotency_record(16->17)","guardian_invitation.updated/insert: 200/ok changed=guardian_invitation(6->6),idempotency_record(20->21),import_job(2->2),import_row(2->2)"]
+R2[sqljs/fixed] !!! F forced audit failure on 8 AU-3 events x insert: 5xx, no state/idempotency/other-table change (8 violations): session.started/insert: 200/ok changed=dismissal_session(2->2),idempotency_record(1->2),student_dismissal(4->8) | dismissal.release_authorized/insert: 200/ok changed=idempotency_record(4->5),student_dismissal(12->12) | dismissal.physical_handoff_confirmed/insert: 200/ok changed=idempotency_record(8->9),student_dismissal(16->16) | guardian_invitation.created/insert: 201/ok changed=guardian_invitation(1->2),idempotency_record(9->10) | guardian_invitation.accepted/insert: 200/ok changed=guardian_invitation(3->3),idempotency_record(11->12) | guardian_invitation.approved/insert: 200/ok changed=guardian_invitation(4->4),guardian_student_relationship(8->9),idempotency_record(14->15)
+R2[sqljs/fixed] F forced audit failure on 8 AU-3 events x insert: 5xx, no state/idempotency/other-table change (8 violations) => FAIL session.started/insert: 200/ok changed=dismissal_session(2->2),idempotency_record(1->2),student_dismissal(4->8) | dismissal.release_authorized/insert: 200/ok changed=idempotency_record(4->5),student_dismissal(12->12) | dismissal.physical_handoff_confirmed/insert: 200/ok changed=idempotency_record(8->9),student_dismissal(16->16) | guardian_invitation.created/insert: 201/ok changed=guardian_invitation(1->2),idempotency_record(9->10) | guardian_invitation.accepted/insert: 200/ok changed=guardian_invitation(3->3),idempotency_record(11->12) | guardian_invitation.approved/insert: 200/ok changed=guardian_invitation(4->4),guardian_student_relationship(8->9),idempotency_record(14->15)
+▶ P2-125s5 AU-3 recheck [sqljs/fixed]
+  ✔ F same transaction: forced audit failure (insert, and commit on pg/PGlite) leaves every table unchanged; control writes exactly 1 row (113.290177ms)
+R2[sqljs/fixed] R session.started refusal 409/VERSION_CONFLICT wrote=none
+R2[sqljs/fixed] K session.started ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"status":"active","version":2,"schoolDate":"2035-01-04","mode":"STANDARD","policyRevision":1,"actorRole":"school_admin","rosterRowsProvisioned":5}
+R2[sqljs/fixed] R dismissal.release_authorized refusal 404/VISIT_NOT_FOUND wrote=none
+R2[sqljs/fixed] K dismissal.release_authorized ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"state":"release_authorized","version":2,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"aacd09ad-cb0b-4667-b110-abfcce2ed966","releaseCommitId":"ed4f19bd-0bec-4cc1-bedb-b139386e6157","mode":"STANDARD","actorRole":"rcc_operator"}
+R2[sqljs/fixed] R dismissal.physical_handoff_confirmed refusal 409/RELEASE_COMMIT_MISMATCH wrote=none
+R2[sqljs/fixed] K dismissal.physical_handoff_confirmed ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"state":"handed_over","version":3,"studentId":"44444444-4444-4444-8444-444444444404","visitId":"a7024c27-60d4-4fd1-a82c-f62fa489aab1","releaseCommitId":"f8adfb88-f5ae-4101-aee8-e144dc5ed318","mode":"STANDARD","actorRole":"rcc_operator"}
+R2[sqljs/fixed] R guardian_invitation.created refusal 404/STUDENT_NOT_FOUND wrote=none
+R2[sqljs/fixed] K guardian_invitation.created ok=201/ok rows=1 replay=201/ok rowsAfterReplay=1 after={"state":"pending_school_approval","version":1,"expiresAt":"2026-12-11T02:14:21.782Z","actorRole":"school_admin"}
+R2[sqljs/fixed] R guardian_invitation.accepted refusal 404/INVITATION_NOT_FOUND wrote=none
+R2[sqljs/fixed] K guardian_invitation.accepted ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"state":"pending_school_approval","version":2,"accepted":true,"actorRole":"guardian"}
+R2[sqljs/fixed] R guardian_invitation.approved refusal 409/VERSION_CONFLICT wrote=none
+R2[sqljs/fixed] K guardian_invitation.approved ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"state":"active","version":3,"relationshipId":"d101aa21-993c-4dba-9a3d-e401defa9052","relationshipCreated":true,"actorRole":"school_admin"}
+R2[sqljs/fixed] R guardian_invitation.denied refusal 409/VERSION_CONFLICT wrote=none
+R2[sqljs/fixed] K guardian_invitation.denied ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"state":"denied","version":2,"actorRole":"school_admin"}
+R2[sqljs/fixed] R guardian_invitation.updated refusal 404/IMPORT_NOT_FOUND wrote=none
+R2[sqljs/fixed] K guardian_invitation.updated ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"state":"pending_school_approval","version":2,"actorRole":"school_admin"}
+R2[sqljs/fixed] K 8 AU-3 events: exactly 1 row, exact p2-120g key sets, catalog reason, real actor, session_id (0) => PASS  seen={"session.started":1,"dismissal.release_authorized":1,"dismissal.physical_handoff_confirmed":1,"guardian_invitation.created":1,"guardian_invitation.accepted":1,"guardian_invitation.approved":1,"guardian_invitation.denied":1,"guardian_invitation.updated":1}
+R2[sqljs/fixed] R refusals write nothing (full-DB snapshot) and same-key replays add no row (0) => PASS 
+R2[sqljs/fixed] P no forbidden key (runtime 26 + widened), no token/hash/note/email/phone/name/deny-reason value (0) => PASS 
+  ✔ K/R/P: one row per success with catalog keys, reason, actor, session_id; refusals write nothing; replay writes no second row (102.497957ms)
+R2[sqljs/fixed] C ["session.started: 404/SESSION_NOT_FOUND auditRows+0 stateTablesChanged=none idem=false upperIdsInRow=0","dismissal.release_authorized: 404/DISMISSAL_NOT_FOUND auditRows+0 stateTablesChanged=none idem=false upperIdsInRow=0","dismissal.physical_handoff_confirmed: 404/DISMISSAL_NOT_FOUND auditRows+0 stateTablesChanged=none idem=false upperIdsInRow=0","guardian_invitation.created: 404/GUARDIAN_NOT_FOUND auditRows+0 stateTablesChanged=none idem=false upperIdsInRow=0","guardian_invitation.approved: 200/ok auditRows+1 stateTablesChanged=guardian_invitation(12->12),guardian_student_relationship(14->15) idem=true upperIdsInRow=0","guardian_invitation.denied: 200/ok auditRows+1 stateTablesChanged=guardian_invitation(13->13) idem=true upperIdsInRow=0"]
+R2[sqljs/fixed] C UPPER ids on 6 AU-3 routes: audit ids canonical; exactly one audit row iff the state changed; 4xx writes nothing (0) => PASS 
+R2[sqljs/fixed] NF-26 UPPER id never yields a 5xx after a committed write (0) => PASS 
+  ✔ C canonical ids: UPPER path/body ids are refused without a row, or the row is canonical; audit row iff state changed (83.137084ms)
+R2[sqljs/fixed] X {"start":{"200/ok,409/VERSION_CONFLICT rows=1":4},"confirm2":{"200/ok,409/VERSION_CONFLICT rows=1":4},"confirm-hold":{"200/ok,409/VERSION_CONFLICT state=handed_over rows=1":4},"acc-deny":{"200/ok,409/VERSION_CONFLICT pending_school_approval a=1 d=0":4},"appr-deny":{"200/ok,409/INVITATION_NOT_OPEN active p=1 d=0 rels=1":4},"appr2":{"200/ok,409/INVITATION_NOT_OPEN p=1 rels=1":4}}
+R2[sqljs/fixed] X 4 rounds x 6 race families: exactly one AU-3 row for the winner, losers write none, 0 5xx (0) => PASS 
+R2[sqljs/fixed] BAD(1)=["F forced audit failure on 8 AU-3 events x insert: 5xx, no state/idempotency/other-table change (8 violations): session.started/insert: 200/ok changed=dismissal_session(2->2),idempotency_record(1->2),student_dismissal(4->8) | dismissal.release_authorized/insert: 200/ok changed=idempotency_record(4->5),student_dismissal(12->12) | dismissal.physical_handoff_confirmed/insert: 200/ok changed=idempotency_record(8->9),student_dismissal(16->16) | guardian_invitation.created/insert: 201/ok changed=guardian_invitation(1->2),idempotency_record(9->10) | guardian_invitation.accepted/insert: 200/ok changed=guardian_invitation(3->3),idempotency_record(11->12) | guardian_invitation.approved/insert: 200/ok changed=guardian_invitation(4->4),guardian_student_relationship(8->9),idempotency_record(14->15)"]
+  ✔ X races: exactly one row for the winner, 0 5xx (142.797784ms)
+✔ P2-125s5 AU-3 recheck [sqljs/fixed] (561.949151ms)
+✖ tests/security/p2-125s5/p2-125s5-au3.test.mts (758.27819ms)
+ℹ tests 5
+ℹ suites 1
+ℹ pass 4
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 764.095884
+
+✖ failing tests:
+
+test at tests/security/p2-125s5/p2-125s5-au3.test.mts:1:1
+✖ tests/security/p2-125s5/p2-125s5-au3.test.mts (758.27819ms)
+  'test failed'
+# EXIT 1 2026-12-03 20:14:22 CST

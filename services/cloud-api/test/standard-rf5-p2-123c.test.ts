@@ -9,6 +9,7 @@ import {IDS} from '../src/db/ids.js';
 import {SEED_SCHOOL_DATE} from '../src/db/seed.js';
 import {authHeaders} from './helpers/authHeaders.js';
 import {TEST_DRIVERS,openTestDb} from './helpers/testDrivers.js';
+import { reuseOrInsertDismissal } from './helpers/startProvisionedRows.js';
 for(const driver of TEST_DRIVERS) describe(`P2-123c Standard C1 and RF-5 (${driver})`,{concurrency:1},()=>{
  let db:DbClient,app:FastifyInstance;
  before(async()=>{db=await openTestDb(driver);assert.equal(db.driver,driver);app=await buildApp(db);await app.ready();});
@@ -19,14 +20,14 @@ for(const driver of TEST_DRIVERS) describe(`P2-123c Standard C1 and RF-5 (${driv
  async function snapshot(){return JSON.stringify({verifications:await db.all(`SELECT * FROM driver_verification ORDER BY id`),audit:await db.all(`SELECT * FROM audit_event ORDER BY id`),idem:await db.all(`SELECT * FROM idempotency_record ORDER BY actor_id,route,target,key`),party:await db.all(`SELECT * FROM visit_party ORDER BY id`)});}
  async function fixture(kind:'guardian'|'delegate'|'none'='guardian'){
   await db.run(`DELETE FROM release_reservation WHERE student_id = ?`,[J]);await db.run(`DELETE FROM student_dismissal WHERE student_id = ?`,[J]);
-  const visit=randomUUID(),dis=randomUUID(),g=randomUUID();
+  const visit=randomUUID(),g=randomUUID();
   await db.run(`INSERT INTO app_user(id,display_name,email) VALUES (?,'P2-123c guardian',?)`,[g,`${g}@synthetic.invalid`]);
   await db.run(`INSERT INTO membership(id,tenant_id,school_id,user_id,${driver==='sqljs'?'roles_json':'roles'}) VALUES (?,?,?,?,?)`,[randomUUID(),IDS.tenant,IDS.schoolOak,g,driver==='sqljs'?JSON.stringify(['guardian']):['guardian']]);
   const col=driver==='sqljs'?'permissions_json':'permissions';
   await db.run(`INSERT INTO guardian_student_relationship(id,tenant_id,school_id,guardian_user_id,student_id,source,${col},effective_from) VALUES (?,?,?,?,?,'school_roster',?,'2026-01-01T00:00:00.000Z')`,[randomUUID(),IDS.tenant,IDS.schoolOak,g,J,driver==='sqljs'?JSON.stringify(['view_today','create_delegation']):['view_today','create_delegation']]);
   await db.run(`INSERT INTO vehicle_visit(id,tenant_id,school_id,session_id,lane_id,state,version) VALUES (?,?,?,?,'L1','queued',1)`,[visit,IDS.tenant,IDS.schoolOak,S]);
   await db.run(`INSERT INTO visit_student(visit_id,student_id) VALUES (?,?)`,[visit,J]);
-  await db.run(`INSERT INTO student_dismissal(id,tenant_id,school_id,session_id,student_id,visit_id,state,version) VALUES (?,?,?,?,?,?,'ready_for_pickup',1)`,[dis,IDS.tenant,IDS.schoolOak,S,J,visit]);
+  const dis=await reuseOrInsertDismissal(db,{sessionId:S,studentId:J,state:'ready_for_pickup',visitId:visit});
   let person=g,delegation:string|null=null,savedToken:string|null=null;
   if(kind==='guardian'){
    const r=await post(`/v1/visits/${visit}/guardian-arrival`,{studentId:J,guardianUserId:g});assert.equal(r.statusCode,200,r.body);

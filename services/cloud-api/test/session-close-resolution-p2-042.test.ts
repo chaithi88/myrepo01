@@ -87,6 +87,19 @@ async function newSession(schoolDate: string): Promise<{ sessionId: string; vers
 }
 
 async function insertDismissal(sessionId: string, studentId: string, state: string): Promise<string> {
+  // P2-131b: session start already inserts expected rows for every active student.
+  // Reuse that row (reset to the requested state at version 1) instead of a second insert.
+  const existing = await db.get<{ id: string }>(
+    `SELECT id FROM student_dismissal WHERE session_id = ? AND student_id = ?`,
+    [sessionId, studentId],
+  );
+  if (existing) {
+    await db.run(`UPDATE student_dismissal SET state = ?, version = 1, visit_id = NULL, other_method = NULL WHERE id = ?`, [
+      state,
+      existing.id,
+    ]);
+    return existing.id;
+  }
   const id = randomUUID();
   await db.run(
     `INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, state, version)
@@ -94,6 +107,18 @@ async function insertDismissal(sessionId: string, studentId: string, state: stri
     [id, IDS.tenant, IDS.schoolOak, sessionId, studentId, state],
   );
   return id;
+}
+
+/** Mark every start-provisioned row not in `keep` absent so close-requirement order can be isolated. */
+async function terminalizeExcept(sessionId: string, keepStudentIds: string[]): Promise<void> {
+  const rows = await db.all<{ id: string; student_id: string }>(
+    `SELECT id, student_id FROM student_dismissal WHERE session_id = ?`,
+    [sessionId],
+  );
+  for (const r of rows) {
+    if (keepStudentIds.includes(String(r.student_id))) continue;
+    await db.run(`UPDATE student_dismissal SET state = 'absent', other_method = NULL WHERE id = ?`, [r.id]);
+  }
 }
 
 async function insertVisit(sessionId: string, state: string, withVehicle = false): Promise<string> {
@@ -185,18 +210,20 @@ describe('P2-042 A2 session close and reopen', { concurrency: 1 }, () => {
       unresolvedCaseAcknowledgements: [] as unknown[],
     });
 
-    // Disposition incomplete.
+    // Disposition incomplete — start already provisioned expected rows for Alice, Bob, Jordan, Riley.
     const expected = await insertDismissal(sessionId, IDS.studentAlice, 'expected');
     let res = await close(base());
     assert.equal(res.statusCode, 409, res.body);
     assert.equal(res.json().code, 'DISPOSITION_INCOMPLETE');
 
-    // Held without named staff.
+    // Held without named staff. Terminalize the other provisioned students first so
+    // the next close error is HELD_STAFF_REQUIRED (same check order as before).
     const heldNoStaff = await inject('POST', `/v1/dismissals/${expected}/hold`, {
       actorId: IDS.userOakRcc,
       body: { expectedVersion: 1, reason: 'synthetic hold' },
     });
     assert.equal(heldNoStaff.statusCode, 200, heldNoStaff.body);
+    await terminalizeExcept(sessionId, [IDS.studentAlice]);
     res = await close(base());
     assert.equal(res.statusCode, 409, res.body);
     assert.equal(res.json().code, 'HELD_STAFF_REQUIRED');
@@ -335,7 +362,9 @@ describe('P2-042 A2 session close and reopen', { concurrency: 1 }, () => {
     const counts = Object.fromEntries(
       (report.studentDispositionCounts as Array<{ disposition: string; count: number }>).map((c) => [c.disposition, c.count]),
     );
-    assert.deepEqual(counts, { absent: 1, held: 1 });
+    // P2-131b: start provisioned Jordan and Riley as expected; the fixture terminalized
+    // them to absent so close-check order stays the same. Alice is also absent; Bob is held.
+    assert.deepEqual(counts, { absent: 3, held: 1 });
     assert.equal(JSON.stringify(out).includes('Synthetic'), false, 'no student names in report');
     assert.equal(out.audit.action, 'session_close');
     assert.equal(out.audit.entityType, 'dismissal_session');

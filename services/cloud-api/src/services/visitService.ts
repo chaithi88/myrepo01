@@ -9,8 +9,10 @@ import type { DbClient } from '../db/client.js';
 import type { ActorContext } from '../auth/actor.js';
 import { ApiError } from '../util/errors.js';
 import { assertRequestTextMaxLength } from '../util/textLimits.js';
-import { getSessionScoped } from './sessionService.js';
-import { insertRawAuditEvent } from '../util/rawAudit.js';
+import { getSessionScoped, assertSessionAcceptsLiveWrites } from './sessionService.js';
+import { insertRawAuditEvent, insertRawOutboxEvent } from '../util/rawAudit.js';
+import { beginIdempotent, createIdempotentInTx } from './idempotency.js';
+import { isVisitExitTerminalState } from '../policy/p2-131-disposition-policy.js';
 
 export interface VisitRow {
   id: string;
@@ -565,12 +567,32 @@ export async function createAndQueueVisit(
 
     for (const studentId of body.studentIds) {
       await db.run(`INSERT INTO visit_student (visit_id, student_id) VALUES (?, ?)`, [visitId, studentId]);
-      // INV-01: one dismissal per student per session
-      const existingDismissal = await db.get<{ id: string }>(
-        `SELECT id FROM student_dismissal WHERE session_id = ? AND student_id = ?`,
+      // INV-01 / P2-131b R2: a start-provisioned expected row (visit null) is bound;
+      // an already-final absent/dismissed_other_method row blocks car pickup.
+      const existingDismissal = await db.get<{ id: string; state: string; visit_id: string | null }>(
+        `SELECT id, state, visit_id FROM student_dismissal WHERE session_id = ? AND student_id = ?`,
         [body.sessionId, studentId],
       );
       if (existingDismissal) {
+        const st = String(existingDismissal.state);
+        if (st === 'absent' || st === 'dismissed_other_method') {
+          throw new ApiError(409, 'STUDENT_UNAVAILABLE', 'Student is not available for car pickup');
+        }
+        if (st === 'expected' && existingDismissal.visit_id == null) {
+          const bind = await db.run(
+            `UPDATE student_dismissal SET visit_id = ?, version = version + 1
+             WHERE id = ? AND school_id = ? AND state = 'expected' AND visit_id IS NULL`,
+            [visitId, existingDismissal.id, actor.schoolId],
+          );
+          if (Number(bind.changes) !== 1) {
+            throw new ApiError(
+              409,
+              'DISMISSAL_EXISTS',
+              'Student already has a dismissal record for this session (INV-01)',
+            );
+          }
+          continue;
+        }
         throw new ApiError(
           409,
           'DISMISSAL_EXISTS',
@@ -819,4 +841,183 @@ export async function listVisits(
     [sessionId, actor.schoolId],
   );
   return Promise.all(rows.map((r) => toVisitDto(db, r)));
+}
+
+const VISIT_EXIT_EFFECT_FLAGS = {
+  releasesStudent: false,
+  clearsHolds: false,
+  resolvesCases: false,
+  grantsGuardianAuthority: false,
+  writesSignalState: false,
+} as const;
+
+async function visitMemberBatch(
+  db: DbClient,
+  actor: ActorContext,
+  visitId: string,
+): Promise<{ id: string; state: string; version: number } | undefined> {
+  return await db.get<{ id: string; state: string; version: number }>(
+    `SELECT b.id, b.state, b.version FROM batch_visit bv
+     JOIN batch b ON b.id = bv.batch_id
+     WHERE bv.visit_id = ? AND b.school_id = ? AND b.tenant_id = ?`,
+    [visitId, actor.schoolId, actor.tenantId],
+  );
+}
+
+/**
+ * P2-131c: rcc_operator confirms physical exit (pickup_resolved → exited).
+ * Changes no dismissal and writes no signal.
+ */
+export async function exitVisit(
+  db: DbClient,
+  actor: ActorContext,
+  visitId: string,
+  raw: unknown,
+  idempotencyKey: string,
+) {
+  const route = 'POST /v1/visits/:visitId/exit';
+  const idem = {
+    actorId: actor.actorId,
+    route,
+    target: visitId,
+    key: idempotencyKey,
+    requestBody: raw,
+  };
+  const early = await beginIdempotent(db, idem);
+  if (early) return early.body;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new ApiError(422, 'VALIDATION', 'exit body must be a JSON object');
+  }
+  const body = raw as Record<string, unknown>;
+  for (const key of Object.keys(body)) {
+    if (key !== 'expectedVersion' && key !== 'physicalExitConfirmed') {
+      throw new ApiError(422, 'VALIDATION', `Unexpected field ${key}`);
+    }
+  }
+  if (typeof body.expectedVersion !== 'number' || !Number.isInteger(body.expectedVersion) || body.expectedVersion < 1) {
+    throw new ApiError(422, 'VALIDATION', 'expectedVersion must be a positive integer');
+  }
+  if (typeof body.physicalExitConfirmed !== 'boolean') {
+    throw new ApiError(422, 'VALIDATION', 'physicalExitConfirmed must be a boolean');
+  }
+  if (body.physicalExitConfirmed !== true) {
+    throw new ApiError(400, 'EXIT_NOT_CONFIRMED', 'physicalExitConfirmed must be true');
+  }
+  const expectedVersion = body.expectedVersion;
+
+  const preflight = async () => {
+    const row = await getVisitScoped(db, actor, visitId);
+    const session = await getSessionScoped(db, actor, String(row.session_id));
+    assertSessionAcceptsLiveWrites(session);
+    if (Number(row.version) !== expectedVersion) {
+      throw new ApiError(
+        409,
+        'VERSION_CONFLICT',
+        `expected version ${expectedVersion} but aggregate is at ${row.version}`,
+      );
+    }
+    const result = transitionVehicleVisit(
+      row.state as VehicleVisitState,
+      'exit',
+      {
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        sessionId: String(row.session_id),
+        actorId: actor.actorId,
+        expectedVersion,
+        currentVersion: Number(row.version),
+        idempotencyKey,
+        mode: session.mode as OperatingMode,
+      },
+    );
+    if (!result.ok) {
+      throw new ApiError(409, result.code, result.message);
+    }
+    const batch = await visitMemberBatch(db, actor, visitId);
+    if (!batch || (String(batch.state) !== 'exit_authorized' && String(batch.state) !== 'clearing')) {
+      throw new ApiError(409, 'INVALID_STATE', 'Visit is not in an exit-authorized or clearing batch');
+    }
+    const bound = await db.all<{ id: string; state: string }>(
+      `SELECT id, state FROM student_dismissal WHERE visit_id = ? AND school_id = ? AND tenant_id = ?`,
+      [visitId, actor.schoolId, actor.tenantId],
+    );
+    if (bound.some((d) => !isVisitExitTerminalState(String(d.state)))) {
+      throw new ApiError(
+        409,
+        'BATCH_UNRESOLVED',
+        'All visit dispositions must be resolved before exit authorization (INV-07)',
+      );
+    }
+    return { row, session, result, batch };
+  };
+
+  await preflight();
+  const done = await createIdempotentInTx(
+    db,
+    { ...idem, status: 200 },
+    async () => {
+      const { row, session, result, batch } = await preflight();
+      const run = await db.run(
+        `UPDATE vehicle_visit SET state = ?, version = ?
+         WHERE id = ? AND school_id = ? AND version = ? AND state = ?`,
+        [result.to, result.version, visitId, actor.schoolId, expectedVersion, String(row.state)],
+      );
+      if (run.changes !== 1) {
+        throw new ApiError(409, 'STALE_VERSION', 'Visit changed before exit');
+      }
+      const occurredAt = new Date().toISOString();
+      const auditId = uuidv4();
+      await insertRawAuditEvent(db, {
+        id: auditId,
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        actorId: actor.actorId,
+        action: 'visit.exited',
+        entityType: 'vehicle_visit',
+        entityId: visitId,
+        reason: 'visit_exit_confirmed',
+        stateVersion: result.version,
+        sessionId: String(row.session_id),
+        recordedAt: occurredAt,
+        beforeState: { state: String(row.state), version: Number(row.version) },
+        afterState: {
+          state: result.to,
+          version: result.version,
+          batchId: batch.id,
+          physicalExitConfirmed: true,
+          actorRole: 'rcc_operator',
+        },
+      });
+      await insertRawOutboxEvent(db, {
+        eventId: uuidv4(),
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        sessionId: String(row.session_id),
+        aggregateId: visitId,
+        aggregateVersion: result.version,
+        eventType: 'visit.exited',
+        payload: {
+          sessionId: String(row.session_id),
+          schoolId: actor.schoolId,
+          tenantId: actor.tenantId,
+          actorId: actor.actorId,
+          actorRole: 'rcc_operator',
+          auditId,
+          expectedVersion,
+          version: result.version,
+          occurredAt,
+          visitId,
+          batchId: batch.id,
+          fromState: 'pickup_resolved',
+          toState: 'exited',
+          physicalExitConfirmed: true,
+          reasonCode: 'visit_exit_confirmed',
+          ...VISIT_EXIT_EFFECT_FLAGS,
+        },
+      });
+      return await toVisitDto(db, await getVisitScoped(db, actor, visitId));
+    },
+    (created) => created,
+  );
+  return done.body;
 }

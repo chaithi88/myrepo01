@@ -110,7 +110,7 @@ Architect **P2-000** OpenAPI for parent/guardian/delegation was not merged on th
 | POST | `/v1/invitations/accept` | `guardian` | One-time accept of invite token — does **not** create relationship (SEC-013) |
 | POST | `/v1/invitations/:id/approve` | `school_admin` | Approve → creates relationship; self-approve forbidden |
 | POST | `/v1/invitations/:id/deny` | `school_admin` | Deny open invitation |
-| GET | `/v1/parent/today` | `guardian` | Today for linked + pending-own children only; pending has `accessGranted: false`; `?schoolDate=YYYY-MM-DD` |
+| GET | `/v1/parent/today` | `guardian` | Today for linked + pending-own children only; pending is `relationshipStatus: pending-school-approval`; `?schoolDate=YYYY-MM-DD` |
 
 Auth: signed synthetic Bearer JWT + `X-School-Id` (TASK-P2-018). No cross-family data. P2-004 Enhanced reserve/commit implemented (see below). Not G1 / live-school.
 

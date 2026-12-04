@@ -12,8 +12,13 @@ import fs from 'node:fs'; import path from 'node:path';
 import { DRIVER, ROOT, IDS, J, OAK, RCC, ADM, VER, REC, note, openCtx, closeCtx, db, cm, post, get, check, finding, na, isSqlite, rolesCol, rolesVal, permsCol, permVal, snap, diff, count, H, freshDate, no5xx } from '../p2-125s2/r2-lib.mts';
 const CAT = JSON.parse(fs.readFileSync(path.resolve(ROOT, '../../packages/contracts/audit/audit-events.p2-120g.json'), 'utf8'));
 const EV: Record<string, any> = Object.fromEntries(CAT.events.map((e: any) => [e.action, e]));
+// P2-131bc ruling (RG Security, 2026-12-03 CT): apply the Architect's P2-131a catalog AMENDMENT (audit-events.p2-131a.json amendedEvents) so the exact-key-set check
+// stays EXACT (set equality, not a subset): session.started after_state = p2-120g keys + rosterRowsProvisioned (ADR-014 R2 integer count). Nothing else is relaxed;
+// P2-131a's forbiddenPayloadKeys (a superset of p2-120g's) are unioned in, which only STRENGTHENS the forbidden-key scan.
+const CAT131 = JSON.parse(fs.readFileSync(path.resolve(ROOT, '../../packages/contracts/audit/audit-events.p2-131a.json'), 'utf8'));
+for (const am of CAT131.amendedEvents) { const e = EV[am.action]; if (!e) throw new Error(`amended event ${am.action} not in p2-120g catalog`); e.afterStateKeys = [...e.afterStateKeys, ...am.addAfterStateKeys]; }
 const WIDENED = ['token', 'opaqueToken', 'acceptToken', 'claimToken', 'contact', 'displayName', 'display_name', 'phoneE164', 'phone_e164', 'reasonText', 'note'];
-const FORB = new Set([...CAT.forbiddenPayloadKeys, ...WIDENED].map((k: string) => k.replace(/[^a-z0-9]/gi, '').toLowerCase()));
+const FORB = new Set([...CAT.forbiddenPayloadKeys, ...CAT131.forbiddenPayloadKeys, ...WIDENED].map((k: string) => k.replace(/[^a-z0-9]/gi, '').toLowerCase()));
 const A = IDS.studentAlice;
 const js = (r: any) => { try { return r.json(); } catch { return {}; } };
 const MARK = `S5AU3${randomUUID().slice(0, 8)}`; const markers: string[] = [];
@@ -42,10 +47,15 @@ async function draft(mode: 'STANDARD' | 'ENHANCED_SECURITY' = 'STANDARD') {
 }
 async function ready() {
   const s = await draft(); const st = await post(`/v1/sessions/${s.sid}/start`, ADM, { expectedVersion: s.version }); if (st.statusCode !== 200) throw new Error(`start ${cm(st)}`);
-  const g = await relGuardian(J); const visit = randomUUID(), dis = randomUUID();
+  const g = await relGuardian(J); const visit = randomUUID(); let dis = randomUUID();
   await db().run(`INSERT INTO vehicle_visit (id,tenant_id,school_id,session_id,lane_id,state,version) VALUES (?,?,?,?,'L1','queued',1)`, [visit, IDS.tenant, OAK, s.sid]);
   await db().run(`INSERT INTO visit_student (visit_id,student_id) VALUES (?,?)`, [visit, J]);
-  await db().run(`INSERT INTO student_dismissal (id,tenant_id,school_id,session_id,student_id,visit_id,state,version) VALUES (?,?,?,?,?,?,'ready_for_pickup',1)`, [dis, IDS.tenant, OAK, s.sid, J, visit]);
+  // P2-131bc ruling (RG Security, 2026-12-03 CT): ADR-014 session start now provisions an 'expected' student_dismissal row per active student, so the old
+  // fixture INSERT hits UNIQUE(session_id,student_id). Fixture-only change: reuse the provisioned row via UPDATE (id looked up, not invented); if no row exists
+  // (pre-ADR-014 control) fall back to the original INSERT. Every assertion below still runs against real API writes.
+  const prov = await db().get(`SELECT id FROM student_dismissal WHERE session_id=? AND student_id=?`, [s.sid, J]);
+  if (prov) { dis = String(prov.id); await db().run(`UPDATE student_dismissal SET visit_id=?, state='ready_for_pickup', version=1 WHERE id=?`, [visit, dis]); }
+  else await db().run(`INSERT INTO student_dismissal (id,tenant_id,school_id,session_id,student_id,visit_id,state,version) VALUES (?,?,?,?,?,?,'ready_for_pickup',1)`, [dis, IDS.tenant, OAK, s.sid, J, visit]);
   const a = await post(`/v1/visits/${visit}/guardian-arrival`, VER, { studentId: J, guardianUserId: g }); if (a.statusCode !== 200) throw new Error(`arrival ${cm(a)} ${String(a.body).slice(0, 200)}`);
   return { sid: s.sid, visit, dis, g };
 }

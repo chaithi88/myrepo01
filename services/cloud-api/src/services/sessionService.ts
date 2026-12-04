@@ -8,6 +8,7 @@ import { assertRequestTextMaxLength } from '../util/textLimits.js';
 import { assertSchoolDate } from '../util/schoolDate.js';
 import { schoolDateOnly } from '../util/dbTime.js';
 import { insertSuccessAuditEvent } from '../util/auditEvent.js';
+import { provisionExpectedDismissals } from './rosterProvisioning.js';
 
 export interface SessionRow {
   id: string;
@@ -151,6 +152,12 @@ export async function startSession(
     }
 
     const updated = (await db.get<SessionRow>(`SELECT * FROM dismissal_session WHERE id = ?`, [sessionId]))!;
+    // P2-131b R2: provision expected rows after the guarded start, before session.started audit.
+    const rosterRowsProvisioned = await provisionExpectedDismissals(db, {
+      id: String(updated.id),
+      tenant_id: String(updated.tenant_id),
+      school_id: String(updated.school_id),
+    });
     await insertSuccessAuditEvent(db, {
       tenantId: actor.tenantId,
       schoolId: actor.schoolId,
@@ -169,6 +176,7 @@ export async function startSession(
         mode: updated.mode,
         policyRevision: Number(updated.policy_revision),
         actorRole: String(actor.roles[0] ?? ''),
+        rosterRowsProvisioned,
       },
     });
     return toSessionDto(updated);
@@ -189,6 +197,17 @@ export async function getSessionScoped(
     throw new ApiError(404, 'SESSION_NOT_FOUND', 'Session not found in school scope');
   }
   return row;
+}
+
+/** P2-131b/c: disposition, visit-exit and batch routes accept only active|reopened sessions. */
+export function assertSessionAcceptsLiveWrites(session: { status: string }): void {
+  const status = String(session.status);
+  if (status === 'closed') {
+    throw new ApiError(409, 'SESSION_CLOSED', 'Session is closed');
+  }
+  if (status !== 'active' && status !== 'reopened') {
+    throw new ApiError(409, 'SESSION_NOT_ACTIVE', 'Session is not active');
+  }
 }
 
 const TERMINAL_DISPOSITIONS = new Set([

@@ -12,9 +12,10 @@ import {
 import type { DbClient } from '../db/client.js';
 import type { ActorContext } from '../auth/actor.js';
 import { ApiError } from '../util/errors.js';
-import { getSessionScoped } from './sessionService.js';
+import { getSessionScoped, assertSessionAcceptsLiveWrites } from './sessionService.js';
 import { getVisitScoped } from './visitService.js';
-import { insertRawAuditEvent } from '../util/rawAudit.js';
+import { insertRawAuditEvent, insertRawOutboxEvent } from '../util/rawAudit.js';
+import { beginIdempotent, createIdempotentInTx } from './idempotency.js';
 
 export interface BatchRow {
   id: string;
@@ -687,4 +688,357 @@ export async function holdBatch(
     ...await toDto(db, await getBatchScoped(db, actor, batchId)),
     reason: body.reason ?? null,
   };
+}
+
+const BATCH_EFFECT_FLAGS = {
+  releasesStudent: false,
+  clearsHolds: false,
+  resolvesCases: false,
+  grantsGuardianAuthority: false,
+  writesSignalState: false,
+} as const;
+
+function requireJsonObject(raw: unknown, label: string): Record<string, unknown> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new ApiError(422, 'VALIDATION', `${label} body must be a JSON object`);
+  }
+  return raw as Record<string, unknown>;
+}
+
+function requirePositiveInt(value: unknown, field: string): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
+    throw new ApiError(422, 'VALIDATION', `${field} must be a positive integer`);
+  }
+  return value;
+}
+
+function batchTransitionCtx(
+  actor: ActorContext,
+  session: { id: string; mode: string },
+  row: BatchRow,
+  expectedVersion: number,
+  idempotencyKey: string,
+  extras: Partial<TransitionContext> = {},
+): TransitionContext {
+  return {
+    tenantId: actor.tenantId,
+    schoolId: actor.schoolId,
+    sessionId: String(session.id),
+    actorId: actor.actorId,
+    expectedVersion,
+    currentVersion: Number(row.version),
+    idempotencyKey,
+    mode: session.mode as OperatingMode,
+    ...extras,
+  };
+}
+
+/**
+ * P2-131c: rcc_operator starts clearing (exit_authorized → clearing).
+ * Refuses while any bound student is non-final. Writes no signal and changes no student state.
+ */
+export async function beginBatchClearing(
+  db: DbClient,
+  actor: ActorContext,
+  batchId: string,
+  raw: unknown,
+  idempotencyKey: string,
+) {
+  const route = 'POST /v1/batches/:batchId/begin-clearing';
+  const idem = {
+    actorId: actor.actorId,
+    route,
+    target: batchId,
+    key: idempotencyKey,
+    requestBody: raw,
+  };
+  const early = await beginIdempotent(db, idem);
+  if (early) return early.body;
+  const body = requireJsonObject(raw, 'begin-clearing');
+  for (const key of Object.keys(body)) {
+    if (key !== 'expectedVersion') {
+      throw new ApiError(422, 'VALIDATION', `Unexpected field ${key}`);
+    }
+  }
+  const expectedVersion = requirePositiveInt(body.expectedVersion, 'expectedVersion');
+
+  const preflight = async () => {
+    const row = await getBatchScoped(db, actor, batchId);
+    const session = await getSessionScoped(db, actor, String(row.session_id));
+    assertSessionAcceptsLiveWrites(session);
+    if (Number(row.version) !== expectedVersion) {
+      throw new ApiError(
+        409,
+        'VERSION_CONFLICT',
+        `expected version ${expectedVersion} but aggregate is at ${row.version}`,
+      );
+    }
+    await assertBatchHasNoDisassociatedVisit(db, actor, batchId);
+    const unresolved = await batchHasUnresolvedStudent(db, actor, batchId);
+    const result = transitionBatch(
+      row.state as BatchState,
+      'begin_clearing',
+      batchTransitionCtx(actor, session, row, expectedVersion, idempotencyKey, {
+        allVisitDispositionsResolved: !unresolved,
+      }),
+    );
+    if (!result.ok) throw new ApiError(409, result.code, result.message);
+    if (unresolved) {
+      throw new ApiError(
+        409,
+        'BATCH_UNRESOLVED',
+        'All visit dispositions must be resolved before exit authorization (INV-07)',
+      );
+    }
+    return { row, session, result };
+  };
+
+  await preflight();
+  const done = await createIdempotentInTx(
+    db,
+    { ...idem, status: 200 },
+    async () => {
+      const { row, session, result } = await preflight();
+      const run = await db.run(
+        `UPDATE batch SET state = ?, version = ?
+         WHERE id = ? AND school_id = ? AND version = ? AND state = ?`,
+        [result.to, result.version, batchId, actor.schoolId, expectedVersion, String(row.state)],
+      );
+      if (run.changes !== 1) {
+        throw await batchRaceConflict(db, actor, batchId, String(row.state), 'begin_clearing', expectedVersion, session.mode as OperatingMode, idempotencyKey);
+      }
+      const occurredAt = new Date().toISOString();
+      const auditId = uuidv4();
+      await insertRawAuditEvent(db, {
+        id: auditId,
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        actorId: actor.actorId,
+        action: 'batch.clearing_started',
+        entityType: 'batch',
+        entityId: batchId,
+        reason: 'batch_clearing_started',
+        stateVersion: result.version,
+        sessionId: String(row.session_id),
+        recordedAt: occurredAt,
+        beforeState: { state: String(row.state), version: Number(row.version) },
+        afterState: { state: result.to, version: result.version, actorRole: 'rcc_operator' },
+      });
+      await insertRawOutboxEvent(db, {
+        eventId: uuidv4(),
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        sessionId: String(row.session_id),
+        aggregateId: batchId,
+        aggregateVersion: result.version,
+        eventType: 'batch.clearing_started',
+        payload: {
+          sessionId: String(row.session_id),
+          schoolId: actor.schoolId,
+          tenantId: actor.tenantId,
+          actorId: actor.actorId,
+          actorRole: 'rcc_operator',
+          auditId,
+          expectedVersion,
+          version: result.version,
+          occurredAt,
+          batchId,
+          fromState: 'exit_authorized',
+          toState: 'clearing',
+          reasonCode: 'batch_clearing_started',
+          ...BATCH_EFFECT_FLAGS,
+        },
+      });
+      const written = await getBatchScoped(db, actor, batchId);
+      return await toDto(db, written);
+    },
+    (created) => created,
+  );
+  return done.body;
+}
+
+async function batchHasUnresolvedStudent(
+  db: DbClient,
+  actor: ActorContext,
+  batchId: string,
+): Promise<boolean> {
+  const rows = await db.all<{ state: string }>(
+    `SELECT sd.state FROM student_dismissal sd
+     JOIN batch_visit bv ON bv.visit_id = sd.visit_id
+     WHERE bv.batch_id = ? AND sd.school_id = ? AND sd.tenant_id = ?`,
+    [batchId, actor.schoolId, actor.tenantId],
+  );
+  return rows.some((r) => {
+    const s = String(r.state);
+    return s !== 'handed_over' && s !== 'absent' && s !== 'dismissed_other_method';
+  });
+}
+
+async function batchHasOpenVisit(
+  db: DbClient,
+  actor: ActorContext,
+  batchId: string,
+): Promise<boolean> {
+  const rows = await db.all<{ state: string }>(
+    `SELECT v.state FROM vehicle_visit v
+     JOIN batch_visit bv ON bv.visit_id = v.id
+     WHERE bv.batch_id = ? AND v.school_id = ? AND v.tenant_id = ?`,
+    [batchId, actor.schoolId, actor.tenantId],
+  );
+  return rows.some((r) => {
+    const s = String(r.state);
+    return s !== 'exited' && s !== 'cancelled';
+  });
+}
+
+/**
+ * P2-131c: rcc_operator closes a clearing batch.
+ * Requires every member visit exited or cancelled plus physicalExitConfirmed.
+ * Never exits visits and writes no signal.
+ */
+export async function closeBatch(
+  db: DbClient,
+  actor: ActorContext,
+  batchId: string,
+  raw: unknown,
+  idempotencyKey: string,
+) {
+  const route = 'POST /v1/batches/:batchId/close';
+  const idem = {
+    actorId: actor.actorId,
+    route,
+    target: batchId,
+    key: idempotencyKey,
+    requestBody: raw,
+  };
+  const early = await beginIdempotent(db, idem);
+  if (early) return early.body;
+  const body = requireJsonObject(raw, 'batch-close');
+  for (const key of Object.keys(body)) {
+    if (key !== 'expectedVersion' && key !== 'physicalExitConfirmed') {
+      throw new ApiError(422, 'VALIDATION', `Unexpected field ${key}`);
+    }
+  }
+  const expectedVersion = requirePositiveInt(body.expectedVersion, 'expectedVersion');
+  if (typeof body.physicalExitConfirmed !== 'boolean') {
+    throw new ApiError(422, 'VALIDATION', 'physicalExitConfirmed must be a boolean');
+  }
+  if (body.physicalExitConfirmed !== true) {
+    throw new ApiError(400, 'EXIT_NOT_CONFIRMED', 'physicalExitConfirmed must be true');
+  }
+
+  const preflight = async () => {
+    const row = await getBatchScoped(db, actor, batchId);
+    const session = await getSessionScoped(db, actor, String(row.session_id));
+    assertSessionAcceptsLiveWrites(session);
+    if (Number(row.version) !== expectedVersion) {
+      throw new ApiError(
+        409,
+        'VERSION_CONFLICT',
+        `expected version ${expectedVersion} but aggregate is at ${row.version}`,
+      );
+    }
+    await assertBatchHasNoDisassociatedVisit(db, actor, batchId);
+    const unresolved = await batchHasUnresolvedStudent(db, actor, batchId);
+    if (unresolved) {
+      throw new ApiError(
+        409,
+        'BATCH_UNRESOLVED',
+        'All visit dispositions must be resolved before exit authorization (INV-07)',
+      );
+    }
+    const openVisit = await batchHasOpenVisit(db, actor, batchId);
+    if (openVisit) {
+      throw new ApiError(
+        409,
+        'RECONCILIATION_INCOMPLETE',
+        'Every visit in the batch must be exited or cancelled before close',
+      );
+    }
+    const result = transitionBatch(
+      row.state as BatchState,
+      'close',
+      batchTransitionCtx(actor, session, row, expectedVersion, idempotencyKey, {
+        physicalExitConfirmed: true,
+        allVisitDispositionsResolved: true,
+      }),
+    );
+    if (!result.ok) throw new ApiError(409, result.code, result.message);
+    return { row, session, result };
+  };
+
+  await preflight();
+  const done = await createIdempotentInTx(
+    db,
+    { ...idem, status: 200 },
+    async () => {
+      const { row, session, result } = await preflight();
+      const run = await db.run(
+        `UPDATE batch SET state = ?, version = ?
+         WHERE id = ? AND school_id = ? AND version = ? AND state = ?`,
+        [result.to, result.version, batchId, actor.schoolId, expectedVersion, String(row.state)],
+      );
+      if (run.changes !== 1) {
+        throw await batchRaceConflict(db, actor, batchId, String(row.state), 'close', expectedVersion, session.mode as OperatingMode, idempotencyKey);
+      }
+      const visitCountRow = await db.get<{ n: number }>(
+        `SELECT COUNT(*) AS n FROM batch_visit WHERE batch_id = ?`,
+        [batchId],
+      );
+      const visitCount = Number(visitCountRow?.n ?? 0);
+      const occurredAt = new Date().toISOString();
+      const auditId = uuidv4();
+      await insertRawAuditEvent(db, {
+        id: auditId,
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        actorId: actor.actorId,
+        action: 'batch.closed',
+        entityType: 'batch',
+        entityId: batchId,
+        reason: 'batch_closed',
+        stateVersion: result.version,
+        sessionId: String(row.session_id),
+        recordedAt: occurredAt,
+        beforeState: { state: String(row.state), version: Number(row.version) },
+        afterState: {
+          state: result.to,
+          version: result.version,
+          visitCount,
+          physicalExitConfirmed: true,
+          actorRole: 'rcc_operator',
+        },
+      });
+      await insertRawOutboxEvent(db, {
+        eventId: uuidv4(),
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        sessionId: String(row.session_id),
+        aggregateId: batchId,
+        aggregateVersion: result.version,
+        eventType: 'batch.closed',
+        payload: {
+          sessionId: String(row.session_id),
+          schoolId: actor.schoolId,
+          tenantId: actor.tenantId,
+          actorId: actor.actorId,
+          actorRole: 'rcc_operator',
+          auditId,
+          expectedVersion,
+          version: result.version,
+          occurredAt,
+          batchId,
+          fromState: 'clearing',
+          toState: 'closed',
+          visitCount,
+          physicalExitConfirmed: true,
+          reasonCode: 'batch_closed',
+          ...BATCH_EFFECT_FLAGS,
+        },
+      });
+      return await toDto(db, await getBatchScoped(db, actor, batchId));
+    },
+    (created) => created,
+  );
+  return done.body;
 }

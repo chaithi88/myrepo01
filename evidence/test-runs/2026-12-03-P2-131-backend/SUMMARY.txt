@@ -1,0 +1,61 @@
+P2-131b/c Backend verification  2026-12-03  America/Chicago (UTC-6)
+
+SHAs
+  Early 131b tip (handed to Coordinator, not merged): 1902b424
+  Routes tip: 50f13fc9
+  Fixture + 131c coverage: 54fea305
+  Remaining fixtures + Avery Synthetic + plan-change pin: 1c120d55
+  Seed tsc typing: 3c9c0bca
+  Merge main (P2-131a3 contracts + P2-131p + P2-126k) into branch: e949da93
+  Final evidence tip: this branch tip (evidence commit on task/P2-131bc-dispositions-exit-close)
+  Local merge into main: NOT DONE (see below)
+
+Targeted P2-131b/c file (11 tests × 3 drivers) after main merge
+  19:57:13–19:57:19 CST  test/p2-131bc-dispositions-exit-close.test.ts
+  sql.js   11/11/0  392 ms
+  PGlite   11/11/0  2766 ms
+  TCP pg   11/11/0  942 ms   (throwaway 127.0.0.1:55940, never 5432/55480)
+  Total    33/33/0
+  Plus post-merge 014 + 020a + event-payloads-042b + session-close-042: envelope 92/92/0
+  pg race tallies all 1/1:
+    same-student-mark-absent, disposition-vs-visit, double-visit-exit,
+    double-batch-close, batch-clearing-vs-late-disposition
+
+Full sql.js+PGlite cloud-api suite (32 chunks of 2–3 files)
+  19:46:44–19:48:52 CST on tip 3c9c0bca (before merging main)
+  1606 tests, 1605 pass, 0 fail, 1 skip, SUITE_EXIT 0
+  Skip: P2-094b sql.js "NULL school.timezone -> null" (schema keeps NOT NULL; same skip as prior waves)
+  Envelope with domain 25/25/0 + device-adapters 19/19/0 (after package build): 1650 tests, 1649 pass, 0 fail, 1 skip
+  TCP pg not-run for the full suite (targeted file only)
+
+Owned tsc / contracts
+  domain, device-adapters, cloud-api tsc EXIT 0 (post-merge cloud-api rechecked 19:57 CST)
+  contracts validate: 272/0 before merging P2-131a3; 285/0 after merge e949da93
+
+Security regressions unmodified  PROBE_EXPECT=fixed  PROBE_ROOT=this worktree/services/cloud-api
+  19:49:09–19:55:29 CST on tip 3c9c0bca  prefix rg_sec_p2125s (r2/s3/s5-rawrow/s6) and rg_sec_p2125s2 (s2/s4/s5)
+  throwaway 127.0.0.1:55940
+  PASS all 3 drivers: NF-14 5/5/0, authz-revision 10/10/0, NF-18 24/24/0, NF-20 delegate 2/2/0,
+    NF-21 repro 1/1/0, NF-20 races 16/16/0, P2-123e 5/5/0, NF-21 consistency 8/8/0,
+    s4 NF-22 2/2/0, s4 NF-23 1/1/0, s5-ar 8/8/0, s5-c11 1/1/0, s5-inv-ar-terminal 2/2/0, s5-obs10 2/2/0,
+    s6-nf25 3/3/0, s6-nf26 4/4/0, s6-nf27 2/2/0
+  Known-open (unchanged; Security tests not edited):
+    s4-audit 6/5/1 EXIT 1  C9 Q-AUD-READ held
+    lazy-expiry 15/14/1 EXIT 1  A1/A2/B2/B4/B5/B7/B9 as P2-123j
+    s5-c10 4/3/1 EXIT 1  N near-miss keys (exact normalised match only)
+    s5-rawrow 4/3/1 EXIT 1  NF-28 evidenceReference only (W1 RTC allowlist PASS)
+    s6-c11 7/6/1 EXIT 1  C11-OBS-1 Info (cased idempotency target); canonical C11 PASS
+  New collisions from start-time rows / new emitters (Security tests not edited, not known-open policy):
+    s5-au3 4/0/4 EXIT 1 all 3 drivers: probe setup INSERT INTO student_dismissal after session start
+      hits UNIQUE (session_id, student_id) because start now provisions expected rows
+    s6-nf24 5/4/1 EXIT 1 all 3 drivers: D different-key visit path still returns 201+409 DISMISSAL_EXISTS
+      with 0 5xx / 0 masked, but counts 4 provisioned dismissal rows instead of 1 (tally dis=4, bad=8)
+    s6-rraw 6/5/1 EXIT 1 all 3 drivers: L live pin violations=0 PASS; S frozen site count expected
+      17 insertRawAuditEvent + 3 insertRawOutboxEvent, observed 22 + 8 because of the five new P2-131 writers
+
+Local merge into main: NOT DONE
+  Reason: unmodified Security probes are not fully green (s5-au3, s6-nf24 D, s6-rraw S).
+  Branch paths vs pre-merge main were Backend-only plus evidence; /workspace/rideguard main was clean
+  and merge-tree into the branch was clean. The local-merge gate requires everything green.
+
+Teardown: recorded after the evidence commit in the handoffs.

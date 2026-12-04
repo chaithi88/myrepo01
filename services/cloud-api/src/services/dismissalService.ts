@@ -15,16 +15,24 @@ import { ApiError } from '../util/errors.js';
 import { assertRequestTextMaxLength } from '../util/textLimits.js';
 import { requireRole } from '../auth/actor.js';
 import { LIVE_SESSION_READ_ROLES } from '../auth/roles.js';
-import { getSessionScoped, hasStaffRole } from './sessionService.js';
+import { getSessionScoped, hasStaffRole, assertSessionAcceptsLiveWrites } from './sessionService.js';
 import { assertVisitNotDisassociated, getVisitScoped } from './visitService.js';
 import { guardianEligibility } from './guardianService.js';
 import { lockStudentRelease, assertNoReleaseElsewhereToday } from './studentDateRelease.js';
 import { insertSuccessAuditEvent } from '../util/auditEvent.js';
-import { insertRawAuditEvent, snapshotReturnToClassBefore } from '../util/rawAudit.js';
+import { schoolDateOnly } from '../util/dbTime.js';
+import { insertRawAuditEvent, insertRawOutboxEvent, snapshotReturnToClassBefore } from '../util/rawAudit.js';
 import {
   assertAssignedClassroomForStaging,
   resolveClassroomReadScope,
 } from './classroomAssignmentService.js';
+import {
+  DISPOSITION_AUDIT_REASONS,
+  METHOD_MISMATCH_CODE,
+  METHOD_MISMATCH_MESSAGE,
+  VEHICLE_OR_RELEASE_FIELD_KEYS,
+  isDispositionSourceState,
+} from '../policy/p2-131-disposition-policy.js';
 
 export interface DismissalRow {
   id: string;
@@ -43,6 +51,8 @@ export interface DismissalRow {
   hold_reason?: string | null;
   retain_safe_disposition?: string | null;
   retain_responsible_staff_id?: string | null;
+  /** P2-131b (0020): bus | walker only when state is dismissed_other_method. */
+  other_method?: string | null;
 }
 
 const nullableText = (v: unknown): string | null => (v == null ? null : String(v));
@@ -187,6 +197,10 @@ async function toDto(db: DbClient, row: DismissalRow) {
     /** Existing student.classroom_id. Null when unset — not an assignment. */
     classroomId: classroomId || null,
     ...holdDetail(row),
+    otherMethod:
+      row.state === 'dismissed_other_method' && (row.other_method === 'bus' || row.other_method === 'walker')
+        ? row.other_method
+        : null,
   };
 }
 
@@ -1008,4 +1022,351 @@ export async function returnToClass(db:DbClient,actor:ActorContext,dismissalId:s
   return {dismissalId:String(row.id),state:tr.to,releasePermissionInvalidated:true,responsibleStaffId:b.responsibleStaffId,reason:b.reason};
  },(created)=>created);
  return done.body;
+}
+
+const DISPOSITION_EFFECT_FLAGS = {
+  releasesStudent: false,
+  clearsHolds: false,
+  resolvesCases: false,
+  grantsGuardianAuthority: false,
+  writesSignalState: false,
+} as const;
+
+function asJsonObject(raw: unknown, label: string): Record<string, unknown> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new ApiError(422, 'VALIDATION', `${label} body must be a JSON object`);
+  }
+  return raw as Record<string, unknown>;
+}
+
+function requirePositiveInt(value: unknown, field: string): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
+    throw new ApiError(422, 'VALIDATION', `${field} must be a positive integer`);
+  }
+  return value;
+}
+
+function rejectUnknownAndVehicleKeys(body: Record<string, unknown>, allowed: Set<string>): void {
+  for (const key of Object.keys(body)) {
+    if (allowed.has(key)) continue;
+    if ((VEHICLE_OR_RELEASE_FIELD_KEYS as readonly string[]).includes(key)) {
+      throw new ApiError(422, 'VALIDATION', 'vehicle fields present');
+    }
+    throw new ApiError(422, 'VALIDATION', `Unexpected field ${key}`);
+  }
+}
+
+async function assertLivePlanMatchesMethod(
+  db: DbClient,
+  actor: ActorContext,
+  session: { school_date: unknown },
+  studentId: string,
+  method: 'bus' | 'walker',
+  visitId: string | null,
+): Promise<void> {
+  if (visitId != null) {
+    throw new ApiError(409, METHOD_MISMATCH_CODE, METHOD_MISMATCH_MESSAGE);
+  }
+  const plan = await db.get<{ method: string }>(
+    `SELECT method FROM pickup_plan WHERE school_id = ? AND student_id = ? AND plan_date = ?`,
+    [actor.schoolId, studentId, schoolDateOnly(session.school_date)],
+  );
+  if (!plan || String(plan.method) !== method) {
+    throw new ApiError(409, METHOD_MISMATCH_CODE, METHOD_MISMATCH_MESSAGE);
+  }
+}
+
+async function assertDispositionPreconditions(
+  db: DbClient,
+  actor: ActorContext,
+  row: DismissalRow,
+  expectedVersion: number,
+  kind: 'absent' | 'bus' | 'walker',
+): Promise<{ session: Awaited<ReturnType<typeof getSessionScoped>> }> {
+  await assertAssignedClassroomForStaging(db, actor, String(row.student_id));
+  const session = await getSessionScoped(db, actor, String(row.session_id));
+  assertSessionAcceptsLiveWrites(session);
+  if (Number(row.version) !== expectedVersion) {
+    throw new ApiError(
+      409,
+      'VERSION_CONFLICT',
+      `expected version ${expectedVersion} but aggregate is at ${row.version}`,
+    );
+  }
+  if (!isDispositionSourceState(String(row.state))) {
+    throw new ApiError(
+      409,
+      'INVALID_TRANSITION',
+      String(row.state) === 'held'
+        ? 'Held students cannot be recorded absent, bus, or walker; retain is the only exit from held'
+        : `Cannot record ${kind} from state ${row.state}`,
+    );
+  }
+  if (kind !== 'absent') {
+    await assertLivePlanMatchesMethod(db, actor, session, String(row.student_id), kind, row.visit_id ?? null);
+  }
+  return { session };
+}
+
+/**
+ * P2-131b: classroom_staff records a student as absent (expected|staging_requested → absent).
+ * Never a release; blocks car pickup via STUDENT_UNAVAILABLE. No reason field.
+ */
+export async function markAbsent(
+  db: DbClient,
+  actor: ActorContext,
+  dismissalId: string,
+  raw: unknown,
+  idempotencyKey: string,
+): Promise<DismissalDto> {
+  const route = 'POST /v1/dismissals/:dismissalId/mark-absent';
+  const idem = {
+    actorId: actor.actorId,
+    route,
+    target: dismissalId,
+    key: idempotencyKey,
+    requestBody: raw,
+  };
+  const early = await beginIdempotent(db, idem);
+  if (early) {
+    await db.transaction(async () => {
+      const row = await getDismissalScoped(db, actor, dismissalId);
+      await assertAssignedClassroomForStaging(db, actor, String(row.student_id));
+    });
+    return early.body as DismissalDto;
+  }
+  const body = asJsonObject(raw, 'mark-absent');
+  rejectUnknownAndVehicleKeys(body, new Set(['expectedVersion']));
+  const expectedVersion = requirePositiveInt(body.expectedVersion, 'expectedVersion');
+  const pre = await getDismissalScoped(db, actor, dismissalId);
+  await assertDispositionPreconditions(db, actor, pre, expectedVersion, 'absent');
+  const done = await createIdempotentInTx(
+    db,
+    { ...idem, status: 200 },
+    async () => {
+      await lockStudentRelease(db, actor.schoolId, String(pre.student_id));
+      const row = await getDismissalScoped(db, actor, dismissalId);
+      const { session } = await assertDispositionPreconditions(db, actor, row, expectedVersion, 'absent');
+      const tr = transitionStudentDismissal(
+        row.state as StudentDismissalState,
+        'mark_absent',
+        buildCtx(
+          actor,
+          String(row.session_id),
+          session.mode as OperatingMode,
+          Number(row.version),
+          expectedVersion,
+          idempotencyKey,
+          {},
+        ),
+      );
+      if (!tr.ok) throw new ApiError(409, tr.code, tr.message);
+      const run = await db.run(
+        `UPDATE student_dismissal SET state = ?, version = ?
+         WHERE id = ? AND school_id = ? AND version = ? AND state = ?`,
+        [tr.to, tr.version, row.id, actor.schoolId, expectedVersion, String(row.state)],
+      );
+      if (run.changes !== 1) {
+        throw dismissalRaceConflict(
+          actor,
+          await getDismissalScoped(db, actor, dismissalId),
+          String(row.state),
+          'mark_absent',
+          expectedVersion,
+          session.mode as OperatingMode,
+          idempotencyKey,
+        );
+      }
+      const written = await getDismissalScoped(db, actor, dismissalId);
+      const occurredAt = new Date().toISOString();
+      const auditId = uuidv4();
+      await insertRawAuditEvent(db, {
+        id: auditId,
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        actorId: actor.actorId,
+        action: 'dismissal.marked_absent',
+        entityType: 'student_dismissal',
+        entityId: String(row.id),
+        reason: DISPOSITION_AUDIT_REASONS.absent,
+        stateVersion: tr.version,
+        sessionId: String(row.session_id),
+        recordedAt: occurredAt,
+        beforeState: { state: String(row.state), version: Number(row.version) },
+        afterState: {
+          state: tr.to,
+          version: tr.version,
+          studentId: String(row.student_id),
+          visitId: written.visit_id,
+          actorRole: 'classroom_staff',
+        },
+      });
+      await insertRawOutboxEvent(db, {
+        eventId: uuidv4(),
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        sessionId: String(row.session_id),
+        aggregateId: String(row.id),
+        aggregateVersion: tr.version,
+        eventType: 'dismissal.marked_absent',
+        payload: {
+          sessionId: String(row.session_id),
+          schoolId: actor.schoolId,
+          tenantId: actor.tenantId,
+          actorId: actor.actorId,
+          actorRole: 'classroom_staff',
+          auditId,
+          expectedVersion,
+          version: tr.version,
+          occurredAt,
+          dismissalId: String(row.id),
+          studentId: String(row.student_id),
+          visitId: written.visit_id,
+          fromState: String(row.state),
+          toState: 'absent',
+          reasonCode: DISPOSITION_AUDIT_REASONS.absent,
+          ...DISPOSITION_EFFECT_FLAGS,
+        },
+      });
+      return await toDto(db, written);
+    },
+    (created) => created,
+  );
+  return done.body as DismissalDto;
+}
+
+/**
+ * P2-131b: classroom_staff records bus|walker (expected|staging_requested → dismissed_other_method).
+ * Q3 fail-closed: 409 METHOD_MISMATCH when the live plan is missing or differs, or visit_id is set.
+ */
+export async function dismissOtherMethod(
+  db: DbClient,
+  actor: ActorContext,
+  dismissalId: string,
+  raw: unknown,
+  idempotencyKey: string,
+): Promise<DismissalDto> {
+  const route = 'POST /v1/dismissals/:dismissalId/dismiss-other-method';
+  const idem = {
+    actorId: actor.actorId,
+    route,
+    target: dismissalId,
+    key: idempotencyKey,
+    requestBody: raw,
+  };
+  const early = await beginIdempotent(db, idem);
+  if (early) {
+    await db.transaction(async () => {
+      const row = await getDismissalScoped(db, actor, dismissalId);
+      await assertAssignedClassroomForStaging(db, actor, String(row.student_id));
+    });
+    return early.body as DismissalDto;
+  }
+  const body = asJsonObject(raw, 'dismiss-other-method');
+  rejectUnknownAndVehicleKeys(body, new Set(['expectedVersion', 'method']));
+  const expectedVersion = requirePositiveInt(body.expectedVersion, 'expectedVersion');
+  if (body.method !== 'bus' && body.method !== 'walker') {
+    throw new ApiError(422, 'VALIDATION', 'method must be bus or walker');
+  }
+  const method = body.method;
+  const pre = await getDismissalScoped(db, actor, dismissalId);
+  await assertDispositionPreconditions(db, actor, pre, expectedVersion, method);
+  const done = await createIdempotentInTx(
+    db,
+    { ...idem, status: 200 },
+    async () => {
+      await lockStudentRelease(db, actor.schoolId, String(pre.student_id));
+      const row = await getDismissalScoped(db, actor, dismissalId);
+      const { session } = await assertDispositionPreconditions(db, actor, row, expectedVersion, method);
+      const tr = transitionStudentDismissal(
+        row.state as StudentDismissalState,
+        'dismiss_other',
+        buildCtx(
+          actor,
+          String(row.session_id),
+          session.mode as OperatingMode,
+          Number(row.version),
+          expectedVersion,
+          idempotencyKey,
+          {},
+        ),
+      );
+      if (!tr.ok) throw new ApiError(409, tr.code, tr.message);
+      const run = await db.run(
+        `UPDATE student_dismissal SET state = ?, other_method = ?, version = ?
+         WHERE id = ? AND school_id = ? AND version = ? AND state = ? AND visit_id IS NULL`,
+        [tr.to, method, tr.version, row.id, actor.schoolId, expectedVersion, String(row.state)],
+      );
+      if (run.changes !== 1) {
+        const now = await getDismissalScoped(db, actor, dismissalId);
+        if (now.visit_id != null) {
+          throw new ApiError(409, METHOD_MISMATCH_CODE, METHOD_MISMATCH_MESSAGE);
+        }
+        throw dismissalRaceConflict(
+          actor,
+          now,
+          String(row.state),
+          'dismiss_other',
+          expectedVersion,
+          session.mode as OperatingMode,
+          idempotencyKey,
+        );
+      }
+      const written = await getDismissalScoped(db, actor, dismissalId);
+      const occurredAt = new Date().toISOString();
+      const auditId = uuidv4();
+      const reason = method === 'bus' ? DISPOSITION_AUDIT_REASONS.bus : DISPOSITION_AUDIT_REASONS.walker;
+      await insertRawAuditEvent(db, {
+        id: auditId,
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        actorId: actor.actorId,
+        action: 'dismissal.dismissed_other_method',
+        entityType: 'student_dismissal',
+        entityId: String(row.id),
+        reason,
+        stateVersion: tr.version,
+        sessionId: String(row.session_id),
+        recordedAt: occurredAt,
+        beforeState: { state: String(row.state), version: Number(row.version) },
+        afterState: {
+          state: tr.to,
+          version: tr.version,
+          studentId: String(row.student_id),
+          otherMethod: method,
+          actorRole: 'classroom_staff',
+        },
+      });
+      await insertRawOutboxEvent(db, {
+        eventId: uuidv4(),
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        sessionId: String(row.session_id),
+        aggregateId: String(row.id),
+        aggregateVersion: tr.version,
+        eventType: 'dismissal.dismissed_other_method',
+        payload: {
+          sessionId: String(row.session_id),
+          schoolId: actor.schoolId,
+          tenantId: actor.tenantId,
+          actorId: actor.actorId,
+          actorRole: 'classroom_staff',
+          auditId,
+          expectedVersion,
+          version: tr.version,
+          occurredAt,
+          dismissalId: String(row.id),
+          studentId: String(row.student_id),
+          fromState: String(row.state),
+          toState: 'dismissed_other_method',
+          otherMethod: method,
+          reasonCode: reason,
+          ...DISPOSITION_EFFECT_FLAGS,
+        },
+      });
+      return await toDto(db, written);
+    },
+    (created) => created,
+  );
+  return done.body as DismissalDto;
 }

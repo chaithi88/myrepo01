@@ -1,0 +1,108 @@
+# mig0020-check 2026-12-03 20:57:28 CST
+sha256 3f1c8781: 59941e041a0ef3388d3461f2d26e10d7edba5201c4365d7460236c661ab08556  211b90bc: 0d72b25d22a867277d7eabff13d445103472cff656990ec373b4f656ad1e98c6
+== PHASE 1 clean pre-0020 DB (rg_mig0020_a_1796353048): final pre-apply query, then apply twice
+other_method column before: 0
+-- pre-apply final (READ ONLY) --
+BEGIN
+SET
+SET
+               check_name               | found | want | verdict 
+----------------------------------------+-------+------+---------
+ P0_0019_index                          |     1 |    1 | OK
+ P0_0019_columns                        |     2 |    2 | OK
+ P0_c2_tables                           |     6 |    6 | OK
+ P0_visit_party_source_column           |     1 |    1 | OK
+ P0_student_dismissal_visit_id_nullable |     1 |    1 | OK
+(5 rows)
+
+ item | detail | detail2 
+------+--------+---------
+(0 rows)
+
+        check_name         | n 
+---------------------------+---
+ P2_student_dismissal_rows | 0
+(1 row)
+
+ blocker | id | state | other_method | has_visit 
+---------+----+-------+--------------+-----------
+(0 rows)
+
+ info | state | hold_disposition | n 
+------+-------+------------------+---
+(0 rows)
+
+            info             | n 
+-----------------------------+---
+ P5_dismissals_without_visit | 0
+(1 row)
+
+ info | session_id | school_id | school_date | status | dismissal_rows | active_students 
+------+------------+-----------+-------------+--------+----------------+-----------------
+(0 rows)
+
+     info      | size  
+---------------+-------
+ P6_table_size | 32 kB
+(1 row)
+
+ info | pid | state | xact_start | q 
+------+-----+-------+------------+---
+(0 rows)
+
+ info | tbl | conname | def 
+------+-----+---------+-----
+(0 rows)
+
+     info     | student_dismissal | audit_event | outbox_event | vehicle_visit | batch 
+--------------+-------------------+-------------+--------------+---------------+-------
+ P8_rowcounts |                 0 |           0 |            0 |             0 |     0
+(1 row)
+
+ROLLBACK
+-- write attempt inside the pre-apply tx must fail (read-only guard) --
+BEGIN
+ERROR:  cannot execute CREATE TABLE in a read-only transaction
+zz_x tables (want 0): 0
+-- apply #1 --
+apply1 ok
+-- apply #2 (idempotent) --
+psql:/tmp/mig0020-0ETtWv/0020_final.sql:12: NOTICE:  column "other_method" of relation "student_dismissal" already exists, skipping
+apply2 ok
+IDEMPOTENT: catalog identical after 2nd apply
+ddl-diff: 1a2,4
+ddl-diff: > student_dismissal_other_method_state CHECK (((other_method IS NULL) OR (state = 'dismissed_other_method'::text)))
+ddl-diff: > student_dismissal_other_method_unbound CHECK (((other_method IS NULL) OR (visit_id IS NULL)))
+ddl-diff: > student_dismissal_other_method_values CHECK (((other_method IS NULL) OR (other_method = ANY (ARRAY['bus'::text, 'walker'::text]))))
+ddl-diff: 28a32
+ddl-diff: > other_method:text:YES
+-- semantics (replica role = FK triggers off, ROLLBACK): ids are synthetic --
+SET
+BEGIN
+SAVEPOINT
+INSERT 0 1
+ok: bus on dismissed_other_method, no visit
+values CHECK rejects van => ERROR:  new row for relation "student_dismissal" violates check constraint "student_dismissal_other_method_values"
+state CHECK rejects other_method on expected => ERROR:  new row for relation "student_dismissal" violates check constraint "student_dismissal_other_method_state"
+unbound CHECK rejects other_method with visit_id => ERROR:  new row for relation "student_dismissal" violates check constraint "student_dismissal_other_method_unbound"
+mark-absent may keep visit_id (allowed) => ROLLBACK
+== PHASE 2 UPGRADE path: 211b90bc revision applied first (rg_mig0020_b_1796353048), then final revision
+211b90bc 0020 applied
+constraints after 211 rev: student_dismissal_other_method_state,student_dismissal_other_method_values
+-- final pre-apply on a 211-revision DB (P1 must show 2 constraints, no *_unbound) --
+ P1_constraint          | student_dismissal_other_method_state  | CHECK (((other_method IS NULL) OR (state = 'dismissed_other_method'::text)))
+ P1_constraint          | student_dismissal_other_method_values | CHECK (((other_method IS NULL) OR (other_method = ANY (ARRAY['bus'::text, 'walker'::text]))))
+ P1_other_method_column | other_method                          | text
+psql:/tmp/mig0020-0ETtWv/0020_final.sql:12: NOTICE:  column "other_method" of relation "student_dismissal" already exists, skipping
+final revision applied over 211 revision
+constraints now: student_dismissal_other_method_state,student_dismissal_other_method_unbound,student_dismissal_other_method_values
+== PHASE 3 FAIL LOUD: 211-revision DB holds a row other_method='bus' WITH visit_id (rg_mig0020_c_1796353048); final revision must fail and roll the WHOLE file back
+-- P3 on this DB must return the row --
+P3_violates_0020_check|eda6ea73-f7a4-4d04-931c-02160bb19e01|dismissed_other_method|bus|t
+apply final => psql:/tmp/mig0020-0ETtWv/0020_final.sql:12: NOTICE:  column "other_method" of relation "student_dismissal" already exists, skipping
+psql:/tmp/mig0020-0ETtWv/0020_final.sql:46: ERROR:  check constraint "student_dismissal_other_method_unbound" of relation "student_dismissal" is violated by some row
+constraints after failed apply: student_dismissal_other_method_state,student_dismissal_other_method_values (want values,state only: whole file rolled back)
+== PHASE 4 REVERSIBILITY (no down migration shipped; manual inverse tested on rg_mig0020_a_1796353048)
+manual inverse ok
+REVERSIBLE (manually): catalog identical to pre-0020; NOTE data in other_method is lost on column drop
+rg_mig0020 dbs left: 0
