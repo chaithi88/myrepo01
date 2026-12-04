@@ -270,3 +270,14 @@ Pass types **P1–P8** and enforcement points **E1–E18** are inventoried in `d
 Also for Coordinator to route (R4): whether the classroom record counts as the approved method-specific confirmation for PRD-009.1.
 
 | Evidence | `docs/architecture/P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md`; `evidence/handoffs/TASK-P2-131a-architect.md`; `packages/contracts` P2-131a validator block. |
+
+**P2-131a3 notes (Thu 2026-12-03 7:32 PM CT; authority t529u as reported by Coordinator; RCC P2-131r; contracts and docs only):**
+
+| # | Ruling |
+|---|--------|
+| R5 | **Reconciliation gaps closed by cancel, not by extending exit.** `POST /visits/{visitId}/cancel` (`rcc_operator`; source `detected\|needs_resolution\|queued\|assigned_to_batch\|loading`; closed `reasonCode` `all_students_non_car\|false_detection`, server-verified) and `POST /batches/{batchId}/discard` (`rcc_operator`; every member visit cancelled; new domain batch command `discard`, no new state). Exit still means a confirmed physical exit. Refuses with 409 `INVALID_STATE` + closed `details.blockers` when a student is held, committed, in a live reservation, handed over or staging. Never releases a student, clears holds, resolves cases or grants authority. No new error codes. |
+| R6 | `RECONCILIATION_INCOMPLETE` gains optional closed `details` (ids, states, versions, closed blocking codes; no PII). |
+| R7 | `SessionSnapshot.visits` = `Visit`, `batches` = `BatchRow`, both `additionalProperties:false`; no drift found by key. |
+| R8 | No student label on dismissal rows (Q-LBL1 OPEN; Q-ID1/Q-ID2 undecided). |
+
+**OPEN (fail-closed, asked of Chandra via Coordinator):** **Q-VC1** may staff cancel a visit whose students are still `expected` because the pickup was abandoned? Default: no. **Q-VC2** a `pickup_resolved` visit in a `held` batch (or a batch mixing cancelled and live visits) has no terminal path; default: session stays unclosable, `details` names it. **Q-LBL1** student label on dismissal rows; default: none. Evidence: `docs/architecture/P2-131a3_RECONCILIATION_GAPS.md`; `evidence/handoffs/TASK-P2-131a-architect.md` section 7; `packages/contracts` P2-131a3 validator block.
