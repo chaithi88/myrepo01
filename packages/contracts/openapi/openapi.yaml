@@ -5832,6 +5832,8 @@ paths:
           every bound student's dismissal is still `expected` (no staging).
 
         **Refuses (409 `INVALID_STATE`, `details.blockers`, closed codes)** if
+        the visit is a member of a batch in state `held` (`batch_held`,
+        P2-131a5; no `studentId` — it is a batch-level blocker), or if
         any bound student (union of `visit_student` and dismissals with this
         `visit_id`) has: `student_held` (state `held`), `physical_handoff_recorded`
         (`handed_over`), `release_committed` (state `release_authorized`, a
@@ -5849,8 +5851,13 @@ paths:
         refused, there is no partial unbind); or the visit-level blocker
         `not_disassociated` (reason `false_detection`). All applicable
         blockers are listed, ordered by code (as listed here) then `studentId`.
-        Nothing is written. A held student, a live reservation, a commit, a
-        handoff or staging in progress **always** blocks.
+        Nothing is written. A visit in a held batch (`batch_held`), a held
+        student, a live reservation, a commit, a handoff or staging in
+        progress **always** blocks. The whole cancel is refused; there is no
+        partial unbind. Cancel source states still include `assigned_to_batch`
+        and `loading`; the held *batch* is a side condition, so the refusal
+        is `INVALID_STATE` with blockers (not `INVALID_TRANSITION`, which is
+        only for a visit outside the source set).
 
         **Check order:** 400 / 413; 403 `CROSS_SCHOOL_DENIED`; 403
         `ROLE_DENIED`; 400 `IDEMPOTENCY_KEY_MISSING`; 409
@@ -5952,9 +5959,15 @@ paths:
         physical is claimed: there is no `physicalExitConfirmed` field.
 
         **Role:** `rcc_operator` only. **Body:** `{ expectedVersion }`.
-        **Source states:** `forming`, `locked`, `staging`, `loading`,
-        `release_ready`, `held`. `exit_authorized` / `clearing` / `closed` ->
-        409 `INVALID_TRANSITION` (use `/close`).
+        **Source states (P2-131a5):** `forming`, `locked`, `staging`,
+        `loading`, `release_ready`. `held` / `exit_authorized` / `clearing` /
+        `closed` -> 409 `INVALID_TRANSITION`. A `held` batch is not a discard
+        source: **Q-A1 / Q-VC2** fail-closed (no terminal path for a held
+        batch; the session stays unclosable; no force-close). `held` is the
+        batch's own state, so the refusal is `INVALID_TRANSITION`, the same
+        code already used for every other non-source state on this route
+        (discard has no `INVALID_STATE` / `details.blockers` pattern). Use
+        `/close` only from `clearing`.
 
         **Precondition:** every member visit is `cancelled` (or no members),
         else 409 `RECONCILIATION_INCOMPLETE` with `details.remainingVisits`.
@@ -7822,15 +7835,17 @@ components:
     VisitCancelBlockerCode:
       type: string
       description: |
-        P2-131a3 / P2-131a4. Closed enum. Student-level: student_held,
+        P2-131a3 / P2-131a4 / P2-131a5. Closed enum. Student-level: student_held,
         physical_handoff_recorded, release_committed, release_reservation_live,
         staging_in_progress, student_not_non_car, student_not_expected
         (false_detection; any bound student not still expected, including
         absent or dismissed_other_method; whole cancel refused, no partial
-        unbind; Security `6638d10b` condition 4.2). Visit-level (no studentId):
-        not_disassociated.
+        unbind; Security `6638d10b` condition 4.2). Visit- or batch-level (no
+        studentId): `batch_held` (the visit is a member of a batch in state
+        `held`; P2-131a5), `not_disassociated`.
       enum:
         - student_held
+        - batch_held
         - physical_handoff_recorded
         - release_committed
         - release_reservation_live
@@ -7869,16 +7884,24 @@ components:
     ReconciliationVisitBlockerCode:
       type: string
       description: |
-        P2-131a3. `exit_required`: visit is pickup_resolved (use POST /visits/{visitId}/exit).
-        `cancel_or_complete_required`: any earlier state (complete the pickup flow, or POST /visits/{visitId}/cancel
-        when it is cancellable).
-      enum: [exit_required, cancel_or_complete_required]
+        P2-131a3 / P2-131a5. `hold_resolution_required`: the visit is a member
+        of a `held` batch (Q-A1 / Q-VC2: cancel and exit are not offered;
+        takes precedence over the two codes below). `exit_required`: visit is
+        pickup_resolved and not in a held batch (use POST /visits/{visitId}/exit).
+        `cancel_or_complete_required`: any earlier state, not in a held batch
+        (complete the pickup flow, or POST /visits/{visitId}/cancel when it is
+        cancellable).
+      enum: [hold_resolution_required, exit_required, cancel_or_complete_required]
     ReconciliationBatchBlockerCode:
       type: string
       description: |
-        P2-131a3. `begin_clearing_required`: exit_authorized. `close_required`: clearing.
-        `discard_or_complete_required`: forming, locked, staging, loading, release_ready or held.
-      enum: [begin_clearing_required, close_required, discard_or_complete_required]
+        P2-131a3 / P2-131a5. `begin_clearing_required`: exit_authorized.
+        `close_required`: clearing. `discard_or_complete_required`: forming,
+        locked, staging, loading or release_ready (not held).
+        `hold_resolution_required`: batch is `held` (Q-A1 / Q-VC2: no terminal
+        path; discard and member cancel/exit are refused; the session stays
+        unclosable; no force-close).
+      enum: [begin_clearing_required, close_required, discard_or_complete_required, hold_resolution_required]
     ReconciliationIncompleteError:
       description: |
         P2-131a3 (additive, optional `details`). Body of 409

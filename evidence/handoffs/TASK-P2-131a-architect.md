@@ -106,7 +106,7 @@ Authority: Coordinator task 7:32 PM CT, based on RCC P2-131r (merged main `9d47b
 
 | Item | Ruling |
 |---|---|
-| (4) Blocking | **Add `POST /visits/{visitId}/cancel` and `POST /batches/{batchId}/discard`; do not extend exit.** Cancel: `rcc_operator`; sources `detected`, `needs_resolution`, `queued`, `assigned_to_batch`, `loading`; closed server-verified `reasonCode` (`all_students_non_car`, `false_detection`); 409 `INVALID_STATE` + `details.blockers` (closed codes + `studentId`) for held / committed / live reservation / handed over / staging / not non-car / not disassociated; check order and effects in the OpenAPI description; audit + outbox `visit.cancelled`. Discard: `rcc_operator`; sources `forming|locked|staging|loading|release_ready|held`; every member visit cancelled else 409 `RECONCILIATION_INCOMPLETE`; audit + outbox `batch.discarded`. No new error codes. |
+| (4) Blocking | **Add `POST /visits/{visitId}/cancel` and `POST /batches/{batchId}/discard`; do not extend exit.** Cancel: `rcc_operator`; sources `detected`, `needs_resolution`, `queued`, `assigned_to_batch`, `loading`; closed server-verified `reasonCode` (`all_students_non_car`, `false_detection`); 409 `INVALID_STATE` + `details.blockers` (closed codes + `studentId`) for held / committed / live reservation / handed over / staging / not non-car / not disassociated; check order and effects in the OpenAPI description; audit + outbox `visit.cancelled`. Discard: `rcc_operator`; sources `forming|locked|staging|loading|release_ready` (*P2-131a5: `held` is not a source, 409 `INVALID_TRANSITION` — see §12*); every member visit cancelled else 409 `RECONCILIATION_INCOMPLETE`; audit + outbox `batch.discarded`. No new error codes. |
 | (2) details | Done: `ReconciliationIncompleteError` with optional closed `details` (remaining visits and batches: id, state, version, closed blocking code). No PII. |
 | (3) freeze | Done: `SessionSnapshot.visits[]` = `Visit`, `batches[]` = `BatchRow`, closed. No key drift; 0 violations in 51 recorded snapshots (66 visits, 24 batches). |
 | (5) label | **OPEN (Q-LBL1); not added.** Q-ID1/Q-ID2 undecided. Only as-built name is `remainingStudents[].displayName` on the school_admin 409; not reused. |
@@ -121,7 +121,7 @@ None required for keys. Constraint: do not add keys to `visitService.toDto` or `
 
 ### 7.4 Backend P2-131c list (numbered)
 
-1. **Domain `batch.ts`:** add command `discard` -> `closed` from `forming|locked|staging|loading|release_ready|held`; reject from `exit_authorized|clearing|closed` with `INVALID_TRANSITION`; guard ctx `allMemberVisitsCancelled` (missing/false -> result code mapped to 409 `RECONCILIATION_INCOMPLETE`). Add unit tests (all source/target pairs). Do not change `vehicleVisit.ts` (cancel already exists; `pickup_resolved` stays non-cancellable).
+1. **Domain `batch.ts`:** add command `discard` -> `closed` from `forming|locked|staging|loading|release_ready` (*P2-131a5: `held` is **not** a source — superseded by §12; reject `held` with `INVALID_TRANSITION`*). Reject from `held|exit_authorized|clearing|closed` with `INVALID_TRANSITION`; guard ctx `allMemberVisitsCancelled` (missing/false -> result code mapped to 409 `RECONCILIATION_INCOMPLETE`). Add unit tests (all source/target pairs). Do not change `vehicleVisit.ts` (cancel already exists; `pickup_resolved` stays non-cancellable).
 2. **`POST /v1/visits/:visitId/cancel`** (`visitService.cancelVisit`), `RCC_OPS_ROLES`, body allowlist `{expectedVersion, reasonCode}`, check order exactly as OpenAPI, `Idempotency-Key` via `beginIdempotent`/`createIdempotentInTx`.
 3. **Blocker evaluation** (outside and again inside the transaction after `lockStudentRelease` in ascending `studentId`): bound students = `visit_student` ∪ `student_dismissal.visit_id = visit`. Per student emit every applicable code: `student_held` (`held`), `physical_handoff_recorded` (`handed_over`), `release_committed` (`release_authorized`, or dismissal `release_commit_id` non-null, or any `release_reservation` for `session_id`+`student_id` with `release_commit_id` non-null), `release_reservation_live` (same key, `release_commit_id IS NULL AND expires_at > transaction time`; a reservation with null `visit_id` still counts), `staging_in_progress` (`staging_requested|staging_acknowledged|ready_for_pickup`), `student_not_non_car` (reason `all_students_non_car` and state not `absent|dismissed_other_method`); visit-level `not_disassociated` for `false_detection` without a `visit_disassociation` row. `all_students_non_car` needs >= 1 bound student. Return all, ordered by enum order then `studentId`, as 409 `INVALID_STATE` with `details.blockers`; write nothing.
 4. **Cancel effects (one transaction):** CAS `UPDATE vehicle_visit … WHERE id AND school_id AND version AND state IN (source set)`; `changes===1` else 409 `STALE_VERSION` (or `INVALID_TRANSITION` if the state moved). For `false_detection` only: unbind each `expected` dismissal bound to the visit (`visit_id = NULL`, `version + 1`, CAS `changes===1`); never for `all_students_non_car`. Do not touch `batch_visit`, reservations, holds, cases, signals.
@@ -298,3 +298,47 @@ No new grants and no new deny rows. The `school_admin` / `revert_disposition` no
 ### OPEN remaining after this wave
 
 Q4 / PRD-009.1, Q-VC1, Q-VC2 / Q-A1, Q-LBL1, Q-A2/Q-C4, Q-A3, **Q-A15** (default ships; Chandra may narrow "any release"), **Q-C10** (pending; Q2 unchanged). Untouched: audit retention, custody, offline, old Q1/Q2/Q4, QR bypass, delegate-without-QR, SEC-004, RG-016, edge parity (Q-A9).
+
+## 12. P2-131a5 — held batch: no discard, no member-visit cancel (Thu 2026-12-03, 8:19 PM CST)
+
+**Authority:** Coordinator, 8:19 PM CT, folding RCC P2-131r round 3 (tip `ebeb001f`, built against `d3c97391`). Times are America/Chicago (CST). Q-A1 / Q-VC2 stay OPEN.
+
+### Ruling
+
+RCC does not offer discard of a held batch, or cancel of a visit inside a held batch, and shows `NOT_OFFERED`. That is **correct**. OpenAPI `discardBatch` had listed `held` as a source; that inconsistency is removed fail-closed. Handoff §10.3 item 4 already required cancel and exit not to be offered as a way out of a hold.
+
+| Topic | Verdict | Justification |
+|---|---|---|
+| Discard of a `held` batch | 409 `INVALID_TRANSITION`; `held` removed from source states | `held` is the batch's own state. This route already uses `INVALID_TRANSITION` for every other non-source state (`exit_authorized`, `clearing`, `closed`). Discard has no `INVALID_STATE` / blockers pattern. |
+| Cancel of a visit in a `held` batch | 409 `INVALID_STATE` / `batch_held`; nothing written; no partial unbind | Visit sources still include `assigned_to_batch` / `loading`, so this is a side condition (same pattern as `student_held`), not a source-state miss. |
+| Cancel of a visit with a held student | Already refused: 409 `INVALID_STATE` / `student_held` (OpenAPI `cancelVisit` blockers, P2-131a3) | Cited, unchanged. Both blockers are listed when both apply. |
+| RCC `NOT_OFFERED` for both | **Correct** | Matches the fail-closed contract. |
+| Q-A1 / Q-VC2 | **Stays OPEN** | No terminal path for a held batch; the session stays unclosable; no force-close. Details use `hold_resolution_required`. |
+
+### 12.1 Backend P2-131c2 delta (as-built `task/P2-131c2-cancel-discard` at `1d8d1ff4`, read-only)
+
+As-built **accepts** discard from `held`: `packages/domain/src/states/batch.ts` has `held: { resume_forming: 'forming', discard: 'closed' }` and `discard: 'closed'` on forming/locked/staging/loading/release_ready. `visitService.ts` cancel emits `student_held` for a bound held student but has **no** `batch_held` check, so a member visit in a held batch can be cancelled when its own students are all non-car and none is held.
+
+Exact guard changes (do not implement here):
+
+1. **Domain `packages/domain/src/states/batch.ts`:** remove `discard: 'closed'` from the `held` row. `held` stays `{ resume_forming: 'forming' }` only. `transition(..., 'discard')` from `held` must be `INVALID_TRANSITION`. Keep `discard: 'closed'` on `forming|locked|staging|loading|release_ready`. Keep the `allMemberVisitsCancelled` ctx guard. Unit-test: every source/target pair, including `held` + `discard` → `INVALID_TRANSITION` even when `allMemberVisitsCancelled` is true.
+2. **`discardBatch` (`batchService.ts`):** after the batch is loaded, if `state === 'held'`, 409 `INVALID_TRANSITION` (check-order: with the other `INVALID_TRANSITION` source-state refusals, before `RECONCILIATION_INCOMPLETE`). Write nothing. No audit, no outbox. The batch stays `held`; holds on students are unchanged. Do not add a blockers body on this route.
+3. **`cancelVisit` (`visitService.ts`):** when the visit has a `batch_id` and that batch's state is `held`, add `{ code: 'batch_held' }` (no `studentId`) to the blocker list. Keep existing `student_held` (and the rest). If any blocker is present, 409 `INVALID_STATE` with all applicable blockers (enum order then `studentId`), write nothing, no partial unbind, no audit/outbox. A visit that is not in a batch is unchanged.
+4. **Session close `RECONCILIATION_INCOMPLETE.details`:** a remaining batch in state `held` uses `blockingCode: hold_resolution_required` (not `discard_or_complete_required`). A remaining visit whose batch is `held` uses `hold_resolution_required` (takes precedence over `exit_required` / `cancel_or_complete_required`). No force-close.
+5. **Tests** (three drivers + TCP pg): discard of a `held` batch, with every member already `cancelled`, is 409 `INVALID_TRANSITION`, zero writes, batch still `held`; discard from `forming` (all members cancelled) still 200; cancel of an `assigned_to_batch` or `loading` visit in a `held` batch (all bound students absent/bus/walker, none held) is 409 `INVALID_STATE` / `batch_held`, binding and visit unchanged; cancel with both a held student and a held batch lists `student_held` then `batch_held`; unbatched cancel unchanged; session close with a held batch is 409 `RECONCILIATION_INCOMPLETE` with `hold_resolution_required` on the batch and on member visits; reopen does not discard or cancel.
+
+### 12.2 QA delta
+
+1. Contract: `POST /v1/batches/{batchId}/discard` against a `held` batch is 409 `INVALID_TRANSITION` (even when every member visit is `cancelled`); 0 writes; hold unchanged. Happy-path discard from the remaining source states is unchanged.
+2. `POST /v1/visits/{visitId}/cancel` against a visit in a `held` batch is 409 `INVALID_STATE` with `batch_held` (and `student_held` when a bound student is held); 0 writes; no partial unbind. Unbatched and non-held-batch cancels are unchanged, including existing `student_held` refusals.
+3. RCC: `NOT_OFFERED` for discard of a held batch and for cancel (and exit) of a visit inside a held batch is the correct client behaviour (round 3 `ebeb001f`). Do not treat a 409 on those actions as an RCC defect.
+4. Session close with a held batch stays unclosable (`RECONCILIATION_INCOMPLETE`); details use `hold_resolution_required`; no force-close. Q-A1 remains OPEN.
+5. Access-matrix S1: grants unchanged in role (`rcc_operator` only). Notes on the two yes rows record the held refusals (separate matrix commit, flagged for Security).
+
+### 12.3 Access-matrix / Security plan
+
+Matrix notes only (no new grants or denials) in the separate matrix commit. Security plan `P2-131s-recheck-plan.md` S4-BATCH-HOLD and the facts block still say discard from `held` is contractually allowed when every member is cancelled — that is stale after this wave; Architect did not edit Security's plan. Retarget the oracle: discard from `held` is 409 `INVALID_TRANSITION`; cancel of a member visit is 409 `INVALID_STATE` / `batch_held`.
+
+### OPEN remaining after this wave
+
+Q4 / PRD-009.1, Q-VC1, **Q-VC2 / Q-A1** (still OPEN; this wave only tightens the fail-closed default), Q-LBL1, Q-A2/Q-C4, Q-A3, Q-A15, Q-C10. Untouched: audit retention, custody, offline, old Q1/Q2/Q4, QR bypass, delegate-without-QR, SEC-004, RG-016, edge parity (Q-A9).

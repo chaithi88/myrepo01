@@ -7,7 +7,7 @@ import type {
 } from './types';
 import { parentViewDismissalLabel, suggestsEnhancedMode } from '../lib/dismissalLabels';
 import { broadFromDismissal } from '../lib/pickupOutcome';
-import { childDisposition } from '../lib/dispositionStatus';
+import { childDisposition, pickDispositionSource } from '../lib/dispositionStatus';
 
 function mapMethod(raw: string | null): PickupMethod {
   if (!raw) return 'none';
@@ -57,11 +57,13 @@ export function mapParentTodayToSnapshot(
       dismissalState,
       dismissalLabel: parentViewDismissalLabel(dismissalState),
       // P2-131p: additive, read-only; built only from state + otherMethod (extra payload keys are never copied).
-      disposition: childDisposition({
-        relationshipStatus: c.relationshipStatus,
-        dismissalState,
-        otherMethod: c.otherMethod,
-      }),
+      disposition: childDisposition(
+        pickDispositionSource({
+          relationshipStatus: c.relationshipStatus,
+          dismissalState,
+          otherMethod: c.otherMethod,
+        }),
+      ),
       delegationChip:
         c.relationshipStatus === 'pending-school-approval' ? 'pending-school-approval' : null,
     };

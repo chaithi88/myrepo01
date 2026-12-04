@@ -3095,7 +3095,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   const badFx = (n, f) => { if (sch(n)(fx(f))) throw new Error(`${f} must be rejected by ${n}`); };
   const CANCEL = '/visits/{visitId}/cancel';
   const DISCARD = '/batches/{batchId}/discard';
-  const BLOCKERS = ['student_held', 'physical_handoff_recorded', 'release_committed', 'release_reservation_live', 'staging_in_progress', 'student_not_non_car', 'student_not_expected', 'not_disassociated'];
+  const BLOCKERS = ['student_held', 'batch_held', 'physical_handoff_recorded', 'release_committed', 'release_reservation_live', 'staging_in_progress', 'student_not_non_car', 'student_not_expected', 'not_disassociated'];
   const KNOWN_CODES = new Set(['VALIDATION', 'ROLE_DENIED', 'CROSS_SCHOOL_DENIED', 'VISIT_NOT_FOUND', 'BATCH_NOT_FOUND', 'SESSION_CLOSED', 'SESSION_NOT_ACTIVE', 'VERSION_CONFLICT', 'STALE_VERSION', 'INVALID_TRANSITION', 'INVALID_STATE', 'RECONCILIATION_INCOMPLETE', 'IDEMPOTENCY_KEY_REUSE', 'IDEMPOTENCY_KEY_MISSING', 'VISIT_DISASSOCIATED', 'BATCH_UNRESOLVED', 'EXIT_NOT_CONFIRMED', 'DISPOSITION_INCOMPLETE', 'HELD_STAFF_REQUIRED', 'ACKNOWLEDGEMENT_INCOMPLETE', 'IDEMPOTENCY_CONFLICT', 'VERSION_REQUIRED', 'ALREADY_CLOSED']);
 
   run('two operations (cancel, discard): rcc_operator, Idempotency-Key, school scope, strict bodies, cite P2-131a3', () => {
@@ -3158,7 +3158,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     okFx('BatchTransitionResponse', 'batch-transition.discarded.response.json');
     if (fx('batch-transition.discarded.response.json').state !== 'closed') throw new Error('state');
     const d = flat(doc.paths[DISCARD].post.description);
-    for (const k of ['`forming`, `locked`, `staging`, `loading`, `release_ready`, `held`', '`exit_authorized` / `clearing` / `closed` -> 409 `INVALID_TRANSITION`', 'every member visit is `cancelled`', 'details.remainingVisits', 'no `physicalExitConfirmed`']) if (!d.includes(k)) throw new Error(`discard doc: ${k}`);
+    for (const k of ['`forming`, `locked`, `staging`, `loading`, `release_ready`', '`held` / `exit_authorized` / `clearing` / `closed` -> 409 `INVALID_TRANSITION`', 'every member visit is `cancelled`', 'details.remainingVisits', 'no `physicalExitConfirmed`']) if (!d.includes(k)) throw new Error(`discard doc: ${k}`);
     const dom = readFileSync(join(repo, 'packages', 'domain', 'src', 'states', 'batch.ts'), 'utf8');
     if (/discard/.test(dom)) throw new Error('domain already has discard; update the Backend delta in the handoff');
   });
@@ -3366,7 +3366,7 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
 
   run('Security 6638d10b: student_not_expected refuses the whole false_detection cancel; close is driven by student_dismissal; discard re-checks in-tx', () => {
     const enumv = doc.components.schemas.VisitCancelBlockerCode.enum;
-    if (JSON.stringify(enumv) !== JSON.stringify(['student_held', 'physical_handoff_recorded', 'release_committed', 'release_reservation_live', 'staging_in_progress', 'student_not_non_car', 'student_not_expected', 'not_disassociated'])) throw new Error('enum order');
+    if (JSON.stringify(enumv) !== JSON.stringify(['student_held', 'batch_held', 'physical_handoff_recorded', 'release_committed', 'release_reservation_live', 'staging_in_progress', 'student_not_non_car', 'student_not_expected', 'not_disassociated'])) throw new Error('enum order');
     const c = flat(doc.paths['/visits/{visitId}/cancel'].post.description);
     for (const k of ['student_not_expected', 'no partial unbind', '6638d10b', 'historical', 'student_dismissal']) if (!c.includes(k)) throw new Error(`cancel: ${k}`);
     const close = flat(doc.paths['/sessions/{sessionId}/close'].post.description);
@@ -3478,6 +3478,70 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
     for (const k of ['Q-A12', 'Q-A13', 'Q-A14', 'Q-A15', 'INV-REVERT-1', 'Q-C10 pending', 'POST /v1/dismissals/{id}/revert']) if (!design.includes(k)) throw new Error(`design: ${k}`);
     const ho = readFileSync(join(repo, 'evidence', 'handoffs', 'TASK-P2-131a-architect.md'), 'utf8');
     for (const k of ['## 11.', 'Q-A12', 'Q-A15', 'INV-REVERT-1', 'Q-C10 pending']) if (!ho.includes(k)) throw new Error(`handoff: ${k}`);
+  });
+}
+
+// P2-131a5: held batch is not discardable; cancel of a visit in a held batch is refused.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const repo = join(root, '..', '..');
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-131a5 ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-131a5 ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const sch = (n) => {
+    const v = ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`);
+    if (!v) throw new Error(`schema ${n} not registered`);
+    return v;
+  };
+  const fx = (f) => loadJson(join(dir, f));
+  const okFx = (n, f) => { if (!sch(n)(fx(f))) throw new Error(`${f}: ${ajv.errorsText(sch(n).errors)}`); };
+  const discard = flat(doc.paths['/batches/{batchId}/discard'].post.description);
+  const cancel = flat(doc.paths['/visits/{visitId}/cancel'].post.description);
+
+  run('discardBatch: held is not a source state; 409 INVALID_TRANSITION', () => {
+    if (discard.includes('`release_ready`, `held`') || discard.includes('`release_ready`,\n        `held`')) throw new Error('held must not remain in the source list');
+    for (const k of ['P2-131a5', '`forming`, `locked`, `staging`, `loading`, `release_ready`', '`held` / `exit_authorized` / `clearing` / `closed` -> 409 `INVALID_TRANSITION`', 'Q-A1 / Q-VC2', 'no terminal path', 'unclosable', 'no force-close']) if (!discard.includes(k)) throw new Error(k);
+    okFx('ErrorBody', 'batch-discard-held.invalid-transition.error.json');
+    const e = fx('batch-discard-held.invalid-transition.error.json');
+    if (e.code !== 'INVALID_TRANSITION') throw new Error('code');
+  });
+
+  run('cancelVisit: batch_held blocks a visit in a held batch; student_held already blocks a held student; nothing written; no partial unbind', () => {
+    const enumv = doc.components.schemas.VisitCancelBlockerCode.enum;
+    const want = ['student_held', 'batch_held', 'physical_handoff_recorded', 'release_committed', 'release_reservation_live', 'staging_in_progress', 'student_not_non_car', 'student_not_expected', 'not_disassociated'];
+    if (JSON.stringify(enumv) !== JSON.stringify(want)) throw new Error(`enum ${enumv}`);
+    for (const k of ['batch_held', 'student_held', 'no partial unbind', 'assigned_to_batch', 'INVALID_STATE']) if (!cancel.includes(k)) throw new Error(k);
+    okFx('VisitCancelBlockedError', 'visit-cancel-blocked.batch-held.error.json');
+    okFx('VisitCancelBlockedError', 'visit-cancel-blocked.batch-held-and-student-held.error.json');
+    okFx('VisitCancelBlockedError', 'visit-cancel-blocked.error.json');
+    if (fx('visit-cancel-blocked.batch-held.error.json').details.blockers[0].code !== 'batch_held') throw new Error('batch_held fixture');
+    const both = fx('visit-cancel-blocked.batch-held-and-student-held.error.json').details.blockers.map((b) => b.code);
+    if (JSON.stringify(both) !== JSON.stringify(['student_held', 'batch_held'])) throw new Error('combined order');
+  });
+
+  run('Q-A1 stays OPEN; RCC NOT_OFFERED is correct; recon details do not tell staff to discard a held batch', () => {
+    const batchEnum = doc.components.schemas.ReconciliationBatchBlockerCode.enum;
+    if (JSON.stringify(batchEnum) !== JSON.stringify(['begin_clearing_required', 'close_required', 'discard_or_complete_required', 'hold_resolution_required'])) throw new Error(`batch enum ${batchEnum}`);
+    const visitEnum = doc.components.schemas.ReconciliationVisitBlockerCode.enum;
+    if (JSON.stringify(visitEnum) !== JSON.stringify(['hold_resolution_required', 'exit_required', 'cancel_or_complete_required'])) throw new Error(`visit enum ${visitEnum}`);
+    const bdesc = flat(doc.components.schemas.ReconciliationBatchBlockerCode.description);
+    if (!bdesc.includes('not held') || !bdesc.includes('hold_resolution_required')) throw new Error('batch desc');
+    okFx('ReconciliationIncompleteError', 'reconciliation-incomplete.held-batch.error.json');
+    okFx('ErrorBody', 'reconciliation-incomplete.held-batch.error.json');
+    const d = fx('reconciliation-incomplete.held-batch.error.json').details;
+    if (d.remainingBatches[0].blockingCode !== 'hold_resolution_required' || d.remainingVisits[0].blockingCode !== 'hold_resolution_required') throw new Error('fixture codes');
+    if (d.remainingCount !== 2) throw new Error('count');
+    const design = readFileSync(join(repo, 'docs', 'architecture', 'P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md'), 'utf8');
+    for (const k of ['P2-131a5', 'Q-A1', 'NOT_OFFERED', 'INVALID_TRANSITION', 'batch_held', 'hold_resolution_required']) if (!design.includes(k)) throw new Error(`design: ${k}`);
+    const gaps = readFileSync(join(repo, 'docs', 'architecture', 'P2-131a3_RECONCILIATION_GAPS.md'), 'utf8');
+    if (gaps.includes('source `forming|locked|staging|loading|release_ready|held`')) throw new Error('gaps still lists held as a discard source');
+    const adr = readFileSync(join(repo, 'docs', 'architecture', 'DECISIONS.md'), 'utf8');
+    if (!adr.includes('P2-131a5 notes')) throw new Error('ADR notes');
+    const ho = readFileSync(join(repo, 'evidence', 'handoffs', 'TASK-P2-131a-architect.md'), 'utf8');
+    for (const k of ['## 12.', 'P2-131a5', 'NOT_OFFERED', 'batch_held', 'INVALID_TRANSITION']) if (!ho.includes(k)) throw new Error(`handoff: ${k}`);
+    const audit = readFileSync(join(repo, 'packages', 'contracts', 'audit', 'audit-events.p2-131a3.json'), 'utf8');
+    if (audit.includes('release_ready|held -> closed')) throw new Error('audit still allows held -> discarded');
   });
 }
 
