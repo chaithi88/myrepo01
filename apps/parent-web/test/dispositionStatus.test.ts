@@ -1,7 +1,7 @@
 /**
  * TASK-P2-131p — read-only classroom disposition status (ADR-014 / P2-131a), built against main's
- * contract fixtures (parent-today-child.{bus,absent}.response.json). No walker fixture exists on main
- * for ParentTodayChild, so the walker case is derived from the bus fixture (noted in the handoff).
+ * contract fixtures parent-today-child.{absent,bus,walker,reverted-expected}.response.json.
+ * The walker fixture landed in P2-131a2 (3fb49100). Reverted-expected is P2-131a4 (§10.4 / §11.4).
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -47,15 +47,18 @@ describe('disposition from contract fixtures', () => {
     assert.equal(c.broadStatus, 'other_method');
     assert.equal(c.dismissalLabel, 'Other method');
   });
-  it('walker (derived from the bus fixture) → Walker', () => {
-    const c = snap({ ...load('parent-today-child.bus.response.json'), pickupMethod: 'walker', otherMethod: 'walker' });
-    assert.equal(c.disposition?.kind, 'walker');
-    assert.equal(c.disposition?.label, 'Walker (recorded by school; not a vehicle pickup)');
+  it('official walker fixture (P2-131a2 / 3fb49100) → Walker; existing labels unchanged', () => {
+    const c = snap(load('parent-today-child.walker.response.json'));
+    assert.deepEqual(c.disposition, { kind: 'walker', label: 'Walker (recorded by school; not a vehicle pickup)' });
+    assert.equal(c.broadStatus, 'other_method');
     assert.equal(c.dismissalLabel, 'Other method');
+    assert.equal(c.pickupMethod, 'walker');
   });
   it('every parent-today-child response fixture on main maps without throwing', () => {
     const files = readdirSync(FIX).filter((f) => f.startsWith('parent-today-child.') && f.endsWith('.response.json'));
-    assert.ok(files.length >= 2);
+    assert.ok(files.includes('parent-today-child.walker.response.json'));
+    assert.ok(files.includes('parent-today-child.reverted-expected.response.json'));
+    assert.ok(files.length >= 4);
     for (const f of files) assert.doesNotThrow(() => snap(load(f)), f);
   });
 });
