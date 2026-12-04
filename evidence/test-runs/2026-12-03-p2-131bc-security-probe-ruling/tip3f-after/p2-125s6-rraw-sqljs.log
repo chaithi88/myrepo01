@@ -1,0 +1,41 @@
+# RUN 2026-12-03 20:54:02 CST probe=tests/security/p2-125s6/p2-125s6-rraw.test.mts driver=sqljs expect=fixed target=3f1c8781 root=/workspace/rideguard-wt-security-p2131bc-mutant/services/cloud-api
+RRAW[sqljs/fixed] RRAW pin tip=7c1920f9 sites=36
+RRAW[sqljs/fixed] opened sqljs root=/workspace/rideguard-wt-security-p2131bc-mutant/services/cloud-api
+RRAW[sqljs/fixed] S writers=["util/auditEvent.ts:89:audit_event","util/rawAudit.ts:210:audit_event","util/rawAudit.ts:230:outbox_event","util/rawAudit.ts:248:outbox_event"] rawAuditCalls=25 rawOutboxCalls=11 callSites=services/authorizationProtocolService.ts:388 services/authorizationProtocolService.ts:1095 services/batchService.ts:684 services/batchService.ts:821 services/batchService.ts:1002 services/batchService.ts:1193 services/batchService.ts:836 services/batchService.ts:1023 services/batchService.ts:1213 services/dismissalService.ts:164 services/dismissalService.ts:1007 services/dismissalService.ts:1193 services/dismissalService.ts:1335 services/dismissalService.ts:1576 services/dismissalService.ts:1215 services/dismissalService.ts:1357 services/dismissalService.ts:1598 services/exceptionsService.ts:1097 services/exceptionsService.ts:1636 services/exceptionsService.ts:1877 services/exceptionsService.ts:2088 services/exceptionsService.ts:2632 services/exceptionsService.ts:2661 services/guardianArrivalService.ts:207 services/guardianArrivalService.ts:426 services/pickupPlanService.ts:297 services/sessionService.ts:89 services/sessionService.ts:702 services/sessionService.ts:888 services/sessionService.ts:1018 services/verificationService.ts:114 services/visitService.ts:729 services/visitService.ts:971 services/visitService.ts:1327 services/visitService.ts:992 services/visitService.ts:1350
+RRAW[sqljs/fixed] S 0 unguarded raw audit_event/outbox_event writers outside util/rawAudit.ts + util/auditEvent.ts (0: ) => PASS 
+RRAW[sqljs/fixed] S sites=36 (audit 25, outbox 11) added=[] removed=[]
+RRAW[sqljs/fixed] S raw writer call-site KEY SET == the reviewed 7c1920f9 pin (25 audit + 11 outbox; added=[] removed=[]) => PASS 
+RRAW[sqljs/fixed] S every insertRaw*Event call passes db as first argument, so none escapes the pinned set (36 calls vs 36 pinned-form) => PASS 
+RRAW[sqljs/fixed] S no UPDATE/DELETE/REPLACE/TRUNCATE of audit_event or outbox_event anywhere in src outside util/rawAudit.ts + util/auditEvent.ts (0: ) => PASS 
+RRAW[sqljs/fixed] S RTC audit uses snapshotReturnToClassBefore and no JSON.stringify(row) remains in dismissalService.ts => PASS 
+RRAW[sqljs/fixed] K AU=26 core=23 exempt=guardianUserId,guardian_user_id,permissions
+RRAW[sqljs/fixed] K AU catalog 26 keys incl. guardianUserId/guardian_user_id/permissions (26) => PASS 
+RRAW[sqljs/fixed] K core = 26 minus exactly {guardianUserId, guardian_user_id, permissions} = 23 (23; exempt=guardianUserId,guardian_user_id,permissions) => PASS 
+RRAW[sqljs/fixed] K2 bad=0 
+RRAW[sqljs/fixed] K2 pin == Architect catalog(s) for 7c1920f9 (16 action/column keys: dismissal.marked_absent, dismissal.dismissed_other_method, visit.exited, batch.clearing_started, batch.closed, visit.cancelled, batch.discarded, dismissal.disposition_reverted; + session.started.rosterRowsProvisioned) (0) => PASS 
+RRAW[sqljs/fixed] D cases=115 bad=0 
+RRAW[sqljs/fixed] D all 115 forbidden-key cases rejected (ForbiddenCoreAuditPayloadError, constant message, 0 rows incl. a legal row earlier in the same tx) bad=0 => PASS 
+RRAW[sqljs/fixed] D legal guardian_user_id / guardianUserId / permissions accepted (audit +1, outbox +1; errs none/none) => PASS 
+RRAW[sqljs/fixed] D info: near-miss keys (emailAddress/phoneNumber/contactEmail) ACCEPTED (+2); forbidden key inside a JSON string nested in an object value ACCEPTED (+2); non-JSON raw string state accepted (+2)
+RRAW[sqljs/fixed] A assertNoForbiddenAuditPayload refuses guardianUserId, guardian_user_id, permissions (nested too) => PASS 
+▶ P2-125s6 R-RAW-1/2 [sqljs/fixed]
+  ✔ S static routing (22.698184ms)
+  ✔ K key sets (AU 26 vs core 23) (0.257223ms)
+  ✔ K2 (P2-131bc) the R-RAW-2 emitter pin for the 5 new actions equals the Architect catalog exactly (no extra allowed key) (0.720388ms)
+  ✔ D dynamic denylist: 23 keys x 4 shapes (audit) + nested (outbox), fail closed, no echo (27.858501ms)
+  ✔ A AU-1/2/3 runtime guard keeps the full 26 (refuses guardianUserId / permissions) (0.310226ms)
+RRAW[sqljs/fixed] L flows: arrival 200/ok | reserve 200/ok | commit 200/ok | verify 201/ok | handoff 200/ok | rtc 200/ok | resD 200/ok | commitD 200/ok
+RRAW[sqljs/fixed] L actions seen {"s6_probe":7,"create_session":1,"session.started":1,"guardian_arrival_confirm":1,"release.reserve":2,"release.commit":2,"driver_verification.recorded":1,"dismissal.release_authorized":1,"dismissal_return_to_class":1,"visit_party.qr_validate_record":1}; object-shaped actions without any pin (AU catalog writers or others): s6_probe,dismissal.release_authorized
+RRAW[sqljs/fixed] R-RAW-2 live: every object-shaped before/after of a pinned raw emitter uses only its pinned keys (violations=0); no product test compares live emitter keys to RAW_AUDIT_EMITTER_ALLOWED_KEYS => PASS 
+RRAW[sqljs/fixed] BAD(0)=[]
+  ✔ L live emitter key sets vs the R-RAW-2 pin (48.182124ms)
+✔ P2-125s6 R-RAW-1/2 [sqljs/fixed] (216.011345ms)
+ℹ tests 6
+ℹ suites 1
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 419.310085
+# EXIT 0 2026-12-03 20:54:03 CST

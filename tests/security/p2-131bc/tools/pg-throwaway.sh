@@ -25,7 +25,7 @@ down)
   set -a; . "$BASE/env"; set +a
   { echo "rg_ DBs at teardown: $(PGPASSWORD="$(cat $BASE/pw)" "$BASE/native/bin/psql" -h 127.0.0.1 -p $PORT -U rgsec -d postgres -Atc "select count(*) from pg_database where datname like 'rg\_%'")"; } | tee "$EV/pg-teardown.log"
   "$BASE/native/bin/pg_ctl" -D "$BASE/cluster" -m fast -w stop || true
-  { echo "40P01 count in server log: $(grep -c 40P01 "$BASE/pg.log" || true)"; grep -ci deadlock "$BASE/pg.log" | sed 's/^/deadlock lines: /'; } | tee -a "$EV/pg-teardown.log"
+  { echo "40P01 count in server log: $(grep -c 40P01 "$BASE/pg.log" || true)"; (grep -ci deadlock "$BASE/pg.log" || true) | sed 's/^/deadlock lines: /'; } | tee -a "$EV/pg-teardown.log"
   sed -E 's#(postgresql://[^:]+:)[^@]+@#\1***@#g' "$BASE/pg.log" > "$EV/pg-server.log" 2>/dev/null || true
   ( cd "$SRC" && find . -type f -print0 | sort -z | xargs -0 sha256sum ) > "$EV/source-manifest-after.sha256"
   cmp "$EV/source-manifest-before.sha256" "$EV/source-manifest-after.sha256" && echo "source manifest UNCHANGED" | tee -a "$EV/pg-teardown.log"
