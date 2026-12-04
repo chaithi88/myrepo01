@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VisitCancelled payload",
+  "description": "P2-131a3 (ADR-014). rcc_operator cancelled a visit that is not a live pickup; reason verified by the server (closed enum). Never releases a student, clears holds, resolves cases, grants authority or touches a reservation.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "sessionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "schoolId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tenantId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "actorId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "auditId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "expectedVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 2
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "actorRole": {
+      "type": "string",
+      "const": "rcc_operator"
+    },
+    "fromState": {
+      "enum": [
+        "detected",
+        "needs_resolution",
+        "queued",
+        "assigned_to_batch",
+        "loading"
+      ]
+    },
+    "toState": {
+      "const": "cancelled"
+    },
+    "reasonCode": {
+      "enum": [
+        "all_students_non_car",
+        "false_detection"
+      ]
+    },
+    "releasesStudent": {
+      "type": "boolean",
+      "const": false
+    },
+    "clearsHolds": {
+      "type": "boolean",
+      "const": false
+    },
+    "resolvesCases": {
+      "type": "boolean",
+      "const": false
+    },
+    "grantsGuardianAuthority": {
+      "type": "boolean",
+      "const": false
+    },
+    "writesSignalState": {
+      "type": "boolean",
+      "const": false
+    },
+    "visitId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "batchId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "studentCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "unboundDismissalCount": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "sessionId",
+    "schoolId",
+    "tenantId",
+    "actorId",
+    "actorRole",
+    "auditId",
+    "expectedVersion",
+    "version",
+    "occurredAt",
+    "fromState",
+    "toState",
+    "reasonCode",
+    "releasesStudent",
+    "clearsHolds",
+    "resolvesCases",
+    "grantsGuardianAuthority",
+    "writesSignalState",
+    "visitId",
+    "batchId",
+    "studentCount",
+    "unboundDismissalCount"
+  ]
+}

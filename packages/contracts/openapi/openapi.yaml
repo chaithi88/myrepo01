@@ -165,7 +165,10 @@ paths:
         same closure report. P2-131a only makes them reachable through product
         APIs: roster provisioning at start, classroom `mark-absent` /
         `dismiss-other-method`, `POST /visits/{visitId}/exit`, and
-        `POST /batches/{batchId}/begin-clearing` + `/close`. Reopen never
+        `POST /batches/{batchId}/begin-clearing` + `/close`. **P2-131a3** adds
+        `POST /visits/{visitId}/cancel` and `POST /batches/{batchId}/discard`
+        so a visit with no batch (or a batch that can never exit) can reach a
+        terminal state. Reopen never
         reverts or re-provisions a disposition, visit or batch.
 
         **P2-041 / RG-016 A2 contract** (not a cloud-api change). Specs/18
@@ -267,6 +270,11 @@ paths:
             listing every remaining student). Every other 409 code uses the plain
             `ErrorBody`, unchanged. `HELD_STAFF_REQUIRED` is unchanged and is
             evaluated only after completeness passes (no non-terminal dismissal left).
+
+            **P2-131a3 (additive):** `RECONCILIATION_INCOMPLETE` may carry optional
+            `details` (`ReconciliationIncompleteError`): every remaining visit and
+            batch with id, state, version and a closed blocking reason code. Ids and
+            codes only; no PII. A server without `details` still conforms.
           content:
             application/json:
               schema:
@@ -275,7 +283,8 @@ paths:
                   - allOf:
                       - $ref: '#/components/schemas/ErrorBody'
                       - properties:
-                          code: { not: { const: DISPOSITION_INCOMPLETE } }
+                          code: { not: { enum: [DISPOSITION_INCOMPLETE, RECONCILIATION_INCOMPLETE] } }
+                  - $ref: '#/components/schemas/ReconciliationIncompleteError'
         '422':
           description: |
             `VALIDATION`, including `reasonForRemainingOpen` or `nextFollowUp`
@@ -5504,6 +5513,10 @@ paths:
         `exited`. **Role:** `rcc_operator` (`RCC_OPS_ROLES`); all others 403
         `ROLE_DENIED`.
 
+        **P2-131a3:** exit is **not** extended to unbatched visits (it needs a
+        physical exit and an `exit_authorized` / `clearing` batch). A visit that
+        will never exit reaches `cancelled` through `POST /visits/{visitId}/cancel`.
+
         **Body:** `{ expectedVersion, physicalExitConfirmed }` (allowlist).
         `physicalExitConfirmed: false` -> 400 `EXIT_NOT_CONFIRMED`; missing or
         non-boolean -> 422 `VALIDATION`.
@@ -5560,6 +5573,212 @@ paths:
             `SESSION_CLOSED`, `SESSION_NOT_ACTIVE`, `VERSION_CONFLICT`,
             `INVALID_TRANSITION`, `INVALID_STATE`, `BATCH_UNRESOLVED`,
             `STALE_VERSION`, `IDEMPOTENCY_KEY_REUSE`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          description: '`VALIDATION`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /visits/{visitId}/cancel:
+    post:
+      operationId: cancelVisit
+      summary: Cancel a visit that is not a live pickup (server-verified reason; never a release)
+      description: |
+        **P2-131a3 (t529u, Thu 2026-12-03 6:49 PM CT, as reported by
+        Coordinator; ADR-014; (b) NEW ahead of Backend).** Closes the
+        reconciliation gap found by RCC P2-131r: a visit with no batch, or in an
+        unresolved batch, cannot reach `exited` and had no cancel route, so a
+        session holding one could not close. Domain `cancel` already exists
+        (no domain change): `detected`, `needs_resolution`, `queued`,
+        `assigned_to_batch`, `loading` -> `cancelled`. `pickup_resolved` is
+        **not** cancellable (use `POST /visits/{visitId}/exit`).
+
+        **Role:** `rcc_operator` (`RCC_OPS_ROLES`, same as visit exit); all
+        others 403 `ROLE_DENIED`.
+
+        **Body:** `{ expectedVersion, reasonCode }` (strict allowlist; no free
+        text). `reasonCode` is a **closed enum** and is *verified by the
+        server*, never trusted:
+        - `all_students_non_car`: the visit has at least one bound student and
+          every bound student's dismissal is `absent` or
+          `dismissed_other_method` (the visit has no car student left; the
+          student dispositions are the authority).
+        - `false_detection`: the visit has a recorded disassociation (existing
+          approved false-observation workflow, `Visit.disassociated: true`) and
+          every bound student's dismissal is still `expected` (no staging).
+
+        **Refuses (409 `INVALID_STATE`, `details.blockers`, closed codes)** if
+        any bound student (union of `visit_student` and dismissals with this
+        `visit_id`) has: `student_held` (state `held`), `physical_handoff_recorded`
+        (`handed_over`), `release_committed` (state `release_authorized`, a
+        non-null dismissal `release_commit_id`, or any reservation for this
+        student in this session with a non-null `release_commit_id`),
+        `release_reservation_live` (any reservation for this student in this
+        session with a null `release_commit_id` and `expires_at` after the
+        transaction time), `staging_in_progress`
+        (`staging_requested`, `staging_acknowledged` or `ready_for_pickup`),
+        or `student_not_non_car` (reason `all_students_non_car` and a student
+        is not `absent`/`dismissed_other_method`); or the visit-level blocker
+        `not_disassociated` (reason `false_detection`). All applicable
+        blockers are listed, ordered by code (as listed here) then `studentId`.
+        Nothing is written. A held student, a live reservation, a commit, a
+        handoff or staging in progress **always** blocks.
+
+        **Check order:** 400 / 413; 403 `CROSS_SCHOOL_DENIED`; 403
+        `ROLE_DENIED`; 400 `IDEMPOTENCY_KEY_MISSING`; 409
+        `IDEMPOTENCY_KEY_REUSE` / stored replay; 422 `VALIDATION` (unknown key,
+        `reasonCode` outside the enum, `expectedVersion`); 404
+        `VISIT_NOT_FOUND`; 409 `SESSION_CLOSED` / `SESSION_NOT_ACTIVE`; 409
+        `VERSION_CONFLICT`; 409 `INVALID_TRANSITION` (visit not in the cancel
+        source set, incl. already `cancelled`); 409 `INVALID_STATE` with
+        blockers; in-transaction per-student release lock (ascending
+        `studentId`), re-read, re-check, CAS -> 409 `STALE_VERSION` /
+        `INVALID_TRANSITION`.
+
+        **Effects (one transaction):** visit `cancelled`, version + 1. For
+        `false_detection` only, each bound dismissal still `expected` is
+        unbound (`visit_id` NULL, version + 1, CAS `changes === 1`) so a new
+        visit can bind it (R2); for `all_students_non_car` dismissals are
+        untouched. Batch membership rows are kept (a cancelled member is
+        reconciled). Audit + outbox `visit.cancelled`, reason = `reasonCode`.
+        **Never releases a student, clears holds, resolves cases, grants
+        guardian authority, writes a signal, or touches a reservation,
+        delegation, party or verification.** It does not decide that a pickup
+        was abandoned: a resolved (queued/batched/loading) visit whose students
+        are all still `expected` is **not** cancellable (Q-VC1 OPEN; fail
+        closed) - record each student's disposition first.
+      tags: [Operations]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - $ref: '#/components/parameters/VisitId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VisitCancelRequest'
+      responses:
+        '200':
+          description: Visit cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Visit'
+        '400':
+          description: '`VALIDATION` (unparseable JSON, as components/responses/MalformedJsonBody), `IDEMPOTENCY_KEY_MISSING`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: '`VISIT_NOT_FOUND`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          description: |
+            `SESSION_CLOSED`, `SESSION_NOT_ACTIVE`, `VERSION_CONFLICT`,
+            `INVALID_TRANSITION`, `STALE_VERSION`, `IDEMPOTENCY_KEY_REUSE`, or
+            `INVALID_STATE` (body `VisitCancelBlockedError` with `details`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                blocked:
+                  value:
+                    code: INVALID_STATE
+                    message: Visit cannot be cancelled while a student is held, committed, in reservation or staging
+                    requestId: req_synthetic_p2_131a3_visit_cancel_blocked
+                    details:
+                      blockers:
+                        - { code: student_held, studentId: 44444444-4444-4444-8444-444444444431 }
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          description: '`VALIDATION`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /batches/{batchId}/discard:
+    post:
+      operationId: discardBatch
+      summary: Close a batch whose member visits are all cancelled (no physical exit)
+      description: |
+        **P2-131a3 (ADR-014; (b) NEW; adds one domain batch command `discard`,
+        no new state).** A batch that never reached `exit_authorized` and whose
+        member visits are all `cancelled` (or that has no members) cannot reach
+        `closed` through `authorize-exit` -> `begin-clearing` -> `close`, so the
+        session cannot close. `discard` moves it straight to `closed`. Nothing
+        physical is claimed: there is no `physicalExitConfirmed` field.
+
+        **Role:** `rcc_operator` only. **Body:** `{ expectedVersion }`.
+        **Source states:** `forming`, `locked`, `staging`, `loading`,
+        `release_ready`, `held`. `exit_authorized` / `clearing` / `closed` ->
+        409 `INVALID_TRANSITION` (use `/close`).
+
+        **Precondition:** every member visit is `cancelled` (or no members),
+        else 409 `RECONCILIATION_INCOMPLETE` with `details.remainingVisits`.
+        `VISIT_DISASSOCIATED` is not part of `discard`: a disassociated visit
+        (recorded only by `resolve` with no vehicle, state `queued`) is refused
+        by batch create and so is never a batch member.
+
+        **Check order:** 400 / 413; 403 `CROSS_SCHOOL_DENIED` / `ROLE_DENIED`;
+        400 `IDEMPOTENCY_KEY_MISSING`; 409 `IDEMPOTENCY_KEY_REUSE` / replay; 422
+        `VALIDATION`; 404 `BATCH_NOT_FOUND`; 409 `SESSION_CLOSED` /
+        `SESSION_NOT_ACTIVE`; 409 `VERSION_CONFLICT`; 409 `INVALID_TRANSITION`;
+        409 `RECONCILIATION_INCOMPLETE`; in-transaction CAS -> 409
+        `STALE_VERSION`.
+
+        **Effects:** batch `closed`, version + 1; audit + outbox
+        `batch.discarded` (reason `all_member_visits_cancelled`). No signal
+        command; no visit, dismissal, reservation or hold change. Never
+        releases a student, clears holds, resolves cases or grants authority.
+      tags: [Operations]
+      parameters:
+        - $ref: '#/components/parameters/SchoolIdHeader'
+        - $ref: '#/components/parameters/BatchId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchDiscardRequest'
+      responses:
+        '200':
+          description: Batch discarded (state closed)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchTransitionResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJsonBody'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: '`BATCH_NOT_FOUND`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          description: |
+            `SESSION_CLOSED`, `SESSION_NOT_ACTIVE`, `VERSION_CONFLICT`,
+            `INVALID_TRANSITION`, `RECONCILIATION_INCOMPLETE`
+            (`ReconciliationIncompleteError`), `STALE_VERSION`,
+            `IDEMPOTENCY_KEY_REUSE`.
           content:
             application/json:
               schema:
@@ -5648,8 +5867,11 @@ paths:
         `EXIT_NOT_CONFIRMED`; missing -> 422 `VALIDATION`.
 
         **Precondition:** every member visit is `exited` or `cancelled`, else
-        409 `RECONCILIATION_INCOMPLETE` (the code session close uses). **Batch
+        409 `RECONCILIATION_INCOMPLETE` (the code session close uses; P2-131a3:
+        optional `details`, `ReconciliationIncompleteError`). **Batch
         close never exits visits** (explicit `POST /visits/{visitId}/exit`).
+        A batch that never reaches `clearing` and has only cancelled members is
+        closed by `POST /batches/{batchId}/discard` (P2-131a3).
 
         **Check order:** 400 / 413; 403 `CROSS_SCHOOL_DENIED` / `ROLE_DENIED`;
         400 `IDEMPOTENCY_KEY_MISSING`; 409 `IDEMPOTENCY_KEY_REUSE` / replay;
@@ -7343,11 +7565,165 @@ components:
         - pickup_resolved
         - exited
         - cancelled
+    VisitCancelReasonCode:
+      type: string
+      description: |
+        P2-131a3. Closed enum, verified by the server (never trusted).
+        `all_students_non_car`: every bound student is absent or
+        dismissed_other_method. `false_detection`: the visit has a recorded
+        disassociation and every bound student is still expected. No free text.
+      enum: [all_students_non_car, false_detection]
+    VisitCancelRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion, reasonCode]
+      properties:
+        expectedVersion: { type: integer, minimum: 1 }
+        reasonCode:
+          $ref: '#/components/schemas/VisitCancelReasonCode'
+    BatchDiscardRequest:
+      type: object
+      additionalProperties: false
+      description: P2-131a3. No reason field and no physicalExitConfirmed (nothing physical is claimed).
+      required: [expectedVersion]
+      properties:
+        expectedVersion: { type: integer, minimum: 1 }
+    VisitCancelBlockerCode:
+      type: string
+      description: |
+        P2-131a3. Closed enum. Student-level: student_held, physical_handoff_recorded,
+        release_committed, release_reservation_live, staging_in_progress,
+        student_not_non_car. Visit-level (no studentId): not_disassociated.
+      enum:
+        - student_held
+        - physical_handoff_recorded
+        - release_committed
+        - release_reservation_live
+        - staging_in_progress
+        - student_not_non_car
+        - not_disassociated
+    VisitCancelBlockedError:
+      description: |
+        P2-131a3. Body of `POST /visits/{visitId}/cancel` 409 `INVALID_STATE`:
+        ErrorBody plus `details.blockers` (closed codes, ids only; no names, no
+        reasons, no custody or guardian data). Ordered by blocker code (enum
+        order) then studentId; never truncated.
+      allOf:
+        - $ref: '#/components/schemas/ErrorBody'
+        - type: object
+          required: [code, details]
+          properties:
+            code: { const: INVALID_STATE }
+            details:
+              type: object
+              additionalProperties: false
+              required: [blockers]
+              properties:
+                blockers:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [code]
+                    properties:
+                      code:
+                        $ref: '#/components/schemas/VisitCancelBlockerCode'
+                      studentId: { type: string, format: uuid }
+    ReconciliationVisitBlockerCode:
+      type: string
+      description: |
+        P2-131a3. `exit_required`: visit is pickup_resolved (use POST /visits/{visitId}/exit).
+        `cancel_or_complete_required`: any earlier state (complete the pickup flow, or POST /visits/{visitId}/cancel
+        when it is cancellable).
+      enum: [exit_required, cancel_or_complete_required]
+    ReconciliationBatchBlockerCode:
+      type: string
+      description: |
+        P2-131a3. `begin_clearing_required`: exit_authorized. `close_required`: clearing.
+        `discard_or_complete_required`: forming, locked, staging, loading, release_ready or held.
+      enum: [begin_clearing_required, close_required, discard_or_complete_required]
+    ReconciliationIncompleteError:
+      description: |
+        P2-131a3 (additive, optional `details`). Body of 409
+        `RECONCILIATION_INCOMPLETE` on `POST /sessions/{sessionId}/close`,
+        `POST /batches/{batchId}/close` and `POST /batches/{batchId}/discard`.
+        A server that omits `details` (as built before P2-131c) still matches;
+        existing clients ignore it. When present: every visit not `exited` /
+        `cancelled` and every batch not `closed` for the session (batch routes:
+        the batch's member visits; `remainingBatches` may be empty), visits
+        ordered by `visitId` then batches by `batchId` (UTF-16 code units),
+        never truncated, `remainingCount` = visits + batches. Ids, states,
+        versions and closed reason codes only: no student ids or names, no
+        plate, no vehicle or family id, no free text. Visible only to the
+        caller of that route (school_admin for session close, rcc_operator for
+        batch routes), who can already read the same rows through the snapshot.
+      allOf:
+        - $ref: '#/components/schemas/ErrorBody'
+        - type: object
+          required: [code]
+          properties:
+            code: { const: RECONCILIATION_INCOMPLETE }
+            details:
+              type: object
+              additionalProperties: false
+              required: [remainingCount, remainingVisits, remainingBatches]
+              properties:
+                remainingCount: { type: integer, minimum: 1 }
+                remainingVisits:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [visitId, state, version, batchId, blockingCode]
+                    properties:
+                      visitId: { type: string, format: uuid }
+                      state:
+                        description: Never exited or cancelled here.
+                        enum: [detected, needs_resolution, queued, assigned_to_batch, loading, pickup_resolved]
+                      version: { type: integer, minimum: 1 }
+                      batchId: { type: string, format: uuid, nullable: true }
+                      blockingCode:
+                        $ref: '#/components/schemas/ReconciliationVisitBlockerCode'
+                remainingBatches:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [batchId, state, version, blockingCode]
+                    properties:
+                      batchId: { type: string, format: uuid }
+                      state:
+                        description: Never closed here.
+                        enum: [forming, locked, staging, loading, release_ready, exit_authorized, clearing, held]
+                      version: { type: integer, minimum: 1 }
+                      blockingCode:
+                        $ref: '#/components/schemas/ReconciliationBatchBlockerCode'
+    BatchRow:
+      type: object
+      additionalProperties: false
+      description: |
+        P2-131a3. One batch as served in `SessionSnapshot.batches` (cloud-api
+        `batchService.toDto` as built; checked against the 24 batches in the 51 recorded
+        snapshots under evidence/test-runs, all `staging`; other states are by code reading only). Same members as `BatchTransitionResponse`. No bay fields.
+      required: [batchId, sessionId, schoolId, laneId, state, version, visitIds]
+      properties:
+        batchId: { type: string, format: uuid }
+        sessionId: { type: string, format: uuid }
+        schoolId: { type: string, format: uuid }
+        laneId: { type: string }
+        state:
+          $ref: '#/components/schemas/BatchState'
+        version: { type: integer, minimum: 1 }
+        visitIds:
+          type: array
+          items: { type: string, format: uuid }
     Visit:
       type: object
       additionalProperties: false
       description: |
-        Visit response (resolveVisit). P2-041b adds `disassociated` and
+        Visit response (resolveVisit); P2-131a3: also the frozen item of `SessionSnapshot.visits` and the
+        `POST /visits/{visitId}/cancel` response. P2-041b adds `disassociated` and
         `disassociation`. `disassociated` is true exactly when
         `disassociation` is non-null. No bay fields.
       required:
@@ -7641,9 +8017,10 @@ components:
       description: |
         P2-050c. Body of `GET /sessions/{sessionId}/snapshot` and `data` of the
         SSE `snapshot` event, as served by cloud-api `getSessionSnapshot`.
-        `dismissals` items are the shared `DismissalRow`. `visits` and
-        `batches` items are not frozen by P2-050c (left as objects; not
-        redesigned). No bay fields.
+        `dismissals` items are the shared `DismissalRow`. **P2-131a3 freezes**
+        `visits` items as the shared `Visit` and `batches` items as `BatchRow`
+        (closed, `additionalProperties: false`; matches what cloud-api sends at
+        `9d47b32c`). Dismissal rows carry no student label (Q-LBL1 OPEN). No bay fields.
       required:
         - session
         - visits
@@ -7671,12 +8048,14 @@ components:
             policyRevision: { type: integer }
         visits:
           type: array
-          description: Visit list items as served (not frozen by P2-050c).
-          items: { type: object }
+          description: Visit list items as served; frozen by P2-131a3 as `Visit`.
+          items:
+            $ref: '#/components/schemas/Visit'
         batches:
           type: array
-          description: Batch list items as served (not frozen by P2-050c).
-          items: { type: object }
+          description: Batch list items as served; frozen by P2-131a3 as `BatchRow`.
+          items:
+            $ref: '#/components/schemas/BatchRow'
         dismissals:
           type: array
           items:
