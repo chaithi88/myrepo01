@@ -1,0 +1,41 @@
+demo-before 2026-12-03 19:01:44 -0600 America/Chicago (CST, UTC-6)
+read-only ss/ps at P2-126j (2026-12-03) start; demo ports and other agents' PGs never touched
+df -h / : 5.4G used, 123G avail, 5%
+df -i / : IUsed=76534 IFree=1971466 4%
+df -h /workspace: 26G used, 94G avail, 22%
+df -i /workspace: IUsed=1056186 IFree=7332422 13%
+
+=== watched ports (PID + cwd, read-only) ===
+LISTEN 5432  pid=58104 postgres  PGDATA=/workspace/rideguard-wt-devops/infra/tcp-postgres/data/cluster  sock=/tmp/p2129b-live-sock  (live demo c8e0662e; never touch)
+LISTEN 4000  pid=59218 cloud-api  cwd=/workspace/rideguard-wt-devops-p2129b-serve/services/cloud-api
+LISTEN 3002  pid=59271 next-server (v16.3.5)  cwd=/workspace/rideguard-wt-devops-p2129b-serve/apps/teacher-web  ppid=59169
+LISTEN 3003  pid=59270 next-server (v16.3.5)  cwd=/workspace/rideguard-wt-devops-p2129b-serve/apps/parent-web  ppid=59171
+LISTEN 5173  pid=59170 vite  cwd=/workspace/rideguard-wt-devops-p2129b-serve/apps/rcc
+LISTEN 4100  pid=59217 edge  cwd=/workspace/rideguard-wt-devops-p2129b-serve/services/edge
+LISTEN 3004  pid=59272 next-server (v16.3.5)  cwd=/workspace/rideguard-wt-devops-p2129b-serve/apps/delegate-web  ppid=59172
+free 55480
+free 4185
+free 3185
+
+=== live ss -ltnpH snapshot ===
+LISTEN 5432  LISTEN 0      200    127.0.0.1:5432 0.0.0.0:* users:(("postgres",pid=58104,fd=8))
+LISTEN 4000  LISTEN 0      511    127.0.0.1:4000 0.0.0.0:* users:(("MainThread",pid=59218,fd=24))
+LISTEN 3002  LISTEN 0      511    127.0.0.1:3002 0.0.0.0:* users:(("next-server (v1",pid=59271,fd=22))
+LISTEN 3003  LISTEN 0      511    127.0.0.1:3003 0.0.0.0:* users:(("next-server (v1",pid=59270,fd=22))
+LISTEN 5173  LISTEN 0      511    127.0.0.1:5173 0.0.0.0:* users:(("MainThread",pid=59170,fd=22))
+LISTEN 4100  LISTEN 0      511    127.0.0.1:4100 0.0.0.0:* users:(("MainThread",pid=59217,fd=23))
+LISTEN 3004  LISTEN 0      511    127.0.0.1:3004 0.0.0.0:* users:(("next-server (v1",pid=59272,fd=22))
+free 55480
+free 4185
+free 3185
+
+=== postgres processes (read-only; demo cluster only) ===
+  58104 /workspace/rideguard-tools/embedded-pg-18.4/node_modules/@embedded-postgres/linux-x64/native/bin/postgres -D /workspace/rideguard-wt-devops/infra/tcp-postgres/data/cluster -p 5432 -h 127.0.0.1 -k /tmp/p2129b-live-sock
+  58105 postgres: io worker 0
+  58106 postgres: io worker 1
+  58107 postgres: io worker 2
+  58108 postgres: checkpointer 
+  58109 postgres: background writer 
+  58111 postgres: walwriter 
+  58112 postgres: autovacuum launcher 
+  58113 postgres: logical replication launcher 
