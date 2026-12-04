@@ -1,13 +1,13 @@
 # RG-016 next wave (P2-131) — verified baseline, inventory, acceptance matrix and plan
 
-Written Thu 2026-12-03, ~7:00–7:40 PM CST (America/Chicago) by the RG Coordinator analyst. Docs/evidence only; no product code read-write, no DB writes, no push.
+Written Thu 2026-12-03, 6:50–6:57 PM CST (America/Chicago) by the RG Coordinator analyst. Docs/evidence only; no product code read-write, no DB writes, no push.
 Authority: Chandra message **t529u** (Thu 2026-12-03 6:49 PM CT) — local synthetic RideGuard wave: TeacherView bus/walker/absent dispositions, matching RCC/ParentView status, visit-exit + batch-close for session reconciliation, integration with the existing close/reopen. Standing: **t461u** batch 1–17 (`docs/delivery/decisions/2026-11-07-batch-1-17.md`).
 
 Status words: *implemented* (code on main) ≠ *integrated* (merged) ≠ *tested* (recorded run) ≠ *running* (served on demo) ≠ *deployed* (never; there is no deployment). UNVERIFIED = I could not check it myself.
 
 ---
 
-## 1. Starting point (checked live 2026-12-03 6:50–7:05 PM CST)
+## 1. Starting point (checked live 2026-12-03 6:50–6:52 PM CST)
 
 | Item | Value | How verified |
 |---|---|---|
@@ -17,7 +17,7 @@ Status words: *implemented* (code on main) ≠ *integrated* (merged) ≠ *tested
 | Migration ceiling (repo) | `0019_p2_123d_session_release_recovery.sql`, no 0020 | `ls database/migrations` |
 | Running demo commit | **`c8e0662e`** (detached, clean) in `/workspace/rideguard-wt-devops-p2129b-serve`; runtime-identical to `a6827d11`, `7be6c7ba`, `903e70e3` | `git -C … log`, blob diff |
 | Listening (all 127.0.0.1 only) | 5432 postgres PID 58104; 4000 cloud-api 59218; 4100 edge 59217; 5173 RCC 59170; 3002 teacher 59271; 3003 parent 59270; 3004 delegate 59272 — same PIDs as the Nov 25 cutover record, so no restart since | `ss -ltnp` |
-| Health | 4000 `/health` `{"ok":true,"persistence":"pg"}`; 4100 `/health` ok, `simulationMode:true`, `actuationEnabled:false`, `signalActuationEnabled:false`; 5173/3002/3003/3004 HTTP 200 | `curl` 7:00 PM CST |
+| Health | 4000 `/health` `{"ok":true,"persistence":"pg"}`; 4100 `/health` ok, `simulationMode:true`, `actuationEnabled:false`, `signalActuationEnabled:false`; 5173/3002/3003/3004 HTTP 200 | `curl` 6:50 PM CST |
 | Live DB migration ceiling | **UNVERIFIED by me.** Read-only psql on the socket needs a password; I did not read credential files. DevOps P2-129b record: 0019 applied cloud-only Nov 25 7:28:46 PM CST, index `dismissal_session_one_operational_date` + nullable `invalidated_*` columns present (`evidence/handoffs/TASK-P2-129b-devops.md`). | evidence only |
 | Pre-0019 live backups | `/workspace/rideguard-backups/2026-11-24-p2-129b/live-pre-0019/` cloud `480bbe16…`, edge `95ca4a93…` (P2-129b) | evidence only |
 
@@ -121,7 +121,7 @@ Counts now: Met+verified 4 (RG-016 enforcement, PRD-006.1, PRD-009.2, T42); Met-
 | P2-131x | RG Architect | P2-131q, P2-131s | RG-016 matrix re-assessment (docs): rows moved only on evidence; displays row stays Blocked/not authorized; RG-016 not closed |
 | P2-131d | RG DevOps | P2-131q + P2-131s GO | Demo refresh: verified cold + logical backup, rollback plan, additive migration only (if any), API stopped during migrate, preserve data/audit, health + principal journeys + new disposition journey; record running SHA |
 
-Estimate (Dec 3 7:40 PM CST start): optimistic **Mon Dec 7**, likely **Thu Dec 10 – Sat Dec 12**, pessimistic **Fri Dec 18** (all CT). Basis: P2-041→P2-045 session-close wave took 6 days (Oct 3–9); the t461u wave took 16 days Nov 7→Nov 23 with 7 Security rounds and a reboot; single fix→recheck→QA loops on Nov 23 took ~2 h each. Assumptions: agents available continuously; Q1–Q3 answered within ~24 h (otherwise only those slices slip); at most 2 Security fix rounds for likely, 5 for pessimistic; no box reboot; inode headroom (P2-126h hit inode exhaustion); migration, if any, is additive.
+Estimate (start Dec 3 ~7 PM CST): optimistic **Mon Dec 7**, likely **Thu Dec 10 – Sat Dec 12**, pessimistic **Fri Dec 18** (all CT). Basis: P2-041→P2-045 session-close wave took 6 days (Oct 3–9); the t461u wave took 16 days Nov 7→Nov 23 with 7 Security rounds and a reboot; single fix→recheck→QA loops on Nov 23 took ~2 h each. Assumptions: agents available continuously; Q1–Q3 answered within ~24 h (otherwise only those slices slip); at most 2 Security fix rounds for likely, 5 for pessimistic; no box reboot; inode headroom (P2-126h hit inode exhaustion); migration, if any, is additive.
 
 ### Policy questions that actually block part of this wave (not answered by t529u/t461u)
 - **Q1 — RCC/admin recording fallback.** t529u authorizes TeacherView classroom recording and RCC *status*; it does not say RCC may record. Should `school_admin` (RCC Admin) also record absent/bus/walker, e.g. for a classroom with no assigned/available staff? Options: A no — classroom_staff only; B school_admin also, reason code required; C school_admin + rcc_operator. **Recommend B.** Blocks: RCC write controls only, and closing a session whose classroom has no assigned staff. Teacher path, visibility, visit exit and batch close proceed.
