@@ -34,6 +34,7 @@ import {
   handoffOrBlock,
 } from '../src/lib/handoffBlock.js';
 import { explainServerCode, isRefusalNotConflict } from '../src/lib/serverCodes.js';
+import { unusedSchoolDate } from './unusedSchoolDate.js';
 
 const OP_ONE = '33333333-3333-4333-8333-33333348c201'; // exception_operator (test-local)
 const OP_TWO = '33333333-3333-4333-8333-33333348c202'; // exception_operator (test-local)
@@ -49,7 +50,6 @@ let db: DbClient;
 let app: Awaited<ReturnType<typeof buildApp>>;
 let baseUrl = '';
 let port = 0;
-let dateSeq = 0;
 
 function as(actorId: string, schoolId: string = IDS.schoolOak): CloudApiClient {
   return new CloudApiClient({ baseUrl, actorId, schoolId });
@@ -68,11 +68,10 @@ async function insertUser(id: string, roles: string[], school: string = IDS.scho
 }
 
 async function newSession(): Promise<string> {
-  dateSeq += 1;
   const admin = as(IDS.userOakAdmin);
   const created = await admin.createSession({
     schoolId: IDS.schoolOak,
-    schoolDate: `2027-04-${String(dateSeq).padStart(2, '0')}`,
+    schoolDate: unusedSchoolDate(),
     mode: 'STANDARD',
     policyRevision: 1,
   });

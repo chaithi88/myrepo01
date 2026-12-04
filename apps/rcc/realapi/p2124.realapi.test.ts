@@ -27,6 +27,7 @@ import {
 } from '../src/lib/releaseAccounting.js';
 import { explainCompetingSessionRefusal, isSessionStartRefusal } from '../src/lib/sessionStartRefusal.js';
 import { RETURN_TO_CLASS_ROUTE_IN_CONTRACT } from '../src/lib/returnToClass.js';
+import { unusedSchoolDate } from './unusedSchoolDate.js';
 
 let db: DbClient;
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -107,7 +108,7 @@ describe('P2-124 real cloud-api: harness', () => {
 
 describe('P2-124 real cloud-api: reopen Other (P2-123d) + fixed-list', () => {
   it('Other+reasonExplanation (trim>=10) reopens; 9-char is 422 REASON_EXPLANATION_REQUIRED; fixed list still works', async () => {
-    const sessionId = await newSession('2027-07-11');
+    const sessionId = await newSession(unusedSchoolDate());
     const admin = as(IDS.userOakAdmin);
     const d1 = await insertDismissal(sessionId, IDS.studentAlice, 'absent');
     expect(isNonReleaseDisposition('absent')).toBe(true);
@@ -160,7 +161,7 @@ describe('P2-124 real cloud-api: reopen Other (P2-123d) + fixed-list', () => {
     expect(good.replaysCommands).toBe(false);
 
     // Fixed list on a fresh closed session.
-    const sessionId2 = await newSession('2027-07-12');
+    const sessionId2 = await newSession(unusedSchoolDate());
     await insertDismissal(sessionId2, IDS.studentBob, 'handed_over');
     expect(countsAsVehiclePickupRelease('handed_over')).toBe(true);
     let s2 = await serverSession(admin, sessionId2);
@@ -185,7 +186,7 @@ describe('P2-124 real cloud-api: reopen Other (P2-123d) + fixed-list', () => {
 
 describe('P2-124 real cloud-api: Retain collects reason + staff + safe disposition', () => {
   it('rcc_operator retain with collected body; not collected; absent not available for car pickup', async () => {
-    const sessionId = await newSession('2027-07-13');
+    const sessionId = await newSession(unusedSchoolDate());
     const rcc = as(IDS.userOakRcc);
     const dismissalId = await insertDismissal(sessionId, IDS.studentAlice, 'staging_requested');
     const built = buildRetainDismissalBody({
@@ -210,7 +211,7 @@ describe('P2-124 real cloud-api: Retain collects reason + staff + safe dispositi
 
 describe('P2-124 real cloud-api: competing same-date start refused (P2-123d)', () => {
   it('second start on the same school date is 409 SESSION_DATE_ACTIVE; plain-words refusal ready', async () => {
-    const date = '2027-07-14';
+    const date = unusedSchoolDate();
     await newSession(date);
     const err = await apiError(newSession(date));
     expect(err.status).toBe(409);

@@ -19,6 +19,13 @@ import {
   planSessionReopen,
   type SessionCloseAck,
 } from '../lib/sessionClose.js';
+import {
+  ReconciliationSection,
+  type BatchBeginClearingRequest,
+  type BatchCloseRequest,
+  type ReconSnapshot,
+  type VisitExitRequest,
+} from './ReconciliationSection.js';
 
 export interface SessionCloseRequest {
   sessionId: string;
@@ -57,6 +64,16 @@ export function SessionClosePanel(props: {
   remaining?: RemainingStudents | null;
   onClose?: (request: SessionCloseRequest) => void;
   onReopen?: (request: SessionReopenRequest) => void;
+  /**
+   * P2-131r: the loaded snapshot rows. When present, the panel shows what blocks close and, for
+   * rcc_operator only, the visit-exit and batch begin-clearing / close controls (P2-131a). Close and
+   * reopen stay school_admin only and unchanged.
+   */
+  recon?: ReconSnapshot | null;
+  reconResult?: string | null;
+  onExitVisit?: (request: VisitExitRequest) => void;
+  onBeginClearing?: (request: BatchBeginClearingRequest) => void;
+  onCloseBatch?: (request: BatchCloseRequest) => void;
 }) {
   const session = props.session ?? null;
   const unresolved = unresolvedServerCases(props.cases ?? []);
@@ -154,6 +171,19 @@ export function SessionClosePanel(props: {
             </ul>
           ) : null}
         </div>
+      ) : null}
+      {props.recon ? (
+        <ReconciliationSection
+          roles={props.roles}
+          sessionStatus={session?.status ?? null}
+          snapshot={props.recon}
+          disabled={props.disabled}
+          offline={props.offline}
+          result={props.reconResult}
+          onExitVisit={props.onExitVisit}
+          onBeginClearing={props.onBeginClearing}
+          onCloseBatch={props.onCloseBatch}
+        />
       ) : null}
       <p className="hint">{CLOSE_DOES_NOT}</p>
       {!closePlan.send ? <p data-testid="session-close-block">{closePlan.message}</p> : null}

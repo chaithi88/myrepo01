@@ -10,6 +10,7 @@
  * Pure helpers. No invented endpoints. RG-016 stays open.
  */
 import type { DismissalDto } from '../api/types.js';
+import { dispositionLabel } from './dispositions.js';
 
 /** Physical vehicle-pickup release (confirm-physical-handoff completed). */
 export function countsAsVehiclePickupRelease(state: string | null | undefined): boolean {
@@ -43,12 +44,15 @@ export function retainReadsAsCollected(_d?: Pick<DismissalDto, 'state' | 'dispos
   return false;
 }
 
-export function dispositionTagLabel(state: string): string {
+export function dispositionTagLabel(
+  state: string,
+  /** P2-131a: otherMethod bus / walker names the disposition; retained / missing keeps the P2-124 label. */
+  detail?: { otherMethod?: string | null; disposition?: string },
+): string {
   switch (state) {
     case 'absent':
-      return 'Absent (disposition; not a vehicle pickup release)';
     case 'dismissed_other_method':
-      return 'Dismissed another way (disposition; not a vehicle pickup release; not collected)';
+      return dispositionLabel({ state, otherMethod: detail?.otherMethod, disposition: detail?.disposition }) ?? state;
     case 'held':
       return 'Held (not collected; not released)';
     case 'handed_over':

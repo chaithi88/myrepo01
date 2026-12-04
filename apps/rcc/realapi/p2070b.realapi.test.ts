@@ -28,6 +28,7 @@ import {
   planSessionClose,
   type SessionCloseAck,
 } from '../src/lib/sessionClose.js';
+import { unusedSchoolDate } from './unusedSchoolDate.js';
 
 const OP_CREATOR = '33333333-3333-4333-8333-333333337001'; // exception_operator (test-local)
 const RECON = '0f0f0f0f-0000-4000-8000-000000007001';
@@ -36,7 +37,6 @@ let db: DbClient;
 let app: Awaited<ReturnType<typeof buildApp>>;
 let baseUrl = '';
 let port = 0;
-let dateSeq = 0;
 
 function as(actorId: string): CloudApiClient {
   return new CloudApiClient({ baseUrl, actorId, schoolId: IDS.schoolOak });
@@ -84,8 +84,7 @@ async function reportCount(sessionId: string): Promise<number> {
 
 /** A started STANDARD session with one owned, unresolved case, so close needs one acknowledgement. */
 async function sessionWithOpenCase(): Promise<{ sessionId: string; caseId: string }> {
-  dateSeq += 1;
-  const schoolDate = `2026-12-${String(dateSeq).padStart(2, '0')}`;
+  const schoolDate = unusedSchoolDate();
   const admin = as(IDS.userOakAdmin);
   const created = await admin.createSession({ schoolId: IDS.schoolOak, schoolDate, mode: 'STANDARD', policyRevision: 1 });
   await admin.startSession(created.sessionId, created.version);

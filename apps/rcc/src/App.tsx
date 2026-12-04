@@ -10,6 +10,7 @@ import { LiveHeader } from './components/LiveHeader.js';
 import { ScreenStateBanner } from './components/ScreenStateBanner.js';
 import { SignalPanel } from './components/SignalPanel.js';
 import { VisitCard } from './components/VisitCard.js';
+import { RosterDispositions } from './components/RosterDispositions.js';
 import { useLiveWorkspace } from './hooks/useLiveWorkspace.js';
 import type { LiveScreenState } from './lib/screenState.js';
 import { visitQueueable } from './lib/eligibility.js';
@@ -173,6 +174,8 @@ function LiveWorkspace() {
               />
             ))
           )}
+
+          {live.screenState === 'loading' ? null : <RosterDispositions dismissals={live.dismissals} />}
 
           <SignalPanel
             requested={live.signalRequested}

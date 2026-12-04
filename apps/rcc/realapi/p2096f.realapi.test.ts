@@ -21,12 +21,12 @@ import type { BatchDto, SessionSnapshotDto, VisitDto } from '../src/api/types.js
 import { BatchCard } from '../src/components/BatchCard.js';
 import { classifyLiveError } from '../src/lib/liveErrorClass.js';
 import { STAGE_NO_STUDENTS_COPY, explainStageError, isStageValidationError, planStageBatch } from '../src/lib/stageBatch.js';
+import { unusedSchoolDate } from './unusedSchoolDate.js';
 
 let db: DbClient;
 let app: Awaited<ReturnType<typeof buildApp>>;
 let baseUrl = '';
 let port = 0;
-let dateSeq = 40;
 
 type Call = { method: string; url: string; body: unknown };
 const calls: Call[] = [];
@@ -45,11 +45,10 @@ async function apiError(p: Promise<unknown>): Promise<CloudApiError> {
 }
 
 async function newStandardSession(): Promise<string> {
-  dateSeq += 1;
   const admin = as(IDS.userOakAdmin);
   const created = await admin.createSession({
     schoolId: IDS.schoolOak,
-    schoolDate: `2027-02-${String(dateSeq - 40).padStart(2, '0')}`,
+    schoolDate: unusedSchoolDate(),
     mode: 'STANDARD',
     policyRevision: 1,
   });

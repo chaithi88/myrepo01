@@ -1,0 +1,119 @@
+START 2026-12-03 19:29:38 CST RCC_EXPECT_P2131BC=1 on d15d9b75 server (expected to FAIL: routes not landed)
+
+ RUN  v4.1.11 /workspace/rideguard-wt-rcc-p2131r/apps/rcc
+
+stdout | realapi/p2131rpending.realapi.test.ts
+[p2131rpending] probe port=34095 driver=sqljs visitExit=absent batchRoutes=absent dispositions=absent FORCED
+
+ ✓ realapi/p2131rpending.realapi.test.ts > P2-131r harness (always runs) > ephemeral port; userOakRcc roles unchanged; RCC renders no recording control 6ms
+ × realapi/p2131rpending.realapi.test.ts > P2-131r (A) visit exit > rcc_operator exits a pickup_resolved visit via the RCC plan; the bound student is unchanged 20ms
+   → Route POST:/v1/visits/3784a2f0-36f6-4228-9ed4-a3e856a56c29/exit not found
+ × realapi/p2131rpending.realapi.test.ts > P2-131r (A) visit exit > refusals: school_admin ROLE_DENIED (denied), confirmation false EXIT_NOT_CONFIRMED, stale VERSION_CONFLICT (conflict), unresolved student BATCH_UNRESOLVED (refusal) 12ms
+   → expected [ 404, 'UNKNOWN' ] to deeply equal [ 403, 'ROLE_DENIED' ]
+ × realapi/p2131rpending.realapi.test.ts > P2-131r (B) batch begin-clearing and close > begin-clearing -> close refused while a visit is open (RECONCILIATION_INCOMPLETE) -> exit visit -> close; session stays open and school_admin-only 9ms
+   → Route POST:/v1/batches/cd399c80-8f80-464d-8416-4573be5cd1f4/begin-clearing not found
+ × realapi/p2131rpending.realapi.test.ts > P2-131r (B) batch begin-clearing and close > begin-clearing / close by school_admin is 403 ROLE_DENIED; close with confirmation false is 400 EXIT_NOT_CONFIRMED 10ms
+   → expected [ 404, 'UNKNOWN' ] to deeply equal [ 403, 'ROLE_DENIED' ]
+ × realapi/p2131rpending.realapi.test.ts > P2-131r (C) absent / bus dispositions shown by the RCC > provisioned rows; classroom records absent + bus (TEST-ONLY setup); RCC labels them as dispositions; car pickup refused STUDENT_UNAVAILABLE 9ms
+   → no provisioned row for 44444444-4444-4444-8444-444444444401 (ADR-014 R2)
+ ✓ realapi/p2131rpending.realapi.test.ts > P2-131r (D) reconciliation summary agrees with the real session close (runs now) > open visit + open batch in the snapshot -> summary blocks; school_admin close is 409 RECONCILIATION_INCOMPLETE (refusal); rcc_operator gets no close 10ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  realapi/p2131rpending.realapi.test.ts > P2-131r (A) visit exit > rcc_operator exits a pickup_resolved visit via the RCC plan; the bound student is unchanged
+CloudApiError: Route POST:/v1/visits/3784a2f0-36f6-4228-9ed4-a3e856a56c29/exit not found
+ ❯ CloudApiClient.request src/api/client.ts:204:13
+    202|
+    203|     if (!res.ok) {
+    204|       throw new CloudApiError(res.status, (json as ApiErrorBody) ?? {}…
+       |             ^
+    205|     }
+    206|     return json as T;
+ ❯ realapi/p2131rpending.realapi.test.ts:210:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { status: 404, code: 'UNKNOWN', requestId: undefined, retryable: false, details: undefined, serverMessage: 'Route POST:/v1/visits/3784a2f0-36f6-4228-9ed4-a3e856a56c29/exit not found', isConflict: false, isDenied: false, isNotModified: false }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  realapi/p2131rpending.realapi.test.ts > P2-131r (A) visit exit > refusals: school_admin ROLE_DENIED (denied), confirmation false EXIT_NOT_CONFIRMED, stale VERSION_CONFLICT (conflict), unresolved student BATCH_UNRESOLVED (refusal)
+AssertionError: expected [ 404, 'UNKNOWN' ] to deeply equal [ 403, 'ROLE_DENIED' ]
+
+- Expected
++ Received
+
+  [
+-   403,
+-   "ROLE_DENIED",
++   404,
++   "UNKNOWN",
+  ]
+
+ ❯ realapi/p2131rpending.realapi.test.ts:227:42
+    225|
+    226|     const denied = await apiError(admin.exitVisit(vid, { expectedVersi…
+    227|     expect([denied.status, denied.code]).toEqual([403, 'ROLE_DENIED']);
+       |                                          ^
+    228|     expect(classifyReconError(denied)).toBe('denied');
+    229|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  realapi/p2131rpending.realapi.test.ts > P2-131r (B) batch begin-clearing and close > begin-clearing -> close refused while a visit is open (RECONCILIATION_INCOMPLETE) -> exit visit -> close; session stays open and school_admin-only
+CloudApiError: Route POST:/v1/batches/cd399c80-8f80-464d-8416-4573be5cd1f4/begin-clearing not found
+ ❯ CloudApiClient.request src/api/client.ts:204:13
+    202|
+    203|     if (!res.ok) {
+    204|       throw new CloudApiError(res.status, (json as ApiErrorBody) ?? {}…
+       |             ^
+    205|     }
+    206|     return json as T;
+ ❯ realapi/p2131rpending.realapi.test.ts:276:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { status: 404, code: 'UNKNOWN', requestId: undefined, retryable: false, details: undefined, serverMessage: 'Route POST:/v1/batches/cd399c80-8f80-464d-8416-4573be5cd1f4/begin-clearing not found', isConflict: false, isDenied: false, isNotModified: false }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  realapi/p2131rpending.realapi.test.ts > P2-131r (B) batch begin-clearing and close > begin-clearing / close by school_admin is 403 ROLE_DENIED; close with confirmation false is 400 EXIT_NOT_CONFIRMED
+AssertionError: expected [ 404, 'UNKNOWN' ] to deeply equal [ 403, 'ROLE_DENIED' ]
+
+- Expected
++ Received
+
+  [
+-   403,
+-   "ROLE_DENIED",
++   404,
++   "UNKNOWN",
+  ]
+
+ ❯ realapi/p2131rpending.realapi.test.ts:328:34
+    326|     const bid = await insertBatch(sid, 'exit_authorized', [vid]);
+    327|     const d1 = await apiError(admin.beginBatchClearing(bid, { expected…
+    328|     expect([d1.status, d1.code]).toEqual([403, 'ROLE_DENIED']);
+       |                                  ^
+    329|     const cleared = await rcc.beginBatchClearing(bid, { expectedVersio…
+    330|     const d2 = await apiError(admin.closeBatch(bid, { expectedVersion:…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  realapi/p2131rpending.realapi.test.ts > P2-131r (C) absent / bus dispositions shown by the RCC > provisioned rows; classroom records absent + bus (TEST-ONLY setup); RCC labels them as dispositions; car pickup refused STUDENT_UNAVAILABLE
+Error: no provisioned row for 44444444-4444-4444-8444-444444444401 (ADR-014 R2)
+ ❯ row realapi/p2131rpending.realapi.test.ts:353:21
+    351|     const row = (studentId: string): DismissalDto => {
+    352|       const r = snap.dismissals.find((d) => d.studentId === studentId);
+    353|       if (!r) throw new Error(`no provisioned row for ${studentId} (AD…
+       |                     ^
+    354|       return r;
+    355|     };
+ ❯ realapi/p2131rpending.realapi.test.ts:356:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 2 passed (7)
+   Start at  19:29:39
+   Duration  959ms (transform 471ms, setup 0ms, import 767ms, tests 78ms, environment 0ms)
+
+rc=1
+END 2026-12-03 19:29:40 CST

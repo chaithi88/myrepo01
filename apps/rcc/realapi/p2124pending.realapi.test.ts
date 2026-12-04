@@ -30,6 +30,7 @@ import {
   REOPEN_REASONS,
   planSessionReopen,
 } from '../src/lib/sessionClose.js';
+import { unusedSchoolDate } from './unusedSchoolDate.js';
 
 const db = await openCloudDb({ filePath: null, seed: seedSyntheticFixture });
 const app = await buildApp(db);
@@ -111,7 +112,7 @@ describe('P2-124 harness', () => {
 
 describe('P2-124 (A) SESSION_DATE_ACTIVE', () => {
   it('second start on the same school date is 409 SESSION_DATE_ACTIVE; plain-words UI path points to audited reopen', async () => {
-    const date = '2027-12-21';
+    const date = unusedSchoolDate();
     await createAndStart(date);
     const err = await apiError(createAndStart(date));
     expect(err.status).toBe(409);
@@ -127,7 +128,7 @@ describe('P2-124 (A) SESSION_DATE_ACTIVE', () => {
 describe('P2-124 (B) return-to-class', () => {
   it('pickup_staff returns release_authorized student; release permission invalidated', async () => {
     expect(RETURN_TO_CLASS_ROUTE_IN_CONTRACT).toBe(true);
-    const sid = await createAndStart('2027-12-22');
+    const sid = await createAndStart(unusedSchoolDate());
     const did = await insertDismissal(sid, IDS.studentAlice, 'release_authorized', {
       releaseCommitId: 'aaaaaaaa-bbbb-4ccc-8ddd-000000000001',
       version: 2,
@@ -161,7 +162,7 @@ describe('P2-124 (B) return-to-class', () => {
   });
 
   it('handed_over student is refused with 409 HANDOFF_ALREADY_CONFIRMED; nothing written', async () => {
-    const sid = await createAndStart('2027-12-24');
+    const sid = await createAndStart(unusedSchoolDate());
     const did = await insertDismissal(sid, IDS.studentBob, 'handed_over', {
       releaseCommitId: 'aaaaaaaa-bbbb-4ccc-8ddd-000000000002',
       version: 1,
@@ -196,7 +197,7 @@ describe('P2-124 (B) return-to-class', () => {
   it('mismatched expectedVersion is 409 VERSION_CONFLICT (feasible path); nothing written', async () => {
     // OpenAPI lists VERSION_CONFLICT and STALE_VERSION. A wrong client expectedVersion hits
     // domain VERSION_CONFLICT before the row-count STALE_VERSION race path (not forced here).
-    const sid = await createAndStart('2027-12-25');
+    const sid = await createAndStart(unusedSchoolDate());
     const did = await insertDismissal(sid, IDS.studentCarol, 'release_authorized', {
       releaseCommitId: 'aaaaaaaa-bbbb-4ccc-8ddd-000000000003',
       version: 4,
@@ -223,7 +224,7 @@ describe('P2-124 (B) return-to-class', () => {
 describe('P2-124 (C) reopen Other / REASON_EXPLANATION_REQUIRED', () => {
   it('Other with trim>=10 reasonExplanation reopens; shorter is 422 REASON_EXPLANATION_REQUIRED', async () => {
     const admin = as(IDS.userOakAdmin);
-    const sid = await createAndStart('2027-12-23');
+    const sid = await createAndStart(unusedSchoolDate());
     await insertDismissal(sid, IDS.studentAlice, 'absent');
     let s = (await admin.listSessions()).sessions.find((x) => x.sessionId === sid)!;
     await admin.closeSession(sid, {
