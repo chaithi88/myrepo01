@@ -6,6 +6,8 @@
 import { schoolDatesFromSeed, observedAtOnSchoolDate } from '../school-dates-from-seed.ts';
 import { IDS, inject, startStandardSession, type Harness } from './harness.ts';
 
+type InjectResult = { statusCode: number; body: string; json: () => any };
+
 export { observedAtOnSchoolDate };
 
 export async function nextSchoolDate(h: Harness): Promise<string> {
@@ -44,3 +46,36 @@ export async function getDismissalRow(h: Harness, studentId: string, sessionId: 
 
 // Re-export inject so fixture builders can extend later without importing helpers from tests.
 export { inject };
+
+/** Start an ENHANCED_SECURITY Oakridge session (product routes only). */
+export async function startOakEnhancedSession(
+  h: Harness,
+  idemPrefix: string,
+): Promise<{ schoolDate: string; sessionId: string }> {
+  const schoolDate = await nextSchoolDate(h);
+  const create = await inject(h.app, 'POST', '/v1/sessions', {
+    actorId: IDS.userOakRcc,
+    schoolId: IDS.schoolOak,
+    idem: `${idemPrefix}-create`,
+    body: {
+      schoolId: IDS.schoolOak,
+      schoolDate,
+      mode: 'ENHANCED_SECURITY',
+      policyRevision: 1,
+    },
+  }) as unknown as InjectResult;
+  if (create.statusCode !== 201) {
+    throw new Error(`enhanced session create failed: ${create.statusCode} ${create.body}`);
+  }
+  const sessionId = create.json().sessionId as string;
+  const start = await inject(h.app, 'POST', `/v1/sessions/${sessionId}/start`, {
+    actorId: IDS.userOakRcc,
+    schoolId: IDS.schoolOak,
+    idem: `${idemPrefix}-start`,
+    body: { expectedVersion: 1 },
+  }) as unknown as InjectResult;
+  if (start.statusCode !== 200) {
+    throw new Error(`enhanced session start failed: ${start.statusCode} ${start.body}`);
+  }
+  return { schoolDate, sessionId };
+}

@@ -13,6 +13,7 @@
 import { CASES, type CaseDef } from './cases.ts';
 import { openP2131qHarness, closeHarness, assertNonPgDriverRefused, assertPgDriverRequired, type Harness } from './harness.ts';
 import { startOakStandardSession } from './fixtures.ts';
+import { runNf33Case, NF33_RUN_IDS } from './nf33.ts';
 import { snapshotTables } from './no-write.ts';
 
 export type Outcome = 'passed' | 'failed' | 'skipped' | 'not-run';
@@ -32,7 +33,8 @@ function isDeclaredAwaiting(reason: string | undefined): boolean {
     reason.startsWith('awaiting P2-131') ||
     reason.startsWith('awaiting 0020') ||
     reason.startsWith('awaiting RCC') ||
-    reason.startsWith('awaiting Parent')
+    reason.startsWith('awaiting Parent') ||
+    reason.startsWith('not reachable via product routes')
   );
 }
 
@@ -81,6 +83,9 @@ async function runCase(h: Harness | undefined, c: CaseDef): Promise<CaseResult> 
       const snap = await snapshotTables(h);
       if (snap.counts.student_dismissal === undefined) throw new Error('snapshot failed');
       return { id: c.id, outcome: 'passed', detail: `session=${sessionId} date=${schoolDate}` };
+    }
+    if (NF33_RUN_IDS.has(c.id)) {
+      return runNf33Case(h!, c.id);
     }
     throw new Error(`no runnable implementation for ${c.id}`);
   } catch (e) {
