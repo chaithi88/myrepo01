@@ -342,3 +342,43 @@ Matrix notes only (no new grants or denials) in the separate matrix commit. Secu
 ### OPEN remaining after this wave
 
 Q4 / PRD-009.1, Q-VC1, **Q-VC2 / Q-A1** (still OPEN; this wave only tightens the fail-closed default), Q-LBL1, Q-A2/Q-C4, Q-A3, Q-A15, Q-C10. Untouched: audit retention, custody, offline, old Q1/Q2/Q4, QR bypass, delegate-without-QR, SEC-004, RG-016, edge parity (Q-A9).
+
+## 13. P2-131a6 — NF-33 terminal visit must not authorize (Thu 2026-12-03, 9:28 PM CST)
+
+**Authority:** Coordinator, 9:28 PM CT. Source: `evidence/handoffs/TASK-P2-131bc-security-probe-ruling.md` on main `13e15198`, NF-33 bullet (read-only). Times are America/Chicago (CST). Do not edit Security, QA or Backend files in this wave.
+
+### Ruling
+
+Pin Security NF-33 in the contract. A visit in `cancelled`, `exited` or `pickup_resolved` cannot receive an Enhanced authorization write. Code is 409 `INVALID_TRANSITION` on every listed route (existing 409 `ErrorBody`; reuse guardian-arrival `TERMINAL_VISIT_STATES`). Check order: after not-found and scope, before student-level checks. Zero writes (no reservation, commit, verification, `visit_party` or audit row). **INV-TERMINAL-VISIT-NO-AUTH:** the check uses the visit row's state, not a stale `visit_student` or `visit_party` row and not `student_dismissal.visit_id`. A stale link while the dismissal is unbound MUST NOT authorize the write.
+
+QR validate uses 409 `INVALID_TRANSITION`, not 200 `WRONG_SCOPE` (Q-A3 already established 409 `ErrorBody` here for a hard policy refusal with no idempotency record).
+
+Revert: new closed blocker **`visit_party_on_cancelled_visit`** — any `visit_party` for that student and school date on a cancelled visit, including `checkpoint_confirm`, refuses 409 `INVALID_STATE` in enum order. Q-A15 `qr_presentation_validated` remains source `qr_validate` only (excludes `checkpoint_confirm`); the new blocker is additive. Q-A15 stays OPEN.
+
+Regression **C2W-STALE-PARTY** (test V in `tests/security/p2-131bc/p2-131bc-c2-writers.test.mts`) must flip to PASS. Architect does not edit that Security file. Keep C-VC1 dynamic checks.
+
+### 13.1 Backend P2-131c2 / c delta (as Security cited; do not implement here)
+
+As-built (Security on `3f1c8781` / `1d8d1ff4`): `authorizationProtocolService.assertVisitScope` (:244-257) checks existence and session only; `assertVisitStudentLink` (:134) accepts a stale `visit_student` when the dismissal is unbound; `resolveRecordedParty` (:186) accepts the stale party; `verificationService.ts:69-73` has no terminal-state check. `guardianArrivalService` already uses `TERMINAL_VISIT_STATES` (`:30,:265`) and throws 409 `INVALID_TRANSITION` (`Visit is ${state}`). `evaluateRevertBlockers` (`dismissalService.ts:1457-1466`) QR blocker excludes `checkpoint_confirm`.
+
+Exact guard changes:
+
+1. **`assertVisitScope`** (and any clone used by reserve, both commits, delegation reserve/commit, QR validate's visit load, and authorize-handoff / confirm-physical when they resolve a visit): after the visit row is loaded and school/session-scoped, if `state` is in `TERMINAL_VISIT_STATES` (`cancelled`, `exited`, `pickup_resolved` — reuse the set from `guardianArrivalService.ts`, preferably one shared export), throw 409 `INVALID_TRANSITION` with message `Visit is ${state}`. Do not consult `visit_student`, `visit_party`, or `student_dismissal.visit_id` for this decision. Re-run the same check inside the write transaction after locks. Write nothing (no reservation, commit, party, verification, audit, outbox, or idempotency record).
+2. **`verificationService.ts`:** apply the same visit-state check after the visit is found and `ENHANCED_ONLY`, before `lockVisitParty` / `driverPersonId` matching. 409 `INVALID_TRANSITION`, nothing written, no audit row.
+3. **`assertVisitStudentLink` / `resolveRecordedParty`:** a stale `visit_student` or `visit_party` on a terminal (or unbound) visit must not be treated as authorization. The visit-state guard in (1) is the primary control; do not add a "link exists ⇒ allow" path that skips it.
+4. **`evaluateRevertBlockers`:** add `visit_party_on_cancelled_visit` when any `visit_party` exists for that student on that school date (any session of the school) whose visit is `cancelled`, including source `checkpoint_confirm`, `qr_validate`, and `guardian_takeover`. Keep `qr_presentation_validated` as source `qr_validate` only (any visit state). List all applicable blockers in enum order then `studentId`. A cancelled-visit QR party emits both codes.
+5. **QR validate:** terminal visit → 409 `INVALID_TRANSITION` `ErrorBody`, not 200 `WRONG_SCOPE`. No idempotency record. Unknown / out-of-school visit stays 200 `WRONG_SCOPE`.
+6. **`authorizeHandoff` / `confirmPhysicalHandoff`:** if the request `visitId` or the commit's visit is terminal, 409 `INVALID_TRANSITION` after the visit is found, before student-level `NOT_ASSOCIATED` / confirmation. Zero writes.
+7. **Tests** (three drivers + TCP pg): C2W-STALE-PARTY sequence (arrival → mark-absent → cancel non_car → revert → reserve on the cancelled visit) must not write a reservation (either revert is 409 `visit_party_on_cancelled_visit`, or revert 200 and reserve is 409 `INVALID_TRANSITION` with zero writes); same for commit and driver-verifications; exited and pickup_resolved refuse reserve/commit/verify/QR the same way; a stale `visit_student` + unbound dismissal does not bypass the guard; revert after cancel with **no** `visit_party` still 200 and clears `visit_id` (test S); QR validate of a cancelled visit is 409, not 200 `WRONG_SCOPE`; both revert blockers listed when a QR party sits on a cancelled visit. Keep C-VC1 dynamic checks.
+
+### 13.2 QA / Security delta
+
+1. Each route in the table in design §15: a visit in `cancelled`, `exited` or `pickup_resolved` returns 409 `INVALID_TRANSITION` and writes nothing (no reservation, commit, verification, `visit_party`, audit). Check order: after not-found/scope, before student-level refusals (`VISIT_MISMATCH`, `STUDENT_UNAVAILABLE`, party eligibility).
+2. QR validate: 409 `ErrorBody` `INVALID_TRANSITION`, not 200 `valid:false` `WRONG_SCOPE`; no idempotency record.
+3. Revert with a `checkpoint_confirm` (or any) `visit_party` on a cancelled visit for that student and school date: 409 `INVALID_STATE` / `visit_party_on_cancelled_visit`. A live-visit QR party still yields `qr_presentation_validated` only. Both codes when a QR party is on a cancelled visit.
+4. Probe **C2W-STALE-PARTY** (test V) must flip to **PASS**. Do not treat a 409 on reserve after this sequence as a client defect. Keep C-VC1 dynamic checks (test S). Architect did not edit the Security probe or plan.
+5. Access-matrix: no new grants or denials. Notes on `school_admin` / `revert_disposition` record the new blocker (separate matrix commit, flagged for Security).
+
+### OPEN remaining after this wave
+
+Q4 / PRD-009.1, Q-VC1, Q-VC2 / Q-A1, Q-LBL1, Q-A2/Q-C4, Q-A3, **Q-A15** (unchanged breadth; `visit_party_on_cancelled_visit` is additive), Q-C10. Untouched: audit retention, custody, offline, old Q1/Q2/Q4, QR bypass, delegate-without-QR, SEC-004, RG-016, edge parity (Q-A9).
