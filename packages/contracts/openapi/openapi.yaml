@@ -1433,6 +1433,20 @@ paths:
         student. Nothing is written (no verification, party, presentation or
         arrival row). Escalation: none; no override.
 
+        **P2-131a6 / NF-33 / INV-TERMINAL-VISIT-NO-AUTH:** a visit in
+        `cancelled`, `exited` or `pickup_resolved` refuses every Enhanced
+        authorization write tied to that visit, with 409
+        `INVALID_TRANSITION` and zero writes. Routes: `reserveVisitRelease`,
+        `commitReservation`, `reserveDelegationRelease`,
+        `commitDelegationConsumption`, `recordDriverVerification`,
+        `validateQrPresentation`, `confirmGuardianArrival` (already
+        refused), `guardianTakeover`, and `authorizeHandoff` (`visitId` in
+        the body). `confirmPhysicalHandoff` is not path-keyed by visitId
+        but refuses when its commit's visit is in those states, same code.
+        Check position: after not-found and scope, before student-level
+        checks. Not bypassable through a stale `visit_student` or
+        `visit_party` row while the dismissal is unbound.
+
         **Authorization commit vs physical handoff.** Electronic commit
         mints/binds `releaseCommitId` (permission to hand over). Physical
         handoff is `confirm-physical-handoff` only. Return-to-class may
@@ -1508,9 +1522,13 @@ paths:
             `VERSION_CONFLICT` (stale `expectedVersion` caught by the
             pre-check, before the write transaction), `STALE_VERSION`
             (in-transaction compare-and-swap lost a race; the state
-            still allows the command), `INVALID_TRANSITION` (the row
-            moved to a state the command cannot run from, either at pre-
-            check or on the in-transaction re-read; P2-058). Clients
+            still allows the command), `INVALID_TRANSITION` (the dismissal
+            row moved to a state the command cannot run from, either at pre-
+            check or on the in-transaction re-read; P2-058; **also P2-131a6
+            / NF-33 / INV-TERMINAL-VISIT-NO-AUTH:** the request `visitId` is
+            `cancelled`, `exited` or `pickup_resolved` — after the visit is
+            found and scoped, before student-level `NOT_ASSOCIATED`; zero
+            writes). Clients
             treat `VERSION_CONFLICT` and `STALE_VERSION` the same:
             refetch and retry. Nothing is written (P2-059c).
             `ALREADY_CONSUMED` (**P2-097s**, as built P2-115b, every mode):
@@ -1616,9 +1634,13 @@ paths:
             `VERSION_CONFLICT` (stale `expectedVersion` caught by the
             pre-check, before the write transaction), `STALE_VERSION`
             (in-transaction compare-and-swap lost a race; the state
-            still allows the command), `INVALID_TRANSITION` (the row
-            moved to a state the command cannot run from, either at pre-
-            check or on the in-transaction re-read; P2-058). Clients
+            still allows the command), `INVALID_TRANSITION` (the dismissal
+            row moved to a state the command cannot run from, either at pre-
+            check or on the in-transaction re-read; P2-058; **also P2-131a6
+            / NF-33 / INV-TERMINAL-VISIT-NO-AUTH:** the commit's visit is
+            `cancelled`, `exited` or `pickup_resolved` — after the commit
+            and visit are found, before student-level confirmation; zero
+            writes). Clients
             treat `VERSION_CONFLICT` and `STALE_VERSION` the same:
             refetch and retry. Nothing is written (P2-059c).
             `ALREADY_CONSUMED` (**P2-097s**, as built P2-115b): this student
@@ -1734,7 +1756,11 @@ paths:
            `IDEMPOTENCY_KEY_MISSING`; 409 `IDEMPOTENCY_KEY_REUSE` (same key,
            different body; an exact replay re-runs only the party binding
            below, then returns the stored 201); 404 visit / session; 403
-           `ENHANCED_ONLY`; 400 `INVALID_VERIFICATION`
+           `ENHANCED_ONLY`; 409 `INVALID_TRANSITION` (P2-131a6 / NF-33:
+           visit is `cancelled`, `exited` or `pickup_resolved`;
+           INV-TERMINAL-VISIT-NO-AUTH; after not-found and scope, before
+           student-level party checks; zero writes, no audit row); 400
+           `INVALID_VERIFICATION`
            (`driverPersonId` / `approvedMethod` missing); **422 `VALIDATION`
            (revision, new)**; 409 `VERSION_CONFLICT` (`expectedVersion`);
            then in the transaction: `lockVisitParty` per visit child (sorted);
@@ -1785,6 +1811,9 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           description: |
+            `INVALID_TRANSITION` (P2-131a6 / NF-33: visit is `cancelled`,
+            `exited` or `pickup_resolved`; INV-TERMINAL-VISIT-NO-AUTH; zero
+            writes, no audit row),
             `VERSION_CONFLICT` (`expectedVersion` is not the visit version),
             `IDEMPOTENCY_KEY_REUSE` (same key, different body) — both as
             built. **P2-120f (b) NEW:** `STALE_AUTHORIZATION` when a sent
@@ -1825,6 +1854,16 @@ paths:
         `absent` or `dismissed_other_method` for this session or school date,
         409 `STUDENT_UNAVAILABLE` (not a `valid:false` body); nothing is
         written (no `visit_party` row).
+
+        **P2-131a6 / NF-33 / INV-TERMINAL-VISIT-NO-AUTH:** after the visit
+        is found in the caller's school and session-scoped, before any
+        student-level binding or party write: if the visit is `cancelled`,
+        `exited` or `pickup_resolved`, 409 `INVALID_TRANSITION` (not a 200
+        `valid:false` `WRONG_SCOPE` body). Justification: Q-A3 already
+        uses 409 `ErrorBody` on this route for a hard policy refusal with
+        zero writes and no idempotency record; a terminal visit is the
+        same class. `WRONG_SCOPE` stays the neutral 200 for an unknown or
+        out-of-school visit and for binding misses on a live visit.
         - **409 `VISIT_PARTY_CONFLICT`** (the existing frozen code and message
           from guardian arrival) when a `visit_party` row already exists for
           (visit, student) naming a different party **and** that row is bound
@@ -2035,6 +2074,10 @@ paths:
           $ref: '#/components/responses/MalformedJsonBody'
         '409':
           description: |
+            `INVALID_TRANSITION` (P2-131a6 / NF-33: visit is `cancelled`,
+            `exited` or `pickup_resolved`; INV-TERMINAL-VISIT-NO-AUTH; 409
+            `ErrorBody`, not 200 `WRONG_SCOPE`; zero writes, no
+            idempotency record).
             `VISIT_PARTY_CONFLICT` (P2-097h / Backend P2-101 NF-9): the
             (visit, student) `visit_party` row names a different party and is
             bound to a pending (uncommitted, unexpired) or committed
@@ -2142,7 +2185,12 @@ paths:
         `effective_from <= now`, `effective_to` null or later). Clients never
         send school, session, party type or source.
 
-        **Check order:** role → school → visit/session → student link →
+        **Check order:** role → school → visit/session → 409
+        `INVALID_TRANSITION` if the visit is terminal (`cancelled`,
+        `exited`, `pickup_resolved`) (already contracted; P2-131a6 /
+        NF-33 / INV-TERMINAL-VISIT-NO-AUTH pins the position: after
+        not-found and scope, before the student link; not bypassable
+        through a stale `visit_student` row) → student link →
         disassociation → guardian link → restriction → existing row.
 
         **Idempotent.** No `expectedVersion`; `visit_party (visit_id,
@@ -2351,17 +2399,21 @@ paths:
         **Preconditions (check order):**
         1. 403 `CROSS_SCHOOL_DENIED` / `ROLE_DENIED`
         2. 404 visit / student not in school
-        3. 409 `VISIT_DISASSOCIATED` / `SESSION_CLOSED` as on arrival
-        4. 409 `PICKUP_RESTRICTED` if the guardian is restricted (neutral)
-        5. 409 `HANDOFF_ALREADY_CONFIRMED` if a physical handoff for this
+        3. 409 `SESSION_CLOSED`; 409 `INVALID_TRANSITION` (P2-131a6 /
+           NF-33 / INV-TERMINAL-VISIT-NO-AUTH: visit is `cancelled`,
+           `exited` or `pickup_resolved`; after not-found and scope,
+           before student-level checks; zero writes)
+        4. 409 `VISIT_DISASSOCIATED` as on arrival
+        5. 409 `PICKUP_RESTRICTED` if the guardian is restricted (neutral)
+        6. 409 `HANDOFF_ALREADY_CONFIRMED` if a physical handoff for this
            student on this visit already occurred — verify no physical
            handoff; never erase one
-        6. 409 `TAKEOVER_NOT_ELIGIBLE` ("Delegate pass or release can still
+        7. 409 `TAKEOVER_NOT_ELIGIBLE` ("Delegate pass or release can still
            complete") when the delegate's pass **or** any outstanding
            reservation/release permission can still complete pickup
-        7. Revalidate guardian eligibility (`guardianEligibility ===
+        8. Revalidate guardian eligibility (`guardianEligibility ===
            'eligible'`); fail closed
-        8. Atomic write: superseding guardian `visit_party` row (source
+        9. Atomic write: superseding guardian `visit_party` row (source
            `guardian_takeover`); audit `visit_party.guardian_takeover`
 
         **Coordinator working ruling Q-RF5-E (integrator), 2026-11-07:**
@@ -2404,6 +2456,9 @@ paths:
                 $ref: '#/components/schemas/ErrorBody'
         '409':
           description: |
+            `INVALID_TRANSITION` (P2-131a6 / NF-33: visit is `cancelled`,
+            `exited` or `pickup_resolved`; INV-TERMINAL-VISIT-NO-AUTH; zero
+            writes),
             `TAKEOVER_NOT_ELIGIBLE`, `HANDOFF_ALREADY_CONFIRMED`,
             `PICKUP_RESTRICTED`, `VISIT_PARTY_CONFLICT` (unexpected competing
             write), `VISIT_DISASSOCIATED`, `SESSION_CLOSED`, or
@@ -3753,7 +3808,11 @@ paths:
         records, like `VISIT_SESSION_MISMATCH`). A rejection writes nothing.
 
         Order: `VISIT_REQUIRED`, `STUDENT_MISMATCH`, visit `NOT_FOUND`,
-        `VISIT_SESSION_MISMATCH`, `DELEGATION_DATE_MISMATCH`,
+        `VISIT_SESSION_MISMATCH`, 409 `INVALID_TRANSITION` (P2-131a6 /
+        NF-33 / INV-TERMINAL-VISIT-NO-AUTH: visit is `cancelled`, `exited`
+        or `pickup_resolved`; after not-found and scope, before
+        student-level (b)/(c) checks; zero writes),
+        `DELEGATION_DATE_MISMATCH`,
         `VISIT_DISASSOCIATED`, `VISIT_MISMATCH` ((a), (b), then (c)),
         then the existing protocol decisions (mode, epoch, grant state). The
         disassociation and match checks run again inside the reservation
@@ -3802,7 +3861,10 @@ paths:
             student or not a pickup by its family (guardian or active
             delegate, no vehicle); P2-059a/P2-059c),
             `DELEGATION_DATE_MISMATCH` (delegation `school_date` is not the
-            session date; P2-059c), `VISIT_SESSION_MISMATCH`, `STUDENT_MISMATCH`,
+            session date; P2-059c), `VISIT_SESSION_MISMATCH`,
+            `INVALID_TRANSITION` (P2-131a6 / NF-33: visit is `cancelled`,
+            `exited` or `pickup_resolved`; INV-TERMINAL-VISIT-NO-AUTH; zero
+            writes), `STUDENT_MISMATCH`,
             or another state/version/protocol conflict.
         '404':
           description: '`NOT_FOUND` (unknown or other-school delegation, session, or visit).'
@@ -3948,7 +4010,11 @@ paths:
             including one recorded after a successful reserve; P2-048a;
             handoff and authorization state unchanged),
             `RESERVATION_VISIT_MISSING` (the reservation has no visit;
-            P2-059a), `VISIT_MISMATCH` (**P2-088c D4/NF-1:** also when the
+            P2-059a), `INVALID_TRANSITION` (P2-131a6 / NF-33: the
+            reservation's visit is `cancelled`, `exited` or
+            `pickup_resolved`; INV-TERMINAL-VISIT-NO-AUTH; after the visit
+            is found, before student-level checks; zero writes),
+            `VISIT_MISMATCH` (**P2-088c D4/NF-1:** also when the
             recorded `visit_party` delegate is no longer this delegation) (the reservation's visit is no longer
             linked to its student or its family; P2-059a/P2-059c),
             `DELEGATION_DATE_MISMATCH` (delegation `school_date` is not the
@@ -4032,7 +4098,10 @@ paths:
         **Check order.** 403 `CROSS_SCHOOL_DENIED` / `ROLE_DENIED`; 400
         `IDEMPOTENCY_KEY_MISSING`; 422 `VALIDATION`; 404 `NOT_FOUND`
         (session or visit); 409 `MODE_NOT_ENHANCED`; 409 `STALE_EPOCH`; 409
-        `VISIT_SESSION_MISMATCH`; 409 `VISIT_DISASSOCIATED`; 409
+        `VISIT_SESSION_MISMATCH`; 409 `INVALID_TRANSITION` (P2-131a6 /
+        NF-33: visit is `cancelled`, `exited` or `pickup_resolved`;
+        INV-TERMINAL-VISIT-NO-AUTH; after not-found and scope, before
+        student-level checks; zero writes); 409 `VISIT_DISASSOCIATED`; 409
         `VISIT_MISMATCH` (visit not linked to the student, no recorded party,
         or recorded party not eligible per shared `guardianEligibility` —
         guardian, or delegation creator; restricted = active row with
@@ -4098,7 +4167,9 @@ paths:
           $ref: '#/components/responses/Conflict'
           description: |
             `MODE_NOT_ENHANCED`, `STALE_EPOCH`, `VISIT_SESSION_MISMATCH`,
-            `VISIT_DISASSOCIATED`, `VISIT_MISMATCH`, `DELEGATION_DATE_MISMATCH`
+            `INVALID_TRANSITION` (P2-131a6 / NF-33: visit is `cancelled`,
+            `exited` or `pickup_resolved`; INV-TERMINAL-VISIT-NO-AUTH; zero
+            writes), `VISIT_DISASSOCIATED`, `VISIT_MISMATCH`, `DELEGATION_DATE_MISMATCH`
             (delegate party only; checked after `VISIT_MISMATCH`),
             `GRANT_REVOKED`, `ALREADY_CONSUMED`, `IDEMPOTENCY_KEY_REUSE`.
             Generic messages; no restriction detail.
@@ -4159,7 +4230,11 @@ paths:
           transaction: reservation read, 404 `RESERVATION_UNKNOWN`;
           per-student release lock (:1298); `MODE_NOT_ENHANCED`;
           `RESERVATION_EXPIRED`; `ALREADY_CONSUMED` (reservation committed);
-          `RESERVATION_VISIT_MISSING`; visit scope, `VISIT_DISASSOCIATED`,
+          `RESERVATION_VISIT_MISSING`; visit scope; 409 `INVALID_TRANSITION`
+          (P2-131a6 / NF-33: the reservation's visit is `cancelled`,
+          `exited` or `pickup_resolved`; INV-TERMINAL-VISIT-NO-AUTH; after
+          the visit is found, before student-level link/party checks; zero
+          writes); `VISIT_DISASSOCIATED`,
           link, recorded party (`VISIT_MISMATCH`); `ALREADY_CONSUMED` same
           (session, student, visit) (:1324); **`ALREADY_CONSUMED` per date
           (:1326)**; delegate only: `DELEGATION_DATE_MISMATCH`, grant
@@ -4228,6 +4303,9 @@ paths:
           description: |
             `MODE_NOT_ENHANCED`, `RESERVATION_EXPIRED`, `ALREADY_CONSUMED`,
             `RESERVATION_VISIT_MISSING`, `VISIT_SESSION_MISMATCH`,
+            `INVALID_TRANSITION` (P2-131a6 / NF-33: the reservation's visit
+            is `cancelled`, `exited` or `pickup_resolved`;
+            INV-TERMINAL-VISIT-NO-AUTH; zero writes),
             `VISIT_DISASSOCIATED`, `VISIT_MISMATCH`, `DELEGATION_DATE_MISMATCH`
             (delegate party only), `GRANT_REVOKED`, `VERSION_CONFLICT`,
             `IDEMPOTENCY_KEY_REUSE`. Generic messages; no restriction detail.
@@ -5618,14 +5696,31 @@ paths:
         (`release_commit_id` on the dismissal or a reservation, including
         after return-to-class invalidation); a physical handoff /
         `handed_over` / confirm-physical row; an authorize-release /
-        `release_authorized` artefact; a successful QR validate
-        (`visit_party` row — Coordinator listed this). Closed blocker
-        codes, in enum order: `student_held`, `physical_handoff_recorded`,
+        `release_authorized` artefact; a successful QR validate (`visit_party` with source
+        `qr_validate` — Coordinator listed this;
+        **`qr_presentation_validated` does not include source
+        `checkpoint_confirm`**, matching as-built `evaluateRevertBlockers`
+        and the Q-A15 QR-validate artefact). Closed blocker codes, in enum
+        order: `student_held`, `physical_handoff_recorded`,
         `release_committed`, `release_reservation_exists`,
-        `qr_presentation_validated`, `already_released_on_date`,
-        `visit_binding_live`. 409 `INVALID_STATE` is used rather than
+        `qr_presentation_validated`, `visit_party_on_cancelled_visit`,
+        `already_released_on_date`, `visit_binding_live`. 409
+        `INVALID_STATE` is used rather than
         `ALREADY_CONSUMED`. All applicable blockers are listed, enum order
         then `studentId`. Nothing is written.
+
+        **P2-131a6 / NF-33 revert blocker `visit_party_on_cancelled_visit`:**
+        any `visit_party` row for this student on this school date whose
+        visit is `cancelled`, **including** source `checkpoint_confirm`
+        (guardian-arrival), `qr_validate`, and `guardian_takeover`, refuses
+        the revert with 409 `INVALID_STATE` (listed in enum order). This is
+        additive to Q-A15, not a narrowing: Q-A15's
+        `qr_presentation_validated` remains QR-validate-only (any visit
+        state) and still excludes `checkpoint_confirm`. The new blocker
+        closes the window Security found: arrival → mark-absent → cancel →
+        revert would otherwise restore `expected` while a stale
+        `checkpoint_confirm` party remains on the cancelled visit.
+        Q-A15 stays OPEN for Chandra; this pin stands independently.
 
         **Q-A13 (fail-closed):** an `absent` or bus/walker row whose
         `visit_id` is set and whose visit is still **live** (not `cancelled`
@@ -9360,18 +9455,23 @@ components:
     DismissalRevertBlockerCode:
       type: string
       description: |
-        P2-131a4b (Q-A15 fail-closed default; Q-A13). Closed enum for 409
-        `INVALID_STATE` on revert. Any reservation, commit, handover or
-        QR-validate row for this student on this school date blocks,
-        whatever its status (live, expired, invalidated, consumed).
-        `visit_binding_live` blocks while visit_id points at a visit that
-        is not cancelled or exited.
+        P2-131a4b (Q-A15 fail-closed default; Q-A13) / P2-131a6 (NF-33).
+        Closed enum for 409 `INVALID_STATE` on revert. Any reservation,
+        commit, handover or QR-validate (`source = qr_validate`) row for
+        this student on this school date blocks, whatever its status
+        (live, expired, invalidated, consumed).
+        `qr_presentation_validated` does not include
+        `checkpoint_confirm`. `visit_party_on_cancelled_visit` (NF-33)
+        blocks any `visit_party` (including `checkpoint_confirm`) whose
+        visit is `cancelled`. `visit_binding_live` blocks while visit_id
+        points at a visit that is not cancelled or exited.
       enum:
         - student_held
         - physical_handoff_recorded
         - release_committed
         - release_reservation_exists
         - qr_presentation_validated
+        - visit_party_on_cancelled_visit
         - already_released_on_date
         - visit_binding_live
     DismissalRevertBlockedError:

@@ -259,6 +259,8 @@ No audit deletion, purge or retention change (decision 3).
 - **INV-DISP-4** Bus/walker rows carry no vehicle evidence; `visit_id` stays NULL (PRD-009.3).
 - **INV-DISP-5** Visit exit and batch close never change a dismissal or mark a student collected; batch close never exits a visit.
 - **INV-REVERT-1** (Chandra approval boundary, as reported by Coordinator): a revert never clears a hold, never releases a student, and never re-binds a visit.
+- **INV-TERMINAL-VISIT-NO-AUTH** (P2-131a6 / NF-33): an Enhanced authorization write tied to a visit MUST refuse when `vehicle_visit.state` is `cancelled`, `exited` or `pickup_resolved`, with 409 `INVALID_TRANSITION` and zero writes (no reservation, commit, verification, `visit_party` or audit row). The check uses the visit row's state, not a stale `visit_student` or `visit_party` row and not `student_dismissal.visit_id`. A stale link while the dismissal is unbound MUST NOT authorize the write.
+
 
 
 ## 7. Status mapping (Teacher / RCC / Parent)
@@ -421,3 +423,40 @@ Q2 is written **exactly as approved**. This wave adds no extra safeguards: no du
 1. **`discardBatch`:** `held` is removed from the source states. A held batch is 409 `INVALID_TRANSITION`. Justification: `held` is the batch's own state, and this route already uses `INVALID_TRANSITION` for every other non-source state (`exit_authorized`, `clearing`, `closed`). Discard has no `INVALID_STATE` / `details.blockers` pattern. Nothing is written; the hold is unchanged.
 2. **`cancelVisit`:** `student_held` already refused a bound held student (409 `INVALID_STATE`, nothing written, no partial unbind). A visit in a `held` batch can still be in a cancel source state (`assigned_to_batch`, `loading`, etc.). If all of *that* visit's students are absent/bus/walker and none is held, cancel would previously have succeeded. P2-131a5 adds closed blocker `batch_held`. The whole cancel is 409 `INVALID_STATE`, nothing is written, no partial unbind. Justification: the visit *state* is still a valid source, so this is a side-condition blocker like `student_held`, not `INVALID_TRANSITION`.
 3. **RCC `NOT_OFFERED` for both is correct.** Q-A1 stays **OPEN**: no terminal path for a held batch; the session stays unclosable; no force-close. `RECONCILIATION_INCOMPLETE.details` uses `hold_resolution_required` for a held batch and for visits in it (not `discard_or_complete_required`, which would imply discard is the way out).
+
+## 15. P2-131a6 — NF-33 terminal visit must not authorize (Coordinator 9:28 PM CT)
+
+**Authority:** Coordinator, 2026-12-03 9:28 PM CT. Source: Security probe ruling `evidence/handoffs/TASK-P2-131bc-security-probe-ruling.md` on main `13e15198`, NF-33 bullet (read-only). Security, QA and Backend files are not edited here.
+
+### Finding (as reported)
+
+After `cancel(all_students_non_car)` + Q2 revert, a cancelled visit could still reserve and commit a release and take a driver verification. Root cause: the Enhanced authorization path never checked visit state (`assertVisitScope` only existence + session; `assertVisitStudentLink` and `resolveRecordedParty` accepted stale `visit_student` / `visit_party` when the dismissal was unbound). `evaluateRevertBlockers` for `qr_presentation_validated` excluded `checkpoint_confirm`, so a guardian-arrival party did not block the revert. `guardianArrivalService` already refused `TERMINAL_VISIT_STATES` (`cancelled`, `exited`, `pickup_resolved`) with 409 `INVALID_TRANSITION`. Regression: probe `C2W-STALE-PARTY` (test V) must flip to PASS.
+
+### INV-TERMINAL-VISIT-NO-AUTH
+
+A visit in `cancelled`, `exited` or `pickup_resolved` refuses every Enhanced authorization write tied to that visit. Code: **409 `INVALID_TRANSITION`**, reused from guardian-arrival / `TERMINAL_VISIT_STATES`. It is already a 409 `ErrorBody` code on these routes (or on sibling state-machine refusals). Check position: after not-found and scope, before student-level checks. Zero writes. Not bypassable through a stale `visit_student` or `visit_party` row while the dismissal is unbound.
+
+### Codes chosen per route
+
+| Route | operationId | Code | Fit |
+|---|---|---|---|
+| `POST /visits/{visitId}/students/{studentId}/reserve-release` | `reserveVisitRelease` | 409 `INVALID_TRANSITION` | New listing on an existing 409 `ErrorBody` / Conflict response. After `VISIT_SESSION_MISMATCH`, before `VISIT_DISASSOCIATED` / `VISIT_MISMATCH`. |
+| `POST /release-reservations/{reservationId}/commit-consumption` | `commitReservation` | 409 `INVALID_TRANSITION` | Same. After the reservation's visit is found (`RESERVATION_VISIT_MISSING` first), before link/party. |
+| `POST /delegations/{delegationId}/reserve-release` | `reserveDelegationRelease` | 409 `INVALID_TRANSITION` | `visitId` is required in the body (P2-059a). After visit `NOT_FOUND` / `VISIT_SESSION_MISMATCH`, before (b)/(c) match. |
+| `POST /delegations/{delegationId}/commit-consumption` | `commitDelegationConsumption` | 409 `INVALID_TRANSITION` | Second commit. After the reservation's visit is found, before student-level checks. |
+| `POST /visits/{visitId}/driver-verifications` | `recordDriverVerification` | 409 `INVALID_TRANSITION` | Added to the existing 409 `ErrorBody`. After 404 visit/session and `ENHANCED_ONLY`, before party binding. Zero writes, no audit row. |
+| `POST /qr-presentations/validate` | `validateQrPresentation` | 409 `INVALID_TRANSITION` (not 200 `WRONG_SCOPE`) | Q-A3 already uses 409 `ErrorBody` here for a hard policy refusal with no idempotency record. A terminal visit is the same class. `WRONG_SCOPE` stays the neutral 200 for unknown / out-of-school visits and live-visit binding misses. |
+| `POST /visits/{visitId}/guardian-arrival` | `confirmGuardianArrival` | 409 `INVALID_TRANSITION` | **Already contracted** (as-built `TERMINAL_VISIT_STATES`). P2-131a6 pins the check-order position and the invariant. |
+| `POST /visits/{visitId}/guardian-takeover` | `guardianTakeover` | 409 `INVALID_TRANSITION` | VisitId-keyed Enhanced write that records a `visit_party`. After 404 / `SESSION_CLOSED`, before student-level checks. |
+| `POST /dismissals/{dismissalId}/handoff` | `authorizeHandoff` | 409 `INVALID_TRANSITION` | Path is dismissal-keyed but **requires `visitId`** in the body. The code already exists for dismissal state-machine refusals; P2-131a6 extends it to a terminal visit, after the visit is found, before `NOT_ASSOCIATED`. |
+| `POST /dismissals/{dismissalId}/confirm-physical-handoff` | `confirmPhysicalHandoff` | 409 `INVALID_TRANSITION` | Not path-keyed by visitId (keyed by `releaseCommitId`). Same existing code, applied when the commit's visit is terminal, after commit and visit are found. |
+
+Reads (`GET /visits/{visitId}/students/{studentId}/guardians`) already refuse a terminal visit; unchanged. Claim mint/renew are not visitId-keyed; Q-A3 `STUDENT_UNAVAILABLE` is unchanged and is not this pin.
+
+### Revert blocker, reconciled with Q-A15
+
+New closed blocker **`visit_party_on_cancelled_visit`**: any `visit_party` for that student and school date on a **cancelled** visit, including source `checkpoint_confirm` (guardian-arrival), `qr_validate`, and `guardian_takeover` → 409 `INVALID_STATE`, listed in enum order (after `qr_presentation_validated`, before `already_released_on_date`).
+
+**Q-A15 reconciliation:** `qr_presentation_validated` stays the Q-A15 QR-validate artefact: a `visit_party` with source `qr_validate` for that student and school date (any visit state). It does **not** include `checkpoint_confirm`, matching as-built `evaluateRevertBlockers` and Security's observation. The new blocker is additive, not a narrowing. Q-A15 stays OPEN for Chandra; this NF-33 pin stands independently. Both codes are listed when both apply (QR party on a cancelled visit).
+
+Together with INV-TERMINAL-VISIT-NO-AUTH, either a refused revert (stale `checkpoint_confirm` party) or a 409 on reserve/commit/verify after a revert that had no such party is enough for `C2W-STALE-PARTY` to PASS. Test S (revert after cancel with no party) still expects 200 and a cleared `visit_id`.
