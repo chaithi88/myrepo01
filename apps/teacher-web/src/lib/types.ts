@@ -55,6 +55,12 @@ export interface DismissalDto {
   responsibleStaffId?: string | null;
   /** student.classroom_id published on the dismissal DTO (P2-030a). */
   classroomId?: string | null;
+  /**
+   * P2-131a / ADR-014 R1 — method tag on a classroom-recorded
+   * `dismissed_other_method` row (`bus` | `walker`); null/absent otherwise
+   * (incl. retained). Read-only; never a vehicle field.
+   */
+  otherMethod?: 'bus' | 'walker' | null;
 }
 
 export interface VisitDto {

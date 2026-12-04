@@ -73,6 +73,11 @@ export interface ParentTodayChildDto {
   pickupMethod: string | null;
   broadStatus: string | null;
   dismissalState: string | null;
+  /**
+   * P2-131a (additive, Backend P2-131b): 'bus' | 'walker' on dismiss-other-method rows, else null.
+   * Optional: absent until P2-131b is live. Unknown values are ignored by the mapper.
+   */
+  otherMethod?: string | null;
   familyId: string | null;
 }
 
@@ -119,6 +124,11 @@ export interface TodayChildCard {
   dismissalState?: string | null;
   /** ParentView label — Ready for pickup / Release authorized / Handed over. */
   dismissalLabel?: string | null;
+  /**
+   * P2-131p (additive, read-only): recorded classroom disposition (absent / bus / walker).
+   * null/absent when none recorded or the server did not send it. Never staff or reason text.
+   */
+  disposition?: import('../lib/dispositionStatus').ChildDisposition | null;
 }
 
 export interface TodaySnapshot {

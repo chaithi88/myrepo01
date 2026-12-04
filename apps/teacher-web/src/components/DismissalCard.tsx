@@ -87,6 +87,11 @@ export function DismissalCard({
         {supervision.kind === 'retained' ? (
           <span className="chip retained">{supervision.label}</span>
         ) : null}
+        {supervision.kind === 'recorded' ? (
+          <span className="chip retained" data-testid="recorded-disposition">
+            {supervision.label}
+          </span>
+        ) : null}
       </div>
       {dismissal.visitId ? <div className="muted">Visit {dismissal.visitId.slice(0, 8)}…</div> : null}
       {supervision.kind === 'retained' ? (
@@ -99,14 +104,14 @@ export function DismissalCard({
             : supervision.safeDisposition.text}
         </div>
       ) : null}
-      {supervision.kind !== 'none' ? (
+      {supervision.kind === 'held' || supervision.kind === 'retained' ? (
         <div
           className={supervision.reason.kind === 'known' ? 'muted' : 'muted detail-unavailable'}
           data-testid="hold-reason"
         >
           {supervision.reason.kind === 'known' ? `Reason: ${supervision.reason.text}` : supervision.reason.text}
         </div>
-      ) : dismissal.reason ? (
+      ) : supervision.kind === 'none' && dismissal.reason ? (
         <div className="muted">Reason: {dismissal.reason}</div>
       ) : null}
       {error ? <div className="banner error">{error}</div> : null}

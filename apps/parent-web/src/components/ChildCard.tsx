@@ -57,6 +57,15 @@ export function ChildCard(props: {
             {child.dismissalLabel}
           </span>
         ) : null}
+        {child.disposition ? (
+          <span
+            className="badge badge--synth"
+            data-testid="disposition-status"
+            data-disposition={child.disposition.kind}
+          >
+            {child.disposition.label}
+          </span>
+        ) : null}
         {child.relationshipStatus === 'pending-school-approval' ? (
           <span className="badge badge--synth">Pending school approval</span>
         ) : null}

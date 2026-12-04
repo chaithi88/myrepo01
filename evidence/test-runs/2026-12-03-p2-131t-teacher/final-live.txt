@@ -1,0 +1,45 @@
+START 2026-12-03 19:24:55 CST
+f0798c06 P2-131t: teacher-web classroom dispositions (absent/bus/walker) against P2-131a contract; live suite ready; guardian live setup omits authorizationRevision
+
+> @rideguard/teacher-web@0.0.1 test:integration
+> node --import tsx --test test/integration-live.test.ts
+
+▶ teacher-web live Standard path (requires cloud-api)
+  ✔ API is reachable (P2-085v: unreachable fails, never skips) (0.572138ms)
+  ✔ GET /v1/me for teacher + pickup actors (11.752349ms)
+  ✔ raw Bearer app_user.id is rejected (UNSIGNED_TOKEN_REJECTED) (2.12533ms)
+  ✔ acknowledge → ready → handoff → physical for Standard session (84.516179ms)
+P2093B_STANDARD_LIVE {"session":"3a7d1baf-9f7b-472e-a4bb-43b4438b6855","calls":["authorize","confirmPhysical"],"finalState":"handed_over"}
+  ✔ P2-093b: Standard ready-card one confirm still runs authorize + physical in one action (unchanged) (79.371128ms)
+  ✔ hold then retain against real cloud-api (never collected) (35.215255ms)
+✔ teacher-web live Standard path (requires cloud-api) (243.284797ms)
+▶ teacher-web live Enhanced path (requires cloud-api + P2-004 seed)
+  ✔ denial MODE_NOT_ENHANCED on Standard session; validate×2 active; reserve→commit; physical if ready (59.422758ms)
+P2093E_LIVE {"dismissalState":"handed_over","hasReleaseCommitId":true,"partyRecorded":"delegate","viewKind":"delegate","doneSteps":[],"recover":null,"stateOnlyWouldMarkDone":true}
+  ✔ P2-093e: after the delegate handoff, the guardian panel view from SERVER data is the neutral delegate note (5.626717ms)
+✔ teacher-web live Enhanced path (requires cloud-api + P2-004 seed) (65.328328ms)
+▶ teacher-web live guardian arrival (P2-077 / P2-077b)
+  ✔ lists guardians on seeded Enhanced visit (names only; Casey See office) (3.015221ms)
+  ✔ fresh visit: list → confirm Avery → arrivalConfirmed; flags stay false (35.12289ms)
+  ✔ classroom_staff cannot list guardians (403 ROLE_DENIED) (1.663678ms)
+✔ teacher-web live guardian arrival (P2-077 / P2-077b) (40.10909ms)
+P2-085t Pine sessions=0 visits=0 picked=''
+▶ teacher-web live pickup school scope (P2-085t, Pine actor vs Oak data)
+  ✔ Pine /v1/me is Pine; Pine sessions/visits never include Oak; helper yields no prefill (5.531473ms)
+P2-085t Pine listVisits(Oak session) -> {"ok":false,"status":404,"code":"SESSION_NOT_FOUND"}
+  ✔ Pine reading Oak Enhanced session visits is denied (no Oak rows) (1.742217ms)
+P2-085t Pine validate(Oak QR) -> {"ok":true,"value":{"valid":false,"reasonCode":"WRONG_SCOPE","message":"Visit not found in school scope","delegationId":null,"studentId":null,"state":null,"authorizationRevision":null,"consumed":false}}
+  ✔ Pine validating the Oak Jordan QR (X-School-Id Pine) -> valid:false WRONG_SCOPE; honest copy (2.926244ms)
+P2-085t Pine as Oak listVisits -> {"ok":false,"status":403,"code":"CROSS_SCHOOL_DENIED"}
+  ✔ Pine token claiming X-School-Id Oak -> 403 CROSS_SCHOOL_DENIED; honest copy (1.639866ms)
+✔ teacher-web live pickup school scope (P2-085t, Pine actor vs Oak data) (12.103331ms)
+ℹ tests 15
+ℹ suites 4
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 483.486101
+exit 0
+END 2026-12-03 19:24:56 CST

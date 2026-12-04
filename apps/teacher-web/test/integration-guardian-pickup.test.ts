@@ -199,11 +199,9 @@ describe('P2-093 live Enhanced guardian pickup (pickup_staff only, no delegation
       {
         driverPersonId: SYNTHETIC_IDS.userOakGuardianAvery,
         approvedMethod: 'staff_visual_id_check',
-        // Guardian party has no grant revision: contract P2-120f item 4 says a sent value is
-        // validated and ignored (stored 0). The as-built server (verificationService.ts L44-50)
-        // still REQUIRES the field (400 INVALID_VERIFICATION) — P2-120f optional input not yet
-        // implemented; reported as a server/contract gap. 1 is the contract-valid value QA J1 sends.
-        authorizationRevision: 1,
+        // P2-131t: authorizationRevision omitted per Security P2-120f (never guessed, never
+        // null). Backend AR P2-123k-a (6de37649) accepts omission and derives the revision
+        // server-side; a guardian party has no grant revision.
       },
       newIdempotencyKey('it-driver-ver'),
     );
