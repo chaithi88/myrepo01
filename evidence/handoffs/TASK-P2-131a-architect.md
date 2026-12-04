@@ -193,7 +193,7 @@ File: `services/cloud-api/src/policy/p2-131-disposition-policy.ts` (Backend tip 
 
 1. **Policy file.** Update the file header: Q1/Q2/Q3 are approved (Chandra, 2026-12-03 7:47 PM CT, as reported by Coordinator (t529s2288)). Set `DISPOSITION_RECORD_ROLES = ['classroom_staff', 'school_admin']`. Add `DISPOSITION_REVERT_ROLES = ['school_admin']`. Add `DISPOSITION_STAFF_REASON_CODES = ['parent_contacted_school', 'school_record', 'classroom_report', 'other_documented']` and `DISPOSITION_REVERT_REASON_CODES = ['recorded_in_error', 'plan_changed']`. Keep `METHOD_MISMATCH_*` and `DISPOSITION_SOURCE_STATES` as they are. Add helpers: `reasonCode` required when `actor.role === 'school_admin'` on record routes (422 `VALIDATION` if missing or not in the enum); optional for `classroom_staff` (if present, must be in the enum). Do not require a reason in the schema sense for classroom (existing `{expectedVersion}` bodies stay valid).
 2. **`dismissalService.ts` record paths.** `requireRole(DISPOSITION_RECORD_ROLES)`. Call `assertAssignedClassroomForStaging` only for `classroom_staff` (skip for `school_admin`). Accept `reasonCode` in the body allowlist (`Set(['expectedVersion'])` + `reasonCode`; dismiss-other also `method`). **Do not change check precedence** (ruling 1: state then plan, already correct in `assertDispositionPreconditions`). **Do not clear `visit_id` on mark-absent** (ruling 2; the UPDATE already leaves it). Audit `actorRole` from the actor; set `afterState.staffReasonCode` when provided; action `reason` stays `marked_absent` / `dismissed_bus` / `dismissed_walker`. Outbox: `actorRole` enum, optional `staffReasonCode`.
-3. **`POST /v1/dismissals/:dismissalId/revert`.** New `revertDismissalDisposition`. Role `school_admin` only. Body `{expectedVersion, reasonCode}`. Check order exactly as OpenAPI. Domain command `revert_disposition` (`packages/domain/src/states/studentDismissal.ts`: `absent` and `dismissed_other_method` → `expected`; reject everything else with `INVALID_TRANSITION`). Clear `other_method` (NULL). Release-exists blockers (school-date scoped, including closed sessions of the same date): `student_held`, `physical_handoff_recorded`, `release_committed`, `release_reservation_live`, `already_released_on_date` → 409 `INVALID_STATE` with `details.blockers`. Do **not** invalidate reservations or commits (Q-A4). Visit binding: keep if the visit is in `detected|needs_resolution|queued|assigned_to_batch|loading`; set `visit_id` NULL if the visit is `pickup_resolved|exited|cancelled` or missing (must not revive a cancelled visit). Audit + outbox `dismissal.disposition_reverted` per `audit-events.p2-131a4.json`. Idempotency as the other disposition writes. Never grants pickup authority.
+3. **`POST /v1/dismissals/:dismissalId/revert`.** New `revertDismissalDisposition`. Role `school_admin` only. Body `{expectedVersion, reasonCode}`. Check order exactly as OpenAPI. *(Visit binding, source states, and the "any release" blocker list in this bullet are **superseded by §11** / Q-A13–Q-A15. Do not keep a live visit binding on a successful revert.)* Domain command `revert_disposition`. Clear `other_method` (NULL). Do **not** invalidate reservations or commits (Q-A4). Audit + outbox `dismissal.disposition_reverted` per `audit-events.p2-131a4.json`. Idempotency as the other disposition writes. Never grants pickup authority.
 4. **Cancel `student_not_expected` (Security 4.2 / Q-A10b).** For `false_detection`, if any bound student is not still `expected`, 409 `INVALID_STATE` with `student_not_expected` (and any other applicable blockers). Refuse the whole cancel. Write nothing. No partial unbind. Mixed case (one expected + one absent) is a refusal.
 5. **`visit_student` / close (Security 4.1 / Q-A10a).** Roster, session close, and unresolved lists query `student_dismissal` only. Leftover `visit_student` / `Visit.studentIds` must not hide an `expected` student, count them as reconciled, or block a later bind. Optional: delete `visit_student` for the cancelled visit in the same transaction. Conformance test: after `false_detection`, close is still `DISPOSITION_INCOMPLETE` while those rows are `expected`.
 6. **Discard in-tx re-check (Security 4.3 / Q-A11).** Re-read membership and require every member `cancelled` (or no members) inside the write transaction (`allMemberVisitsCancelled` + CAS), not only before it.
@@ -211,7 +211,7 @@ File: `services/cloud-api/src/policy/p2-131-disposition-policy.ts` (Backend tip 
 
 1. Classroom staff UI unchanged in role: assigned students only. Optionally send `reasonCode`; do not require it. Show 409 `METHOD_MISMATCH` as today (Q3 approved — point the teacher at the plan-change flow, not an override).
 2. Do not add a teacher revert control (`school_admin` only). A 403 `ROLE_DENIED` on `/revert` is expected.
-3. After a student is reverted to `expected`, render them as any other `expected` row (clear any absent/bus/walker tag; `otherMethod` is null). If `visitId` is still set, show the ordinary in-flow/bound state, not a disposition tag.
+3. After a student is reverted to `expected`, render them as any other `expected` row (clear any absent/bus/walker tag; `otherMethod` is null). *(P2-131a4b: a successful revert always leaves `visitId` null — see §11. A still-bound absent row cannot be reverted until the visit is cancelled.)*
 
 ### 10.3 RCC delta
 
@@ -242,3 +242,59 @@ File: `services/cloud-api/src/policy/p2-131-disposition-policy.ts` (Backend tip 
 11. Matrix / S1: only the granted role×route cells are 2xx; every explicit deny row is 403 `ROLE_DENIED` and writes nothing. Update the plan's S1 oracle so `school_admin` is allowed on the two record routes and on revert.
 12. Q-A1/Q-A2 fail-closed: no new terminal path for a held batch/visit; no close override for a deactivated student's provisioned row.
 13. Q3 approved: plan mismatch / no plan / bound visit still 409 `METHOD_MISMATCH`; no admin override.
+
+## 11. P2-131a4b — revert route and Q-A12..Q-A15 (Thu 2026-12-03, 7:58 PM CST)
+
+**Authority:** Coordinator 7:58 PM CT, folding Security revised plan `e7cd2fe4` (read-only). Q2 is not re-opened. Times are America/Chicago (CST).
+
+### Route name
+
+Adopted: `POST /dismissals/{dismissalId}/revert` in OpenAPI, served as `POST /v1/dismissals/{dismissalId}/revert`. This **is** Security's placeholder `POST /v1/dismissals/{id}/revert`. Path conventions already omit `/v1` in the OpenAPI file and use `{dismissalId}` (same parameter name as mark-absent and dismiss-other-method). No alternate path.
+
+### Verdicts
+
+| ID | Verdict | Notes |
+|---|---|---|
+| Route | Adopted | `POST /v1/dismissals/{dismissalId}/revert` = Security placeholder. |
+| **Q-A12** | Same schema | One `MarkAbsentRequest` / `DismissOtherMethodRequest`. Same closed `reasonCode` enum. Required for `school_admin` (service 422). Optional for `classroom_staff`. Not two body types. Technical confirmation of Q1. |
+| **Q-A13** | Refuse 409 while a live visit is bound | Blocker `visit_binding_live`. Cancel (or exited) first. Successful revert always clears `visit_id` to NULL. A revert never re-binds. Overrides the P2-131a4 keep-live-binding effect. |
+| **Q-A14** | Refuse | `held`, retained, and `handed_over` → 409 `INVALID_TRANSITION`. Sources: `absent`, or `dismissed_other_method` with `other_method` in {bus, walker}. Security's default. |
+| **Q-A15** | Fail-closed default; **OPEN** for Chandra | Any reservation, commit, handover or QR-validate row for that student and school date, whatever its status (including expired, invalidated, consumed). Default ships. Chandra may narrow it. |
+| **INV-REVERT-1** | Invariant | A revert never clears a hold, never releases a student, and never re-binds a visit. |
+| **Q2 / Q-C10** | Q2 exact; Q-C10 pending | Add no extra safeguards (no dual control, no notification, no time window). Q-C10 is asked of Chandra separately. |
+
+### 11.1 Backend P2-131c delta (amends §10.1 item 3)
+
+1. **Route.** Implement `POST /v1/dismissals/:dismissalId/revert` (`revertDismissalDisposition`). No other path.
+2. **Domain `revert_disposition`.** Allowed only from `absent`, or from `dismissed_other_method` when `other_method` is `bus` or `walker`. `held`, retained (`other_method` NULL / `hold_disposition` `retained`), `handed_over`, `expected`, and every other state → 409 `INVALID_TRANSITION`. Zero writes. The hold is unchanged.
+3. **Q-A13.** If `visit_id` is set and the visit is not `cancelled` or `exited` (or the visit is missing), 409 `INVALID_STATE` with `visit_binding_live`. After a cancelled or exited visit, allow the revert and set `visit_id` NULL in the same CAS. Never write a non-null `visit_id`. Event `visitBindingKept` is always `false`; `visitId` in the 200 body and event is always null.
+4. **Q-A15 blockers** (school-date scoped, any session of this school, including closed sessions). 409 `INVALID_STATE` + `details.blockers`, not `ALREADY_CONSUMED`. Closed codes in enum order: `student_held`, `physical_handoff_recorded`, `release_committed`, `release_reservation_exists` (any `release_reservation` row, including expired, invalidated, consumed, committed), `qr_presentation_validated` (a `visit_party` row from a successful QR validate), `already_released_on_date`, `visit_binding_live`. Do **not** invalidate or delete those artefacts (Q-A4). `release_reservation_live` is **not** used on this route.
+5. **INV-REVERT-1.** Never clear a hold, never release a student, never re-bind a visit, never write `hold_*` / `retain_*` / `held_responsible_staff_id` / `invalidated_*` / `release_commit_id`, never grant pickup authority, never write a signal.
+6. **Q-C10 / Q2.** Add no extra safeguards. No second actor, no notification, no time window, no "reverted-from" mark. Do not 403 or 409 for the absence of those.
+7. **Q-A12.** Already in §10.1 item 1–2: one schema; required `reasonCode` only for `school_admin`. No second request type.
+8. **Tests** (three drivers + TCP pg), in addition to §10.1 item 14: live-bound absent revert is 409 `visit_binding_live` and writes nothing; after `all_students_non_car` cancel, revert 200 and `visit_id` is NULL (cancelled visit stays cancelled); `held` / retained / `handed_over` are 409 `INVALID_TRANSITION` and the hold is unchanged; expired reservation, invalidated reservation, consumed reservation, and QR-validate-only (`visit_party` with no reservation) each block revert; no extra-safeguard check is required for a well-formed school_admin revert.
+
+### 11.2 QA delta
+
+1. Contract route under test is `POST /v1/dismissals/{dismissalId}/revert`.
+2. Q-A12: classroom record body without `reasonCode` still 200; school_admin without it is 422; both roles accept the same enum when present; a second/different body type must not appear.
+3. Q-A13: bound-to-queued (and detected / loading / assigned_to_batch / needs_resolution) absent revert → 409 `INVALID_STATE` / `visit_binding_live`, zero writes, binding unchanged. After cancel with `all_students_non_car`, revert → 200, `visitId` null, visit remains cancelled. Probe that a successful revert never sets `visit_id`.
+4. Q-A14: held, retained, and handed_over revert → 409 `INVALID_TRANSITION`, zero writes, hold/retain unchanged. Do not treat retained as a revert source just because the state name is `dismissed_other_method`.
+5. Q-A15 / S13-RELEASE: each of live, expired, invalidated, and consumed reservations; a commit (including an invalidated commit); a physical handoff; authorize-release; and a QR validate success with no reservation — each alone is enough to refuse revert. Combined blockers are listed, enum order then `studentId`.
+6. INV-REVERT-1 probes: revert does not clear `hold_*`, does not write a release or commit, does not bind or re-bind a visit.
+7. Q-C10: do **not** fail a well-formed school_admin revert for lack of a second actor, a notification, or a time window. Q-C10 is pending; those checks are out of contract until Chandra rules.
+8. Access-matrix S1: grants and denials unchanged in role (school_admin only on revert). Oracle notes now include Q-A13–Q-A15 refusals. Enforcement labels stay `specified-not-built` until P2-131s flips them.
+
+### 11.3 Access-matrix delta
+
+No new grants and no new deny rows. The `school_admin` / `revert_disposition` notes are updated in the separate matrix commit (flagged for Security): Q-A13 live-binding refusal; Q-A14 held/retained/handed_over refusal; Q-A15 any-status reservation/commit/handover/QR-validate; INV-REVERT-1; no extra safeguards (Q-C10 pending). Existing Q-A8 deny rows for other roles stay 403 `ROLE_DENIED`.
+
+### 11.4 Teacher / RCC / Parent (small)
+
+- Teacher: no revert control. After a 200 revert the row is `expected` and unbound (`visitId` null). A still-bound absent student keeps the absent tag until the visit is cancelled and the row is reverted. Drop the earlier "if visitId is still set after revert, show in-flow state" rendering (that 200 no longer exists).
+- RCC: revert UI only on `absent` / bus / walker rows, not on held, retained, or handed_over. Surface `visit_binding_live` and the Q-A15 blockers with no override. After success, the student is expected and unbound.
+- Parent: unchanged mapping; a reverted child is `expected` (no leftover disposition tag, no leftover `otherMethod`, no leftover visit binding).
+
+### OPEN remaining after this wave
+
+Q4 / PRD-009.1, Q-VC1, Q-VC2 / Q-A1, Q-LBL1, Q-A2/Q-C4, Q-A3, **Q-A15** (default ships; Chandra may narrow "any release"), **Q-C10** (pending; Q2 unchanged). Untouched: audit retention, custody, offline, old Q1/Q2/Q4, QR bypass, delegate-without-QR, SEC-004, RG-016, edge parity (Q-A9).
