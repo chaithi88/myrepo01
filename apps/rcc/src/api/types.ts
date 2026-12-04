@@ -120,6 +120,43 @@ export interface BatchCloseBody {
   physicalExitConfirmed: true;
 }
 
+/** P2-131a4 DispositionReasonCode (closed; required for school_admin on record routes, optional for classroom_staff). */
+export type DispositionReasonCode = 'parent_contacted_school' | 'school_record' | 'classroom_report' | 'other_documented';
+/** P2-131a4 DispositionRevertReasonCode (closed; required). */
+export type DispositionRevertReasonCode = 'recorded_in_error' | 'plan_changed';
+/** P2-131a3 VisitCancelReasonCode (closed; verified by the server). */
+export type VisitCancelReasonCode = 'all_students_non_car' | 'false_detection';
+
+/** P2-131a4b MarkAbsentRequest (one shared schema; strict allowlist). */
+export interface MarkAbsentBody {
+  expectedVersion: number;
+  reasonCode?: DispositionReasonCode;
+}
+
+/** P2-131a / P2-131a4 DismissOtherMethodRequest (strict allowlist; no vehicle fields). */
+export interface DismissOtherMethodBody {
+  expectedVersion: number;
+  method: 'bus' | 'walker';
+  reasonCode?: DispositionReasonCode;
+}
+
+/** P2-131a4 DismissalRevertRequest (strict allowlist; reasonCode required). */
+export interface DismissalRevertBody {
+  expectedVersion: number;
+  reasonCode: DispositionRevertReasonCode;
+}
+
+/** P2-131a3 VisitCancelRequest (strict allowlist). */
+export interface VisitCancelBody {
+  expectedVersion: number;
+  reasonCode: VisitCancelReasonCode;
+}
+
+/** P2-131a3 BatchDiscardRequest (no reason, no physicalExitConfirmed). */
+export interface BatchDiscardBody {
+  expectedVersion: number;
+}
+
 /** P2-131a BatchTransitionResponse (begin-clearing / close). No bay fields; no signal command. */
 export interface BatchTransitionResponse {
   batchId: string;

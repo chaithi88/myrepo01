@@ -1,6 +1,6 @@
 # TASK-P2-131r (RCC) — absent / bus / walker dispositions, visit exit, batch clearing + close
 
-**Status: INTERIM — Backend P2-131b/c is NOT merged to main.** UI built against the P2-131a contract and fixtures. The
+**Status: INTERIM — Backend P2-131b/c and the P2-131a3/a4/a4b follow-up are NOT merged to main. Round 3 (Q1/Q2/cancel/discard, base main `d3c97391`) below.** UI built against the P2-131a contract and fixtures. The
 real-API tests for the new routes are capability-probed: on a server without the routes they report PENDING (it.todo);
 on a server with them they are hard assertions. **Verified live against Backend `task/P2-131bc-dispositions-exit-close`
 tip `1902b4247ce4c7ad98c9efe7ab112408e5cf3a1e`** (see "Live verification against 1902b424"; not merged, not pushed). Stays
@@ -16,6 +16,110 @@ Readiness: *implemented + simulated* (fixtures/mocks, real cloud-api for existin
 | Requirement IDs | RG-016 (stays OPEN), PRD-009.1 (stays Not met / OPEN, R4), PRD-009.2, PRD-009.3, decision 15, item 10, item 9 |
 | Contract | ADR-014 (`docs/architecture/DECISIONS.md`), `docs/architecture/P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md`, `packages/contracts/openapi/openapi.yaml`, `packages/contracts/fixtures/responses/*` |
 | Push / main merge | None. Coordinator merges. |
+
+## Round 3 — Q1 record, Q2 revert, visit cancel, batch discard (contract main `d3c97391`) — INTERIM
+
+**Status: INTERIM.** Built against the P2-131a3 / P2-131a4 / P2-131a4b contract and fixtures only. Not tested live: the Backend
+tip `211b90bc` is held on a Security ruling (not used), and the cancel/discard + Q1/Q2 follow-up branch has not arrived.
+Real-API probes for the new routes report PENDING on this base and become hard assertions when the routes are served.
+
+- **Authority:** Chandra approved Q1–Q3 at 7:47 PM CST Thu 2026-12-03, **as reported by RG Coordinator** (not seen first-hand
+  by RCC). Assigned by RG Coordinator 8:04 PM CST.
+- **Base:** RCC tip `64dda4b8` + local main `d3c97391` brought in by **merge** (`git merge --no-ff d3c97391` → `a379d3e1`,
+  clean, no conflicts; merge-base `9d47b32c`). `d3c97391` touches no `apps/rcc` file.
+- **Path check:** `git diff --name-only d3c97391 HEAD` lists only `apps/rcc/**` and `evidence/**` (RCC-owned). No
+  `services/`, `packages/` or `tests/acceptance/` change.
+
+### What was built (bound to contract names; nothing invented)
+
+1. **Q1 record from RCC, school_admin only.** `lib/dispositions.ts`: `DISPOSITION_RECORD_ROLES = ['classroom_staff',
+   'school_admin']` (contract), `RCC_DISPOSITION_RECORD_ROLES = ['school_admin']`, `RCC_RENDERS_DISPOSITION_RECORDING = true`,
+   `canRecordDispositionInRcc(roles)` = holds `school_admin`. rcc_operator stays denied (contract: 403 `ROLE_DENIED`; it
+   does not say otherwise). `lib/dispositionActions.ts` `planRecordDisposition` → `POST /v1/dismissals/{dismissalId}/mark-absent`
+   `{ expectedVersion, reasonCode }` or `/dismiss-other-method` `{ expectedVersion, method: bus|walker, reasonCode }`, with a
+   required `DispositionReasonCode` picker (`parent_contacted_school`, `school_record`, `classroom_report`, `other_documented`;
+   no free text) and an Idempotency-Key per attempt. Client-side refusals: `ROLE_DENIED`, `OFFLINE`, `SESSION_CLOSED`,
+   `SESSION_NOT_ACTIVE`, `INVALID_TRANSITION` (held: retain is the only exit; other non-source states), `METHOD_MISMATCH`
+   (bus/walker on a visit-bound row), `VALIDATION` (no/unknown reason). The live pickup plan is not loaded by the RCC, so a
+   plan mismatch is left to the server (`METHOD_MISMATCH`). Copy: recording is a disposition, not a vehicle pickup release,
+   does not clear a hold and gives nobody pickup authority.
+2. **Q2 revert, school_admin only.** `planRevertDisposition` / `revertControlVisible` → `POST /v1/dismissals/{dismissalId}/revert`
+   `{ expectedVersion, reasonCode }` (`recorded_in_error` | `plan_changed`, required). The control renders only on absent /
+   bus / walker rows while the session is active or reopened and no client-visible blocker holds (row bound to a visit that
+   is not cancelled/exited or is missing from the snapshot → `visit_binding_live`; non-null `releaseCommitId` →
+   `release_committed`); on such rows it shows the reason instead, with no override. Nothing on held / retained /
+   handed_over / expected rows. Release history on the school date (reservations, QR, other sessions) is server-only;
+   server `INVALID_STATE` `details.blockers` are rendered in plain words.
+3. **Visit cancel and batch discard, rcc_operator only** (`lib/visitCancel.ts`, in the existing SessionClosePanel
+   reconciliation section; addresses gap 4). Cancel `POST /v1/visits/{visitId}/cancel` `{ expectedVersion, reasonCode }`
+   (`all_students_non_car` | `false_detection`), sources detected/needs_resolution/queued/assigned_to_batch/loading;
+   pickup_resolved → "exit it instead". Bound students = union of `Visit.studentIds` and dismissals with that `visitId`;
+   snapshot-visible blockers pre-listed in contract order (`student_held`, `physical_handoff_recorded`, `release_committed`,
+   `staging_in_progress`, `student_not_non_car`, `student_not_expected`, `not_disassociated`); `release_reservation_live` is
+   server-only. A suggested reason is pre-selected only when the snapshot shows no blocker (Q-VC1 fail closed: none for a
+   resolved visit whose students are all still expected). Discard `POST /v1/batches/{batchId}/discard` `{ expectedVersion }`
+   only when every member visit is cancelled (else `RECONCILIATION_INCOMPLETE`); exit_authorized / clearing / closed →
+   `INVALID_TRANSITION`. Per §10.3.4 the RCC does **not** offer cancel for a visit in a held batch or discard of a held batch
+   (client label `NOT_OFFERED`, no request).
+4. **RECONCILIATION_INCOMPLETE details** (`lib/reconBlockers.ts`): parsed from `details` only on session close, batch close
+   and batch discard; strict closed schema (unknown key, state, or blockingCode, or count mismatch → ignored; legacy body
+   without details still valid). SessionClosePanel lists each remaining visit/batch with `blockingCode: plain words`. One
+   close button; close/reopen unchanged (school_admin only).
+5. **Error text** `CODE: plain words (server detail)` for every new code, with route-specific `INVALID_STATE` words for
+   cancel/revert and `Blocked by: code: words (student …)` from `details.blockers` (closed codes only; off-schema bodies
+   such as `displayName` or unknown codes are ignored, never echoed).
+6. **Classification:** split kept — only `STALE_VERSION` / `VERSION_CONFLICT` are conflicts. No new top-level class. The
+   existing recon refusal set (`NON_CONFLICT_409` + `INVALID_TRANSITION`) now also covers the record, revert, cancel and
+   discard routes (`ReconRoute` union extended); `INVALID_STATE`, `RECONCILIATION_INCOMPLETE`, `METHOD_MISMATCH`,
+   `SESSION_CLOSED`, `SESSION_NOT_ACTIVE`, `IDEMPOTENCY_KEY_REUSE` → refusal; 403 → denied; 422 `VALIDATION` → refusal.
+
+### Files changed this round (vs `a379d3e1`)
+
+`apps/rcc/src/api/{client,types}.ts`; `apps/rcc/src/lib/{dispositions,reconciliation}.ts`; new
+`apps/rcc/src/lib/{dispositionActions,visitCancel,reconBlockers}.ts`; `apps/rcc/src/components/{ReconciliationSection,
+SessionClosePanel,AdminWorkspace}.tsx`; `apps/rcc/src/hooks/useOpsWorkspace.ts`; tests: new
+`apps/rcc/src/lib/p2131rQ1Q2Cancel.test.tsx` (21), `apps/rcc/realapi/p2131rq12pending.realapi.test.ts` (1 always-on + 4
+probe-gated blocks, 7 hard tests), and one updated RCC unit test in `p2131rDispositionsRecon.test.tsx` (the "no recording
+control" gate assertion now asserts the Q1 school_admin-only gate; superseded by the approved contract). New
+`apps/rcc/scripts/run-pending-p2131rq12-realapi.sh <backend-sha>` (forced run, sibling of the earlier script).
+
+### Verification (CST, Thu 2026-12-03; logs `evidence/test-runs/2026-12-03-p2-131r-rcc/q1q2-d3c97391/`)
+
+| Run | Passed | Failed | Skipped | Pending (todo) | Time |
+|---|---|---|---|---|---|
+| tsc `--noEmit` | rc 0 | – | – | – | 20:16:33–20:16:36 |
+| Unit `vitest run src` | **301** (28 files) | 0 | 0 | 0 | 20:16:37–20:16:40 |
+| Full suite, sql.js (`RUN_ALL_REALAPI=1 RCC_EXPECT_P2094=1 RCC_EXPECT_P2094B=1 vitest run`) | **381** (41 files) | 0 | 0 | **8** | 20:16:40–20:16:45 |
+| Real-API, sql.js (same flags, `vitest run realapi`) | **80** (13 files) | 0 | 0 | **8** | 20:16:45–20:16:48 |
+| Real-API, TCP pg (`rcc-realapi-pg.sh`, throwaway embedded pg 18.4, 127.0.0.1:47403 OS-assigned, fresh DB per file, dropped, torn down) | **80** (13 files) | 0 | 0 | **8** | 20:17:03–20:17:34, overall rc 0 |
+| Forced `RCC_EXPECT_P2131Q12=1` q12 file (expected failure on this base) | 1 | 7 (`404 UNKNOWN` route absent; no provisioned rows) | 0 | 0 | 20:16:48–20:16:49 |
+
+Pending (8): 4 from `p2131rpending` (P2-131b/c exit / batch / provisioning / lifecycle not on main `d3c97391`) + 4 from
+`p2131rq12pending` (Q1 admin record, Q2 revert, visit cancel, batch discard). Ports 4000 / 5173 / 5432 never used.
+
+### Done vs pending live
+
+- Done (fixtures/mocks): everything above, incl. contract-enum binding test against `openapi.yaml`, all new valid/invalid
+  fixtures, UI per role (school_admin record/revert; userOakRcc cancel/discard; no record/revert for rcc_operator).
+- Pending live: all four route groups. When the Backend follow-up lands: `apps/rcc/scripts/run-pending-p2131rq12-realapi.sh
+  <backend-sha>` (forced; hard pass/fail). The hard tests assume roster provisioning (P2-131b/c) is on that branch.
+
+### Contract ambiguities (flagged, not guessed)
+
+1. **Held batch discard:** the contract lists `held` as a discard source; Architect §10.3.4 says do not offer cancel or
+   discard as a way out of a held batch. RCC follows §10.3.4 (not offered). Likewise cancel of a visit in a held batch is
+   not blocked by the server contract but not offered in the RCC. Needs an Architect line on whether a held batch whose
+   visits were all cancelled may be discarded from the RCC.
+2. **Revert release blockers** (`release_reservation_exists`, `qr_presentation_validated`, `already_released_on_date`) are
+   not visible in the RCC snapshot, so the control can show and then be refused; server is authoritative. Q-A15 (OPEN,
+   default) and Q-C10 (pending; no extra safeguards) unchanged.
+3. **Pickup plan not in RCC:** bus/walker mismatch decided by the server (`METHOD_MISMATCH`, Q3).
+4. **`release_reservation_live`** for cancel is server-only (reservations not in the snapshot).
+5. **Client-only labels** `NOT_OFFERED`, `OFFLINE`, `VERSION_REQUIRED`, `SESSION_NOT_FOUND` are RCC refusal labels, never sent
+   or expected from the server.
+6. `dismissal-row.reverted-expected-bound.response.json` (visitId set) is only a DismissalRow shape fixture
+   (validate-schemas.mjs: "not a revert 200"); the RCC expects `visitId: null` after a successful revert (a4b).
+7. Q-A1, Q-VC1, Q-VC2, Q-LBL1 still OPEN; RG-016 and SEC-004 stay open.
 
 ## P2-128r fold-in (IMPORTANT)
 

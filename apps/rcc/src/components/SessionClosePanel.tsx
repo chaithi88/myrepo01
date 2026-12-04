@@ -23,9 +23,14 @@ import {
   ReconciliationSection,
   type BatchBeginClearingRequest,
   type BatchCloseRequest,
+  type BatchDiscardRequest,
   type ReconSnapshot,
+  type RecordDispositionRequest,
+  type RevertDispositionRequest,
+  type VisitCancelRequest,
   type VisitExitRequest,
 } from './ReconciliationSection.js';
+import type { ReconDetails } from '../lib/reconBlockers.js';
 
 export interface SessionCloseRequest {
   sessionId: string;
@@ -74,6 +79,14 @@ export function SessionClosePanel(props: {
   onExitVisit?: (request: VisitExitRequest) => void;
   onBeginClearing?: (request: BatchBeginClearingRequest) => void;
   onCloseBatch?: (request: BatchCloseRequest) => void;
+  /** P2-131a4 (school_admin): record absent / bus / walker with a reason; revert to expected. */
+  onRecordDisposition?: (request: RecordDispositionRequest) => void;
+  onRevertDisposition?: (request: RevertDispositionRequest) => void;
+  /** P2-131a3 (rcc_operator): visit cancel and batch discard. */
+  onCancelVisit?: (request: VisitCancelRequest) => void;
+  onDiscardBatch?: (request: BatchDiscardRequest) => void;
+  /** Structured RECONCILIATION_INCOMPLETE details from the last refused close / discard. */
+  reconDetails?: ReconDetails | null;
 }) {
   const session = props.session ?? null;
   const unresolved = unresolvedServerCases(props.cases ?? []);
@@ -183,6 +196,11 @@ export function SessionClosePanel(props: {
           onExitVisit={props.onExitVisit}
           onBeginClearing={props.onBeginClearing}
           onCloseBatch={props.onCloseBatch}
+          onRecordDisposition={props.onRecordDisposition}
+          onRevertDisposition={props.onRevertDisposition}
+          onCancelVisit={props.onCancelVisit}
+          onDiscardBatch={props.onDiscardBatch}
+          reconDetails={props.reconDetails}
         />
       ) : null}
       <p className="hint">{CLOSE_DOES_NOT}</p>

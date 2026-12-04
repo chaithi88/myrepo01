@@ -22,6 +22,14 @@ import { CloudApiError } from '../api/client.js';
 import { hasAnyRole } from './rccRoles.js';
 import { explainNetworkFailure, explainServerCode, NON_CONFLICT_409 } from './serverCodes.js';
 import { countDispositions, type DispositionCounts } from './dispositions.js';
+import {
+  REVERT_BLOCKER_CODES,
+  VISIT_CANCEL_BLOCKER_CODES,
+  blockerWords,
+  blockersFromError,
+  reconDetailsFromError,
+  reconDetailsWords,
+} from './reconBlockers.js';
 import { countVehiclePickupReleases } from './releaseAccounting.js';
 
 export const VISIT_EXIT_ROLES: readonly string[] = ['rcc_operator'];
@@ -299,11 +307,45 @@ export function classifyReconError(err: unknown): ReconErrorClass {
   return 'other';
 }
 
-/** "CODE: plain words (server detail)". Network failure gets the P2-118r2 wording. */
-export function explainReconError(err: unknown): string {
+export type ReconRoute =
+  | 'visit-exit'
+  | 'batch-begin-clearing'
+  | 'batch-close'
+  | 'visit-cancel'
+  | 'batch-discard'
+  | 'mark-absent'
+  | 'dismiss-other-method'
+  | 'dismissal-revert'
+  | 'session-close';
+
+/** Route-specific plain words for 409 INVALID_STATE (the global copy is session-specific). */
+const INVALID_STATE_WORDS: Partial<Record<ReconRoute, string>> = {
+  'visit-cancel': 'The visit cannot be cancelled.',
+  'dismissal-revert': 'The disposition cannot be reverted.',
+};
+
+/**
+ * "CODE: plain words (server detail)". Network failure gets the P2-118r2 wording. Structured
+ * details (closed blocker codes on INVALID_STATE; RECONCILIATION_INCOMPLETE remaining items) are
+ * appended in plain words; an off-schema details body is ignored, never guessed at.
+ */
+export function explainReconError(
+  err: unknown,
+  route?: ReconRoute,
+  studentLabel: (studentId: string) => string = (id) => `student ${id.slice(0, 8)}`,
+): string {
   if (err instanceof CloudApiError) {
     if (err.code === 'OFFLINE' || err.status === 0) return explainNetworkFailure(err.message);
-    const text = explainServerCode(err.code, err.serverMessage);
+    let text = explainServerCode(err.code, err.serverMessage);
+    const words = route ? INVALID_STATE_WORDS[route] : undefined;
+    if (err.code === 'INVALID_STATE' && words) {
+      text = `INVALID_STATE: ${words}${err.serverMessage ? ` (${err.serverMessage})` : ''}`;
+      const allowed = route === 'visit-cancel' ? VISIT_CANCEL_BLOCKER_CODES : REVERT_BLOCKER_CODES;
+      const blockers = blockersFromError(err.code, err.details, allowed);
+      if (blockers) text += ` Blocked by: ${blockerWords(blockers, studentLabel)}.`;
+    }
+    const recon = reconDetailsFromError(err.code, err.details);
+    if (recon) text += ` ${reconDetailsWords(recon)}`;
     return classifyReconError(err) === 'conflict' ? `${text} Refresh before trying again.` : text;
   }
   return explainNetworkFailure(err instanceof Error ? err.message : undefined);
@@ -317,7 +359,7 @@ export type ReconAttempt = { key: string; fingerprint: string; open: boolean };
 
 export function nextReconAttempt(
   prev: ReconAttempt | null,
-  route: 'visit-exit' | 'batch-begin-clearing' | 'batch-close',
+  route: ReconRoute,
   targetId: string,
   body: unknown,
   newKey: () => string = () => `${route}-${crypto.randomUUID()}`,
