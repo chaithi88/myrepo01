@@ -995,6 +995,8 @@ export type ParentTodayChild = {
   pickupMethod: string | null;
   broadStatus: BroadPickupStatus | null;
   dismissalState: string | null;
+  /** P2-131a additive: bus|walker on dismiss-other-method rows; null otherwise (incl. retained). */
+  otherMethod: 'bus' | 'walker' | null;
   familyId: string | null;
   /** Explicit: pending invite never grants student operational access (SEC-013). */
   accessGranted: boolean;
@@ -1049,8 +1051,8 @@ export async function getParentToday(
       `SELECT method FROM pickup_plan WHERE school_id = ? AND student_id = ? AND plan_date = ?`,
       [actor.schoolId, rel.studentId, date],
     );
-    const dismissal = await db.get<{ state: string }>(
-      `SELECT sd.state FROM student_dismissal sd
+    const dismissal = await db.get<{ state: string; other_method: string | null }>(
+      `SELECT sd.state, sd.other_method FROM student_dismissal sd
        JOIN dismissal_session sess ON sess.id = sd.session_id
        WHERE sd.school_id = ? AND sd.student_id = ? AND sess.school_date = ?
        ORDER BY sd.version DESC`,
@@ -1069,6 +1071,12 @@ export async function getParentToday(
         mapDismissalToBroad(dismissal?.state ? String(dismissal.state) : null) ??
         (plan ? 'expected' : null),
       dismissalState: dismissal?.state ? String(dismissal.state) : null,
+      otherMethod:
+        dismissal &&
+        String(dismissal.state) === 'dismissed_other_method' &&
+        (dismissal.other_method === 'bus' || dismissal.other_method === 'walker')
+          ? dismissal.other_method
+          : null,
       familyId: invFamily,
       accessGranted: true,
     });
@@ -1085,6 +1093,7 @@ export async function getParentToday(
       pickupMethod: null,
       broadStatus: null,
       dismissalState: null,
+      otherMethod: null,
       familyId: inv.familyId,
       accessGranted: false,
     });

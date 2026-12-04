@@ -241,7 +241,10 @@ CREATE TABLE IF NOT EXISTS student_dismissal (
   hold_reason   TEXT,           -- P2-050b operational reason as accepted by hold/retain (E1)
   retain_safe_disposition TEXT, -- P2-050b retain safeDisposition
   retain_responsible_staff_id TEXT, -- P2-050b staff named on retain
-  UNIQUE (session_id, student_id)
+  other_method TEXT,            -- P2-131b ADR-014: bus|walker only on dismissed_other_method
+  UNIQUE (session_id, student_id),
+  CHECK (other_method IS NULL OR other_method IN ('bus', 'walker')),
+  CHECK (other_method IS NULL OR state = 'dismissed_other_method')
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS student_dismissal_one_handoff

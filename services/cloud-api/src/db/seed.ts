@@ -1,6 +1,7 @@
 import { IDS } from './ids.js';
 import type { DbClient } from './types.js';
 import { sha256 } from '../util/hash.js';
+import { provisionExpectedDismissals } from '../services/rosterProvisioning.js';
 
 /**
  * Chicago calendar date for synthetic Oakridge demos.
@@ -379,6 +380,14 @@ export async function seedSyntheticFixture(db: DbClient): Promise<boolean> {
         1,
       ],
     );
+    // P2-131b R2: seed inserts this session as already-active (bypasses startSession),
+    // so provision expected rows for the other active Oak students. Jordan already has
+    // a row and is skipped (NOT EXISTS / unique).
+    await provisionExpectedDismissals(db, {
+      id: IDS.sessionOakEnhanced,
+      tenant_id: IDS.tenant,
+      school_id: IDS.schoolOak,
+    });
     await db.run(
       `INSERT INTO driver_verification
         (id, visit_id, verifier_user_id, method, person_ref, authorization_revision)

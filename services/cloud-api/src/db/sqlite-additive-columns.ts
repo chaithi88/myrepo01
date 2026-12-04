@@ -84,6 +84,8 @@ export const SQLITE_ADDITIVE_COLUMNS: readonly SqliteAdditiveColumn[] = [
   { migration: '0019', table: 'release_reservation', column: 'invalidated_at', definition: 'TEXT' },
   { migration: '0018', table: 'release_reservation', column: 'guardian_user_id', definition: 'TEXT REFERENCES app_user(id)' },
   { migration: '0018', table: 'release_reservation', column: 'visit_party_id', definition: 'TEXT REFERENCES visit_party(id)' },
+  // 0020 P2-131b other_method (fresh files also have table CHECKs in schema.sqlite.sql).
+  { migration: '0020', table: 'student_dismissal', column: 'other_method', definition: 'TEXT' },
 ];
 
 const IDENT = /^[a-z_][a-z0-9_]*$/;
