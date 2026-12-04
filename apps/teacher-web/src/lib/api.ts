@@ -396,7 +396,8 @@ export function reserveRelease(
   body: {
     studentId: string;
     sessionId: string;
-    authorizationRevision: number;
+    /** P2-131t2: optional per contract/P2-120f — omit unless an observed value exists; never guessed. */
+    authorizationRevision?: number;
     edgeEpoch: number;
     visitId?: string | null;
     ttlMs?: number;

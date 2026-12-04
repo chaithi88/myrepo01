@@ -452,7 +452,7 @@ describe('teacher-web live Enhanced path (requires cloud-api + P2-004 seed)', ()
         {
           studentId: SYNTHETIC_IDS.studentJordan,
           sessionId: standard.sessionId,
-          authorizationRevision: 1,
+          // P2-131t2: authorizationRevision omitted (P2-120f; never guessed).
           edgeEpoch: 1,
           // P2-059a: omit visitId → 422 VISIT_REQUIRED (before MODE_NOT_ENHANCED).
         },
