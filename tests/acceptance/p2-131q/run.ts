@@ -15,6 +15,7 @@ import { openP2131qHarness, closeHarness, assertNonPgDriverRefused, assertPgDriv
 import { startOakStandardSession } from './fixtures.ts';
 import { runNf33Case, NF33_RUN_IDS } from './nf33.ts';
 import { runPhase2Case, PHASE2_IDS } from './phase2.ts';
+import { runA8Case, A8_IDS } from './a8.ts';
 import { snapshotTables } from './no-write.ts';
 
 export type Outcome = 'passed' | 'failed' | 'skipped' | 'not-run';
@@ -88,6 +89,9 @@ async function runCase(h: Harness | undefined, c: CaseDef): Promise<CaseResult> 
     }
     if (NF33_RUN_IDS.has(c.id)) {
       return runNf33Case(h!, c.id);
+    }
+    if (A8_IDS.has(c.id)) {
+      return runA8Case(h!, c.id);
     }
     if (PHASE2_IDS.has(c.id)) {
       return runPhase2Case(h!, c.id);
