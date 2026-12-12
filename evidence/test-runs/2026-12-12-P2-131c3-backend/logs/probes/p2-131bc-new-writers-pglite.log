@@ -1,0 +1,46 @@
+# CMD PROBE_DRIVER=pglite PROBE_EXPECT=fixed PROBE_ROOT=<wt>/services/cloud-api node --import tsx --test tests/security/p2-131bc/p2-131bc-new-writers.test.mts
+# START 2026-12-12 00:19:28 CST
+NW[pglite/fixed] opened pglite root=/workspace/rideguard-wt-backend-P2-131c3/services/cloud-api
+NW[pglite/fixed] K dismissal.marked_absent audit reason=marked_absent state_version=2 before={"state":"expected","version":1} after={"state":"absent","version":2,"studentId":"44444444-4444-4444-8444-444444444401","visitId":null,"actorRole":"classroom_staff"} outbox=1
+NW[pglite/fixed] K dismissal.dismissed_other_method audit reason=dismissed_bus state_version=2 before={"state":"expected","version":1} after={"state":"dismissed_other_method","version":2,"studentId":"44444444-4444-4444-8444-444444444402","otherMethod":"bus","actorRole":"classroom_staff"} outbox=1
+NW[pglite/fixed] K visit.exited audit reason=visit_exit_confirmed state_version=6 before={"state":"pickup_resolved","version":5} after={"state":"exited","version":6,"batchId":"95b928a3-b193-41ed-9c77-c69626e7c572","physicalExitConfirmed":true,"actorRole":"rcc_operator"} outbox=1
+NW[pglite/fixed] K batch.clearing_started audit reason=batch_clearing_started state_version=7 before={"state":"exit_authorized","version":6} after={"state":"clearing","version":7,"actorRole":"rcc_operator"} outbox=1
+NW[pglite/fixed] K batch.closed audit reason=batch_closed_exit_confirmed state_version=8 before={"state":"clearing","version":7} after={"state":"closed","version":8,"visitCount":1,"physicalExitConfirmed":true,"actorRole":"rcc_operator"} outbox=1
+NW[pglite/fixed] K 5 new events: exactly 1 audit row each with the exact p2-131a key sets, real actor, canonical session_id/entity_id, version == post-change, actorRole (0) => PASS 
+NW[pglite/fixed] O 5 new events: exactly 1 outbox row each, payload.auditId == audit id, all five effect flags false, outbox reasonCode == audit reason (0) => PASS 
+NW[pglite/fixed] P no forbidden key, no free-text marker, no PII-shaped value in any new audit before/after or outbox payload (0) => PASS 
+NW[pglite/fixed] NW-REASON audit reason equals the Architect's p2-131a catalog reason for all 5 events (0 drift) => PASS 
+NW[pglite/fixed] NW-SCHEMA outbox payloads validate against packages/contracts/events/*.payload.schema.json (0/5 drift) => PASS 
+▶ P2-131bc new writers [pglite/fixed]
+  ✔ K/O success writes: exactly one audit + one outbox row, catalog key sets, reason, actor, session, version, no forbidden keys, schema (480.955882ms)
+NW[pglite/fixed] F ["dismissal.marked_absent/insert: 500/INTERNAL changed=none","dismissal.marked_absent/commit: 500/INTERNAL changed=none","dismissal.dismissed_other_method/insert: 500/INTERNAL changed=none","dismissal.dismissed_other_method/commit: 500/INTERNAL changed=none","visit.exited/insert: 500/INTERNAL changed=none","visit.exited/commit: 500/INTERNAL changed=none","batch.clearing_started/insert: 500/INTERNAL changed=none","batch.clearing_started/commit: 500/INTERNAL changed=none","batch.closed/insert: 500/INTERNAL changed=none","batch.closed/commit: 500/INTERNAL changed=none"]
+NW[pglite/fixed] F forced audit failure on 5 new events x insert+commit: 5xx, zero change in any table, then a clean retry writes exactly 1 row (0) => PASS 
+  ✔ F same transaction: forced audit failure (insert + commit on pg/PGlite) leaves every table unchanged and answers 5xx (1489.971833ms)
+NW[pglite/fixed] R ["dismissal.marked_absent/stale-version=409/VERSION_CONFLICT","dismissal.marked_absent/rcc-role=403/ROLE_DENIED","dismissal.marked_absent/free-text-field=422/VALIDATION","dismissal.marked_absent/vehicle-field=422/VALIDATION","dismissal.marked_absent/replay=200/ok+200/ok","dismissal.marked_absent/second-key=409/VERSION_CONFLICT","dismissal.dismissed_other_method/stale-version=409/VERSION_CONFLICT","dismissal.dismissed_other_method/method-mismatch=409/METHOD_MISMATCH","dismissal.dismissed_other_method/free-text-field=422/VALIDATION","dismissal.dismissed_other_method/bad-enum=422/VALIDATION","dismissal.dismissed_other_method/replay=200/ok+200/ok","dismissal.dismissed_other_method/second-key=409/VERSION_CONFLICT","visit.exited/stale-version=409/VERSION_CONFLICT","visit.exited/teacher-role=403/ROLE_DENIED","visit.exited/not-confirmed=400/EXIT_NOT_CONFIRMED","visit.exited/free-text-field=422/VALIDATION","visit.exited/replay=200/ok+200/ok","visit.exited/second-key=409/VERSION_CONFLICT","batch.clearing_started/stale-version=409/VERSION_CONFLICT","batch.clearing_started/teacher-role=403/ROLE_DENIED","batch.clearing_started/free-text-field=422/VALIDATION","batch.clearing_started/replay=200/ok+200/ok","batch.clearing_started/second-key=409/VERSION_CONFLICT","batch.closed/stale-version=409/VERSION_CONFLICT","batch.closed/teacher-role=403/ROLE_DENIED","batch.closed/not-confirmed=400/EXIT_NOT_CONFIRMED","batch.closed/free-text-field=422/VALIDATION","batch.closed/replay=200/ok+200/ok","batch.closed/second-key=409/VERSION_CONFLICT"]
+NW[pglite/fixed] R refusals (stale, role, free-text field, vehicle field, mismatch, bad enum, not-confirmed, second key) write no audit/outbox/table change and echo nothing; same-key replay = no second row (0) => PASS 
+  ✔ R refusals write nothing; same-key replay writes no second audit/outbox row (1771.381867ms)
+NW[pglite/fixed] C ["dismissal.marked_absent/UPPER=200/ok","dismissal.dismissed_other_method/UPPER=200/ok","visit.exited/UPPER=200/ok","batch.clearing_started/UPPER=200/ok","batch.closed/UPPER=200/ok"]
+NW[pglite/fixed] NW-CANON UPPER-case path id never leaves a non-canonical id in audit.entity_id / outbox.aggregate_id / idempotency.target (2) => FINDING dismissal.marked_absent UPPER accepted (200) and stored NON-canonical id(s): idempotency.target (idempotency.target=4D5111E8-9DA9-45AF-9D1D-D6863F91F091) | dismissal.dismissed_other_method UPPER accepted (200) and stored NON-canonical id(s): idempotency.target (idempotency.target=B33DF867-243A-4197-AB85-EA465ED7566B)
+  ✔ C canonical ids: UPPER-case path ids refused with no row, or every stored id is lower-case canonical (703.428644ms)
+NW[pglite/fixed] X {"dismissal.marked_absent/same-key":{"200/ok+200/ok a=1 o=1":4},"dismissal.marked_absent/diff-key":{"200/ok+409/VERSION_CONFLICT a=1 o=1":4},"dismissal.dismissed_other_method/same-key":{"200/ok+200/ok a=1 o=1":4},"dismissal.dismissed_other_method/diff-key":{"200/ok+409/VERSION_CONFLICT a=1 o=1":4},"visit.exited/same-key":{"200/ok+200/ok a=1 o=1":4},"visit.exited/diff-key":{"200/ok+409/VERSION_CONFLICT a=1 o=1":4},"batch.clearing_started/same-key":{"200/ok+200/ok a=1 o=1":4},"batch.clearing_started/diff-key":{"200/ok+409/VERSION_CONFLICT a=1 o=1":4},"batch.closed/same-key":{"200/ok+200/ok a=1 o=1":4},"batch.closed/diff-key":{"200/ok+409/VERSION_CONFLICT a=1 o=1":4},"absent-vs-bus":{"200/ok+409/VERSION_CONFLICT state=absent a=1/0 o=1/0":4}}
+NW[pglite/fixed] X 4 rounds: 5 routes x {same-key, different-key} + absent-vs-bus: exactly one winner, 1 audit + 1 outbox row, 0 5xx, no 40P01 (0) => PASS 
+NW[pglite/fixed] BAD(0)=[]
+NW[pglite/fixed] FINDINGS(1) exit 3 = known open finding(s), not a regression: ["NW-CANON UPPER-case path id never leaves a non-canonical id in audit.entity_id / outbox.aggregate_id / idempotency.target (2): dismissal.marked_absent UPPER accepted (200) and stored NON-canonical id(s): idempotency.target (idempotency.target=4D5111E8-9DA9-45AF-9D1D-D6863F91F091) | dismissal.dismissed_other_method UPPER accepted (200) and stored NON-canonical id(s): idempotency.target (idempotency.target=B33DF867-243A-4197-AB85-EA465ED7566B)"]
+  ✔ X races: same-key x2, different-key x2, absent-vs-bus; exactly one winner, one audit + one outbox row, 0 5xx, no 40P01 (3514.599103ms)
+✔ P2-131bc new writers [pglite/fixed] (9921.370253ms)
+✖ tests/security/p2-131bc/p2-131bc-new-writers.test.mts (10263.677986ms)
+ℹ tests 6
+ℹ suites 1
+ℹ pass 5
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10270.354948
+
+✖ failing tests:
+
+test at tests/security/p2-131bc/p2-131bc-new-writers.test.mts:1:1
+✖ tests/security/p2-131bc/p2-131bc-new-writers.test.mts (10263.677986ms)
+  'test failed'
+# EXIT 1 2026-12-12 00:19:38 CST

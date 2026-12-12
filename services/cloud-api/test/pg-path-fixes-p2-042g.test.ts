@@ -25,6 +25,7 @@ import { buildApp } from '../src/app.js';
 import { rewriteSqliteSqlForPg } from '../src/db/sql-prep.js';
 import type { FastifyInstance } from 'fastify';
 import { authHeaders } from './helpers/authHeaders.js';
+import { reuseOrInsertDismissal, terminalizeSessionDismissals } from './helpers/startProvisionedRows.js';
 
 
 function schoolDateOffset(days: number): string {
@@ -118,13 +119,8 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       const sessionId = create.json().sessionId as string;
       const start = await inject('POST', `/v1/sessions/${sessionId}/start`, IDS.userOakAdmin, { expectedVersion: 1 });
       assert.equal(start.statusCode, 200, start.body);
-
-      const dismissalId = randomUUID();
-      await db.run(
-        `INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, state, version)
-         VALUES (?, ?, ?, ?, ?, 'expected', 1)`,
-        [dismissalId, IDS.tenant, IDS.schoolOak, sessionId, IDS.studentBob],
-      );
+      await terminalizeSessionDismissals(db, sessionId, [IDS.studentBob]);
+      const dismissalId = await reuseOrInsertDismissal(db, { sessionId, studentId: IDS.studentBob, state: 'expected' });
       // dismissalService named-staff lookup (was `m.roles_json AS roles_json`).
       const bad = await inject('POST', `/v1/dismissals/${dismissalId}/hold`, IDS.userOakRcc, {
         expectedVersion: 1,

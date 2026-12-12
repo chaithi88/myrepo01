@@ -25,6 +25,7 @@ import { authHeaders } from './helpers/authHeaders.js';
 import type { ActorContext } from '../src/auth/actor.js';
 import { assertSecondaryApprovalGate } from '../src/services/exceptionsService.js';
 import { ApiError } from '../src/util/errors.js';
+import { reuseOrInsertDismissal, terminalizeSessionDismissals } from './helpers/startProvisionedRows.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../../..');
@@ -99,6 +100,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       const sessionId = create.json().sessionId as string;
       const start = await inject('POST', `/v1/sessions/${sessionId}/start`, ADMIN, { expectedVersion: 1 });
       assert.equal(start.statusCode, 200, start.body);
+      await terminalizeSessionDismissals(db, sessionId);
       return sessionId;
     }
 

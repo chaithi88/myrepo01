@@ -1,6 +1,7 @@
 import { IDS } from './ids.js';
 import type { DbClient } from './types.js';
 import { sha256 } from '../util/hash.js';
+import { provisionExpectedDismissals } from '../services/rosterProvisioning.js';
 
 /**
  * Chicago calendar date for synthetic Oakridge demos.
@@ -54,6 +55,73 @@ export async function resetSyntheticData(db: DbClient): Promise<void> {
 /** Two-school synthetic fixture (Oakridge + Pinecrest). No real PII.
  *  @returns true when fixture was inserted; false when skipped (tenant already present).
  */
+async function upsertSeedPickupPlan(
+  db: DbClient,
+  id: string,
+  studentId: string,
+  method: 'car' | 'bus' | 'walker',
+  schoolId: string = IDS.schoolOak,
+): Promise<void> {
+  const existing = await db.get<{ id: string }>(
+    `SELECT id FROM pickup_plan WHERE school_id = ? AND student_id = ? AND plan_date = ?`,
+    [schoolId, studentId, SEED_SCHOOL_DATE],
+  );
+  if (existing) return;
+  await db.run(
+    `INSERT INTO pickup_plan (id, tenant_id, school_id, student_id, plan_date, method, version)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [id, IDS.tenant, schoolId, studentId, SEED_SCHOOL_DATE, method, 1],
+  );
+}
+
+/** Idempotent Alice/Bob guardian so Parent can see their dispositions without
+ *  changing Avery Quinn or Casey visibility. */
+async function upsertSeedAverySyntheticGuardian(
+  db: DbClient,
+  rolesCol: string,
+  permsCol: string,
+  roleVal: (roles: string[]) => string | string[],
+  permVal: (perms: string[]) => string | string[],
+): Promise<void> {
+  const userId = IDS.userOakGuardianAverySynth;
+  const existingUser = await db.get<{ id: string }>(`SELECT id FROM app_user WHERE id = ?`, [userId]);
+  if (!existingUser) {
+    await db.run(`INSERT INTO app_user (id, display_name, email) VALUES (?, ?, ?)`, [
+      userId,
+      'Avery Synthetic',
+      'avery.synthetic@synthetic.invalid',
+    ]);
+  }
+  const existingMem = await db.get<{ id: string }>(
+    `SELECT id FROM membership WHERE school_id = ? AND user_id = ?`,
+    [IDS.schoolOak, userId],
+  );
+  if (!existingMem) {
+    await db.run(
+      `INSERT INTO membership (id, tenant_id, school_id, user_id, ${rolesCol}) VALUES (?, ?, ?, ?, ?)`,
+      ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaab10', IDS.tenant, IDS.schoolOak, userId, roleVal(['guardian'])],
+    );
+  }
+  const fullPerms = ['view_today', 'request_plan_change', 'create_delegation'];
+  const effectiveFrom = '2026-09-01T00:00:00.000Z';
+  for (const [relId, studentId] of [
+    [IDS.relAverySynthAlice, IDS.studentAlice],
+    [IDS.relAverySynthBob, IDS.studentBob],
+  ] as const) {
+    const existing = await db.get<{ id: string }>(
+      `SELECT id FROM guardian_student_relationship WHERE guardian_user_id = ? AND student_id = ?`,
+      [userId, studentId],
+    );
+    if (existing) continue;
+    await db.run(
+      `INSERT INTO guardian_student_relationship
+        (id, tenant_id, school_id, guardian_user_id, student_id, source, ${permsCol}, effective_from)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [relId, IDS.tenant, IDS.schoolOak, userId, studentId, 'school_roster', permVal(fullPerms), effectiveFrom],
+    );
+  }
+}
+
 export async function seedSyntheticFixture(db: DbClient): Promise<boolean> {
   const existing = await db.get<{ c: number }>('SELECT COUNT(*) AS c FROM tenant');
   if (existing && Number(existing.c) > 0) return false;
@@ -279,16 +347,16 @@ export async function seedSyntheticFixture(db: DbClient): Promise<boolean> {
       ],
     );
 
-    await db.run(
-      `INSERT INTO pickup_plan (id, tenant_id, school_id, student_id, plan_date, method, version)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [IDS.planJordan, IDS.tenant, IDS.schoolOak, IDS.studentJordan, SEED_SCHOOL_DATE, 'car', 1],
-    );
-    await db.run(
-      `INSERT INTO pickup_plan (id, tenant_id, school_id, student_id, plan_date, method, version)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [IDS.planRiley, IDS.tenant, IDS.schoolOak, IDS.studentRiley, SEED_SCHOOL_DATE, 'car', 1],
-    );
+    // P2-131b: date-independent SEED_SCHOOL_DATE plans so Teacher/QA can exercise
+    // bus and walker success as well as METHOD_MISMATCH (no plan / wrong method).
+    //   Alice  — no plan (refusal)
+    //   Bob    — bus
+    //   Jordan — car (unchanged)
+    //   Riley  — walker (was car; car remains on Jordan)
+    await upsertSeedPickupPlan(db, IDS.planJordan, IDS.studentJordan, 'car');
+    await upsertSeedPickupPlan(db, IDS.planRiley, IDS.studentRiley, 'walker');
+    await upsertSeedPickupPlan(db, IDS.planBob, IDS.studentBob, 'bus');
+    await upsertSeedAverySyntheticGuardian(db, rolesCol, permsCol, roleVal, permVal);
 
     await db.run(
       `INSERT INTO vehicle (id, tenant_id, school_id, plate_jurisdiction, plate_normalized, family_id) VALUES (?, ?, ?, ?, ?, ?)`,
@@ -379,6 +447,14 @@ export async function seedSyntheticFixture(db: DbClient): Promise<boolean> {
         1,
       ],
     );
+    // P2-131b R2: seed inserts this session as already-active (bypasses startSession),
+    // so provision expected rows for the other active Oak students. Jordan already has
+    // a row and is skipped (NOT EXISTS / unique).
+    await provisionExpectedDismissals(db, {
+      id: IDS.sessionOakEnhanced,
+      tenant_id: IDS.tenant,
+      school_id: IDS.schoolOak,
+    });
     await db.run(
       `INSERT INTO driver_verification
         (id, visit_id, verifier_user_id, method, person_ref, authorization_revision)

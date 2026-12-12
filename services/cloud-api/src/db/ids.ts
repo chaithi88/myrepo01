@@ -17,6 +17,12 @@ export const IDS = {
   /** Pine guardian — cross-family denial fixture */
   userPineGuardian: '33333333-3333-4333-8333-333333333308',
   /**
+   * P2-131b: separate Oak guardian linked to Alice + Bob only.
+   * Not Avery Quinn — existing Avery/Casey visibility and QA p2-108
+   * Avery→Bob invitation tests must stay unchanged.
+   */
+  userOakGuardianAverySynth: '33333333-3333-4333-8333-333333333309',
+  /**
    * Oak staff the RCC client uses as the exception-cover target.
    * Seeded as pickup_staff only. exception_operator is not on this row.
    */
@@ -38,11 +44,15 @@ export const IDS = {
   relAveryRiley: '99999999-9999-4999-8999-999999999902',
   relCaseyJordan: '99999999-9999-4999-8999-999999999903',
   relPineCarol: '99999999-9999-4999-8999-999999999904',
+  relAverySynthAlice: '99999999-9999-4999-8999-999999999905',
+  relAverySynthBob: '99999999-9999-4999-8999-999999999906',
   inviteCaseyRileyPending: '99999999-9999-4999-8999-999999999911',
   /** Known opaque invitation accept plaintext — tests only; DB stores hash (SEC-013) */
   inviteAcceptTokenCaseyRiley: 'inv_synth_casey_riley_accept_7f3a9c2e1b0d4e5f',
   planJordan: 'aaaa1111-1111-4111-8111-111111111101',
   planRiley: 'aaaa1111-1111-4111-8111-111111111102',
+  /** P2-131b: Bob bus plan so Teacher/QA can record a matching bus disposition. */
+  planBob: 'aaaa1111-1111-4111-8111-111111111103',
   /** P2-004 Enhanced session + active delegation + QR presentation (synthetic) */
   sessionOakEnhanced: 'bbbb2222-2222-4222-8222-222222222201',
   visitOakEnhanced: 'bbbb2222-2222-4222-8222-222222222211',

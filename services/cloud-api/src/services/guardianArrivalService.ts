@@ -17,6 +17,7 @@ import { randomUUID } from 'node:crypto';
 import type { ActorContext } from '../auth/actor.js';
 import type { DbClient } from '../db/types.js';
 import { ApiError } from '../util/errors.js';
+import { assertStudentAvailable } from './releaseAvailability.js';
 import { activeRelationships, guardianEligibility } from './guardianService.js';
 import { beginIdempotent, createIdempotentInTx } from './idempotency.js';
 import { lockStudentRelease } from './studentDateRelease.js';
@@ -26,7 +27,8 @@ import { insertRawAuditEvent } from '../util/rawAudit.js';
 
 const UUID_TEXT_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BODY_KEYS = new Set(['studentId', 'guardianUserId']);
-const TERMINAL_VISIT_STATES = new Set(['exited', 'cancelled', 'pickup_resolved']);
+// P2-131a6 NF-33: one shared terminal set (terminalVisit.ts) for every Enhanced authorization route.
+import { TERMINAL_VISIT_STATES, assertVisitStateNotTerminal } from './terminalVisit.js';
 /** Same set as QR_VALIDATE_ROLES; preference order when a multi-role actor holds both. */
 export const GUARDIAN_ARRIVAL_ROLES = ['pickup_staff', 'enhanced_verifier'] as const;
 type ArrivalRole = (typeof GUARDIAN_ARRIVAL_ROLES)[number];
@@ -184,11 +186,16 @@ export async function confirmGuardianArrival(
   const existing = await loadParty(db, visitId, studentId);
   if (existing) return resolveExisting(existing, guardianUserId, role);
 
+  await assertStudentAvailable(db, actor.schoolId, String(visit.session_id), studentId);
+
   const id = randomUUID();
   const recordedAt = now.toISOString();
   const auditId = randomUUID();
   try {
     await db.transaction(async () => {
+      // P2-131a6 NF-33: re-check the visit state inside the transaction (a racing cancel/exit).
+      const visitNow = await db.get<{ state: string }>(`SELECT state FROM vehicle_visit WHERE id = ?`, [visitId]);
+      if (visitNow) assertVisitStateNotTerminal(visitNow.state);
       // Re-check inside the transaction (a racing writer may have recorded a party).
       const inTx = await loadParty(db, visitId, studentId);
       if (inTx) {

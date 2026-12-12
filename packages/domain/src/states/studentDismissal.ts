@@ -15,7 +15,8 @@ type Cmd =
   | 'hold'
   | 'mark_absent'
   | 'dismiss_other'
-  | 'return_to_classroom';
+  | 'return_to_classroom'
+  | 'revert_disposition';
 
 const BASE: Record<StudentDismissalState, Partial<Record<Cmd, StudentDismissalState>>> = {
   expected: {
@@ -50,12 +51,12 @@ const BASE: Record<StudentDismissalState, Partial<Record<Cmd, StudentDismissalSt
     dismiss_other: 'dismissed_other_method',
   },
   handed_over: {},
-  absent: {},
+  absent: { revert_disposition: 'expected' },
   held: {
     return_to_classroom: 'expected',
     dismiss_other: 'dismissed_other_method',
   },
-  dismissed_other_method: {},
+  dismissed_other_method: { revert_disposition: 'expected' },
 };
 
 /**
@@ -135,6 +136,21 @@ export function transitionStudentDismissal(
 
   const next = BASE[current]?.[command];
   if (!next) {
+    return {
+      ok: false,
+      from: current,
+      code: 'INVALID_TRANSITION',
+      message: `StudentDismissal cannot '${command}' from '${current}'`,
+    };
+  }
+  // P2-131a4b Q-A14: dismissed_other_method is only revertible when other_method is bus or walker
+  // (retained rows have other_method NULL and stay INVALID_TRANSITION).
+  if (
+    command === 'revert_disposition' &&
+    current === 'dismissed_other_method' &&
+    ctx.otherMethod !== 'bus' &&
+    ctx.otherMethod !== 'walker'
+  ) {
     return {
       ok: false,
       from: current,

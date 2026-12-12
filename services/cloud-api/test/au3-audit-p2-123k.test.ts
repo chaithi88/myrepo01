@@ -13,6 +13,7 @@ import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
 import { TEST_DRIVERS, openTestDb } from './helpers/testDrivers.js';
+import { reuseOrInsertDismissal, terminalizeSessionDismissals } from './helpers/startProvisionedRows.js';
 
 const FORBIDDEN = new Set<string>([
   'claimToken', 'acceptToken', 'opaqueToken', 'tokenHash', 'token_hash', 'accept_token_hash',
@@ -145,17 +146,14 @@ for (const driver of TEST_DRIVERS) {
         [randomUUID(), IDS.tenant, OAK, g, studentId, permVal(['view_today', 'create_delegation'])],
       );
       const visit = randomUUID();
-      const dis = randomUUID();
       await db.run(
         `INSERT INTO vehicle_visit (id, tenant_id, school_id, session_id, lane_id, state, version) VALUES (?, ?, ?, ?, 'L1', 'queued', 1)`,
         [visit, IDS.tenant, OAK, sess.sessionId],
       );
       await db.run(`INSERT INTO visit_student (visit_id, student_id) VALUES (?, ?)`, [visit, studentId]);
-      await db.run(
-        `INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, visit_id, state, version)
-         VALUES (?, ?, ?, ?, ?, ?, 'ready_for_pickup', 1)`,
-        [dis, IDS.tenant, OAK, sess.sessionId, studentId, visit],
-      );
+      const dis = await reuseOrInsertDismissal(db, {
+        sessionId: sess.sessionId, studentId, state: 'ready_for_pickup', visitId: visit,
+      });
       const arrival = await post(`/v1/visits/${visit}/guardian-arrival`, IDS.userOakVerifier, {
         studentId,
         guardianUserId: g,
@@ -184,7 +182,9 @@ for (const driver of TEST_DRIVERS) {
       const before = parseState(row.before_state);
       const after = parseState(row.after_state);
       assertKeys(before, ['status', 'version'], 'session.started before');
-      assertKeys(after, ['status', 'version', 'schoolDate', 'mode', 'policyRevision', 'actorRole'], 'session.started after');
+      assertKeys(after, ['status', 'version', 'schoolDate', 'mode', 'policyRevision', 'actorRole', 'rosterRowsProvisioned'], 'session.started after');
+      assert.equal(typeof after!.rosterRowsProvisioned, 'number');
+      assert.equal(after!.rosterRowsProvisioned, 4);
       assert.equal(before!.status, 'draft');
       assert.equal(after!.status, 'active');
       assert.equal(after!.schoolDate, sess.schoolDate);

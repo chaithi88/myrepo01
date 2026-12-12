@@ -1,0 +1,162 @@
+# RUN 2026-12-03 20:53:33 CST probe=/workspace/rideguard-wt-security-p2131bc-mutant/tests/security/p2-125s5/p2-125s5-au3.test.mts driver=pglite expect=fixed target=3f1c8781 root=/workspace/rideguard-wt-security-p2131bc-mutant/services/cloud-api
+R2[pglite/fixed] opened pglite root=/workspace/rideguard-wt-security-p2131bc-mutant/services/cloud-api
+▶ P2-125s5 AU-3 recheck [pglite/fixed]
+  ✖ F same transaction: forced audit failure (insert, and commit on pg/PGlite) leaves every table unchanged; control writes exactly 1 row (167.940585ms)
+R2[pglite/fixed] R session.started refusal 409/VERSION_CONFLICT wrote=none
+R2[pglite/fixed] K session.started ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"status":"active","version":2,"schoolDate":"2035-01-04","mode":"STANDARD","policyRevision":1,"actorRole":"school_admin","rosterRowsProvisioned":4}
+  ✖ K/R/P: one row per success with catalog keys, reason, actor, session_id; refusals write nothing; replay writes no second row (111.857701ms)
+  ✖ C canonical ids: UPPER path/body ids are refused without a row, or the row is canonical; audit row iff state changed (94.426981ms)
+R2[pglite/fixed] BAD(0)=[]
+  ✖ X races: exactly one row for the winner, 0 5xx (40.149337ms)
+✖ P2-125s5 AU-3 recheck [pglite/fixed] (2355.919057ms)
+ℹ tests 4
+ℹ suites 1
+ℹ pass 0
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2581.13662
+
+✖ failing tests:
+
+test at ../rideguard-wt-security-p2131bc-mutant/tests/security/p2-125s5/p2-125s5-au3.test.mts:1:11465
+✖ F same transaction: forced audit failure (insert, and commit on pg/PGlite) leaves every table unchanged; control writes exactly 1 row (167.940585ms)
+  error: duplicate key value violates unique constraint "student_dismissal_session_id_student_id_key"
+      at pe.Ue (/workspace/rideguard-wt-architect-p131a4/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard-wt-architect-p131a4/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard-wt-architect-p131a4/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard-wt-architect-p131a4/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard-wt-architect-p131a4/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 351,
+    severity: 'ERROR',
+    code: '23505',
+    detail: 'Key (session_id, student_id)=(c1ef1824-b6b3-4bd5-be19-35955e9be0e4, 44444444-4444-4444-8444-444444444404) already exists.',
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: 'public',
+    table: 'student_dismissal',
+    column: undefined,
+    dataType: undefined,
+    constraint: 'student_dismissal_session_id_student_id_key',
+    file: 'nbtinsert.c',
+    line: '673',
+    routine: '_bt_check_unique',
+    query: "INSERT INTO student_dismissal (id,tenant_id,school_id,session_id,student_id,visit_id,state,version) VALUES ($1,$2,$3,$4,$5,$6,'ready_for_pickup',1)",
+    params: [ 'df90c0d6-9f43-4dd7-ad3d-3630b1f4e4a7', '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222201', 'c1ef1824-b6b3-4bd5-be19-35955e9be0e4', '44444444-4444-4444-8444-444444444404', '9736213f-2857-409f-9d0a-57513fe508e1' ],
+    queryOptions: undefined
+  }
+
+test at ../rideguard-wt-security-p2131bc-mutant/tests/security/p2-125s5/p2-125s5-au3.test.mts:1:12497
+✖ K/R/P: one row per success with catalog keys, reason, actor, session_id; refusals write nothing; replay writes no second row (111.857701ms)
+  error: duplicate key value violates unique constraint "student_dismissal_session_id_student_id_key"
+      at pe.Ue (/workspace/rideguard-wt-architect-p131a4/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard-wt-architect-p131a4/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard-wt-architect-p131a4/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard-wt-architect-p131a4/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard-wt-architect-p131a4/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 351,
+    severity: 'ERROR',
+    code: '23505',
+    detail: 'Key (session_id, student_id)=(e2595863-cfcf-4db1-89df-c9ba383b1b6e, 44444444-4444-4444-8444-444444444404) already exists.',
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: 'public',
+    table: 'student_dismissal',
+    column: undefined,
+    dataType: undefined,
+    constraint: 'student_dismissal_session_id_student_id_key',
+    file: 'nbtinsert.c',
+    line: '673',
+    routine: '_bt_check_unique',
+    query: "INSERT INTO student_dismissal (id,tenant_id,school_id,session_id,student_id,visit_id,state,version) VALUES ($1,$2,$3,$4,$5,$6,'ready_for_pickup',1)",
+    params: [ '4d428eab-8e02-4929-90af-cc67a07da9df', '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222201', 'e2595863-cfcf-4db1-89df-c9ba383b1b6e', '44444444-4444-4444-8444-444444444404', '68d38072-ce23-4dd3-9993-9f1805037fda' ],
+    queryOptions: undefined
+  }
+
+test at ../rideguard-wt-security-p2131bc-mutant/tests/security/p2-125s5/p2-125s5-au3.test.mts:1:15650
+✖ C canonical ids: UPPER path/body ids are refused without a row, or the row is canonical; audit row iff state changed (94.426981ms)
+  error: duplicate key value violates unique constraint "student_dismissal_session_id_student_id_key"
+      at pe.Ue (/workspace/rideguard-wt-architect-p131a4/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard-wt-architect-p131a4/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard-wt-architect-p131a4/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard-wt-architect-p131a4/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard-wt-architect-p131a4/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 351,
+    severity: 'ERROR',
+    code: '23505',
+    detail: 'Key (session_id, student_id)=(2ec5cd8b-9b8b-465e-89ff-432f16c1c09f, 44444444-4444-4444-8444-444444444404) already exists.',
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: 'public',
+    table: 'student_dismissal',
+    column: undefined,
+    dataType: undefined,
+    constraint: 'student_dismissal_session_id_student_id_key',
+    file: 'nbtinsert.c',
+    line: '673',
+    routine: '_bt_check_unique',
+    query: "INSERT INTO student_dismissal (id,tenant_id,school_id,session_id,student_id,visit_id,state,version) VALUES ($1,$2,$3,$4,$5,$6,'ready_for_pickup',1)",
+    params: [ '15d71c84-7df1-419d-8cdc-da0bc4b5ac1d', '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222201', '2ec5cd8b-9b8b-465e-89ff-432f16c1c09f', '44444444-4444-4444-8444-444444444404', 'f0084473-6a13-43b6-a4c6-8c4cc86edd06' ],
+    queryOptions: undefined
+  }
+
+test at ../rideguard-wt-security-p2131bc-mutant/tests/security/p2-125s5/p2-125s5-au3.test.mts:1:17278
+✖ X races: exactly one row for the winner, 0 5xx (40.149337ms)
+  error: duplicate key value violates unique constraint "student_dismissal_session_id_student_id_key"
+      at pe.Ue (/workspace/rideguard-wt-architect-p131a4/node_modules/@electric-sql/pg-protocol/src/parser.ts:442:11)
+      at pe.tt (/workspace/rideguard-wt-architect-p131a4/node_modules/@electric-sql/pg-protocol/src/parser.ts:220:16)
+      at pe.parse (/workspace/rideguard-wt-architect-p131a4/node_modules/@electric-sql/pg-protocol/src/parser.ts:104:21)
+      at N.qe (/workspace/rideguard-wt-architect-p131a4/node_modules/@electric-sql/pglite/dist/index.js:5:1762)
+      at <anonymous> (/workspace/rideguard-wt-architect-p131a4/node_modules/@electric-sql/pglite/dist/index.js:5:1155)
+      at wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+      at wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+      at wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+      at wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+      at wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d {
+    length: 351,
+    severity: 'ERROR',
+    code: '23505',
+    detail: 'Key (session_id, student_id)=(63261130-e1c2-4f5e-9878-e1558801adc5, 44444444-4444-4444-8444-444444444404) already exists.',
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: 'public',
+    table: 'student_dismissal',
+    column: undefined,
+    dataType: undefined,
+    constraint: 'student_dismissal_session_id_student_id_key',
+    file: 'nbtinsert.c',
+    line: '673',
+    routine: '_bt_check_unique',
+    query: "INSERT INTO student_dismissal (id,tenant_id,school_id,session_id,student_id,visit_id,state,version) VALUES ($1,$2,$3,$4,$5,$6,'ready_for_pickup',1)",
+    params: [ '4b33633d-09fa-4dc8-affc-f3ccc7813ef3', '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222201', '63261130-e1c2-4f5e-9878-e1558801adc5', '44444444-4444-4444-8444-444444444404', 'fd359937-fe37-405d-ad50-f8300dcae6a4' ],
+    queryOptions: undefined
+  }
+# EXIT 1 2026-12-03 20:53:35 CST

@@ -2,6 +2,7 @@ import {recordedPickupEligible} from './rf5Eligibility.js';
 import {pickupPersonId} from './pickupPersonBinding.js';
 import { beginIdempotent, createIdempotentInTx } from './idempotency.js';
 import { assertStudentAvailable } from './releaseAvailability.js';
+import { assertVisitStateNotTerminal, refuseTerminalVisitInScope } from './terminalVisit.js';
 import { v4 as uuidv4 } from 'uuid';
 import {
   transitionStudentDismissal,
@@ -15,16 +16,28 @@ import { ApiError } from '../util/errors.js';
 import { assertRequestTextMaxLength } from '../util/textLimits.js';
 import { requireRole } from '../auth/actor.js';
 import { LIVE_SESSION_READ_ROLES } from '../auth/roles.js';
-import { getSessionScoped, hasStaffRole } from './sessionService.js';
+import { getSessionScoped, hasStaffRole, assertSessionAcceptsLiveWrites } from './sessionService.js';
 import { assertVisitNotDisassociated, getVisitScoped } from './visitService.js';
 import { guardianEligibility } from './guardianService.js';
 import { lockStudentRelease, assertNoReleaseElsewhereToday } from './studentDateRelease.js';
 import { insertSuccessAuditEvent } from '../util/auditEvent.js';
-import { insertRawAuditEvent, snapshotReturnToClassBefore } from '../util/rawAudit.js';
+import { schoolDateOnly } from '../util/dbTime.js';
+import { insertRawAuditEvent, insertRawOutboxEvent, snapshotReturnToClassBefore } from '../util/rawAudit.js';
 import {
   assertAssignedClassroomForStaging,
   resolveClassroomReadScope,
 } from './classroomAssignmentService.js';
+import {
+  DISPOSITION_AUDIT_REASONS,
+  METHOD_MISMATCH_CODE,
+  METHOD_MISMATCH_MESSAGE,
+  VEHICLE_OR_RELEASE_FIELD_KEYS,
+  dispositionRecordRole,
+  isDispositionSourceState,
+  readRecordReasonCode,
+  readRevertReasonCode,
+  requiresAssignedClassroom,
+} from '../policy/p2-131-disposition-policy.js';
 
 export interface DismissalRow {
   id: string;
@@ -43,6 +56,8 @@ export interface DismissalRow {
   hold_reason?: string | null;
   retain_safe_disposition?: string | null;
   retain_responsible_staff_id?: string | null;
+  /** P2-131b (0020): bus | walker only when state is dismissed_other_method. */
+  other_method?: string | null;
 }
 
 const nullableText = (v: unknown): string | null => (v == null ? null : String(v));
@@ -187,6 +202,10 @@ async function toDto(db: DbClient, row: DismissalRow) {
     /** Existing student.classroom_id. Null when unset — not an assignment. */
     classroomId: classroomId || null,
     ...holdDetail(row),
+    otherMethod:
+      row.state === 'dismissed_other_method' && (row.other_method === 'bus' || row.other_method === 'walker')
+        ? row.other_method
+        : null,
   };
 }
 
@@ -344,7 +363,7 @@ function dismissalRaceConflict(
         Number(now.version),
         Number(now.version),
         idempotencyKey,
-        { associatedWithVisit: Boolean(now.visit_id) },
+        { associatedWithVisit: Boolean(now.visit_id), otherMethod: now.other_method ?? null },
       ),
     );
     if (!fromNow.ok) {
@@ -585,6 +604,10 @@ export async function authorizeRelease(
 ) {
   // Order (P2-086a): scope/role, NOT_FOUND, NOT_ASSOCIATED 409, VISIT_DISASSOCIATED 409, 403s, version.
   const row = await getDismissalScoped(db, actor, dismissalId);
+  // P2-131a6 NF-33 (INV-TERMINAL-VISIT-NO-AUTH, Enhanced): the body visit is found in this school and
+  // session and is terminal -> 409 INVALID_TRANSITION before STUDENT_UNAVAILABLE / NOT_ASSOCIATED. Silent
+  // otherwise, so the existing order is unchanged. Re-checked in the write tx.
+  await refuseTerminalVisitInScope(db, actor.schoolId, body.visitId, { sessionId: String(row.session_id), requireEnhanced: true });
   await assertStudentAvailable(db,actor.schoolId,String(row.session_id),String(row.student_id));
   const visit = await getVisitScoped(db, actor, body.visitId);
   const canonicalVisitId = String(visit.id);
@@ -672,6 +695,10 @@ export async function authorizeRelease(
     async (inTx) => {
       // P2-115b: serialize this student's release writes before any guard read.
       await lockStudentRelease(db, actor.schoolId, String(inTx.student_id));
+      if (mode === 'ENHANCED_SECURITY') {
+        const v = await db.get<{ state: string }>(`SELECT state FROM vehicle_visit WHERE id = ? AND school_id = ?`, [canonicalVisitId, actor.schoolId]);
+        if (v) assertVisitStateNotTerminal(v.state);
+      }
       await assertStudentAvailable(db,actor.schoolId,String(inTx.session_id),String(inTx.student_id));
       if (!(await isAssociatedWithVisit(db, actor.schoolId, inTx, body.visitId))) notAssociated();
       await assertVisitNotDisassociated(db, actor.schoolId, body.visitId);
@@ -698,6 +725,11 @@ export async function confirmPhysicalHandoff(
   idempotencyKey: string,
 ) {
   const row = await getDismissalScoped(db, actor, dismissalId);
+  // P2-131a6 NF-33 (Enhanced): the commit matches and its visit is found and terminal -> 409
+  // INVALID_TRANSITION before STUDENT_UNAVAILABLE. Silent otherwise (existing order). Re-checked in tx.
+  if (row.release_commit_id && String(row.release_commit_id) === body.releaseCommitId && row.visit_id) {
+    await refuseTerminalVisitInScope(db, actor.schoolId, String(row.visit_id), { sessionId: String(row.session_id), requireEnhanced: true });
+  }
   await assertStudentAvailable(db,actor.schoolId,String(row.session_id),String(row.student_id));
   if (!row.release_commit_id || String(row.release_commit_id) !== body.releaseCommitId) {
     throw new ApiError(
@@ -751,6 +783,7 @@ export async function confirmPhysicalHandoff(
       if (vid) await assertVisitNotDisassociated(db, actor.schoolId, vid);
       // P2-115b: confirm-physical writes handed_over; refuse a second handed_over for this student and date.
       await lockStudentRelease(db, actor.schoolId, String(inTx.student_id));
+      if (vid) await refuseTerminalVisitInScope(db, actor.schoolId, vid, { sessionId: String(inTx.session_id), requireEnhanced: true });
       await assertStudentAvailable(db,actor.schoolId,String(inTx.session_id),String(inTx.student_id));
       await assertNoReleaseElsewhereToday(db, 'confirm', actor.schoolId, String(inTx.session_id), String(inTx.student_id));
       const session=await getSessionScoped(db,actor,String(inTx.session_id));
@@ -1008,4 +1041,623 @@ export async function returnToClass(db:DbClient,actor:ActorContext,dismissalId:s
   return {dismissalId:String(row.id),state:tr.to,releasePermissionInvalidated:true,responsibleStaffId:b.responsibleStaffId,reason:b.reason};
  },(created)=>created);
  return done.body;
+}
+
+const DISPOSITION_EFFECT_FLAGS = {
+  releasesStudent: false,
+  clearsHolds: false,
+  resolvesCases: false,
+  grantsGuardianAuthority: false,
+  writesSignalState: false,
+} as const;
+
+function asJsonObject(raw: unknown, label: string): Record<string, unknown> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new ApiError(422, 'VALIDATION', `${label} body must be a JSON object`);
+  }
+  return raw as Record<string, unknown>;
+}
+
+function requirePositiveInt(value: unknown, field: string): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
+    throw new ApiError(422, 'VALIDATION', `${field} must be a positive integer`);
+  }
+  return value;
+}
+
+function rejectUnknownAndVehicleKeys(body: Record<string, unknown>, allowed: Set<string>): void {
+  for (const key of Object.keys(body)) {
+    if (allowed.has(key)) continue;
+    if ((VEHICLE_OR_RELEASE_FIELD_KEYS as readonly string[]).includes(key)) {
+      throw new ApiError(422, 'VALIDATION', 'vehicle fields present');
+    }
+    throw new ApiError(422, 'VALIDATION', `Unexpected field ${key}`);
+  }
+}
+
+async function assertLivePlanMatchesMethod(
+  db: DbClient,
+  actor: ActorContext,
+  session: { school_date: unknown },
+  studentId: string,
+  method: 'bus' | 'walker',
+  visitId: string | null,
+): Promise<void> {
+  if (visitId != null) {
+    throw new ApiError(409, METHOD_MISMATCH_CODE, METHOD_MISMATCH_MESSAGE);
+  }
+  const plan = await db.get<{ method: string }>(
+    `SELECT method FROM pickup_plan WHERE school_id = ? AND student_id = ? AND plan_date = ?`,
+    [actor.schoolId, studentId, schoolDateOnly(session.school_date)],
+  );
+  if (!plan || String(plan.method) !== method) {
+    throw new ApiError(409, METHOD_MISMATCH_CODE, METHOD_MISMATCH_MESSAGE);
+  }
+}
+
+async function assertDispositionPreconditions(
+  db: DbClient,
+  actor: ActorContext,
+  row: DismissalRow,
+  expectedVersion: number,
+  kind: 'absent' | 'bus' | 'walker',
+): Promise<{ session: Awaited<ReturnType<typeof getSessionScoped>> }> {
+  if (requiresAssignedClassroom(actor.roles)) {
+    await assertAssignedClassroomForStaging(db, actor, String(row.student_id));
+  }
+  const session = await getSessionScoped(db, actor, String(row.session_id));
+  assertSessionAcceptsLiveWrites(session);
+  if (Number(row.version) !== expectedVersion) {
+    throw new ApiError(
+      409,
+      'VERSION_CONFLICT',
+      `expected version ${expectedVersion} but aggregate is at ${row.version}`,
+    );
+  }
+  if (!isDispositionSourceState(String(row.state))) {
+    throw new ApiError(
+      409,
+      'INVALID_TRANSITION',
+      String(row.state) === 'held'
+        ? 'Held students cannot be recorded absent, bus, or walker; retain is the only exit from held'
+        : `Cannot record ${kind} from state ${row.state}`,
+    );
+  }
+  if (kind !== 'absent') {
+    await assertLivePlanMatchesMethod(db, actor, session, String(row.student_id), kind, row.visit_id ?? null);
+  }
+  return { session };
+}
+
+/**
+ * P2-131b: classroom_staff records a student as absent (expected|staging_requested → absent).
+ * Never a release; blocks car pickup via STUDENT_UNAVAILABLE. No reason field.
+ */
+export async function markAbsent(
+  db: DbClient,
+  actor: ActorContext,
+  dismissalId: string,
+  raw: unknown,
+  idempotencyKey: string,
+): Promise<DismissalDto> {
+  const route = 'POST /v1/dismissals/:dismissalId/mark-absent';
+  const idem = {
+    actorId: actor.actorId,
+    route,
+    target: dismissalId,
+    key: idempotencyKey,
+    requestBody: raw,
+  };
+  const early = await beginIdempotent(db, idem);
+  if (early) {
+    if (requiresAssignedClassroom(actor.roles)) {
+      await db.transaction(async () => {
+        const row = await getDismissalScoped(db, actor, dismissalId);
+        await assertAssignedClassroomForStaging(db, actor, String(row.student_id));
+      });
+    }
+    return early.body as DismissalDto;
+  }
+  const body = asJsonObject(raw, 'mark-absent');
+  rejectUnknownAndVehicleKeys(body, new Set(['expectedVersion', 'reasonCode']));
+  const expectedVersion = requirePositiveInt(body.expectedVersion, 'expectedVersion');
+  const staffReasonCode = readRecordReasonCode(body, actor.roles);
+  const recordRole = dispositionRecordRole(actor.roles) ?? 'classroom_staff';
+  const pre = await getDismissalScoped(db, actor, dismissalId);
+  await assertDispositionPreconditions(db, actor, pre, expectedVersion, 'absent');
+  const done = await createIdempotentInTx(
+    db,
+    { ...idem, status: 200 },
+    async () => {
+      await lockStudentRelease(db, actor.schoolId, String(pre.student_id));
+      const row = await getDismissalScoped(db, actor, dismissalId);
+      const { session } = await assertDispositionPreconditions(db, actor, row, expectedVersion, 'absent');
+      const tr = transitionStudentDismissal(
+        row.state as StudentDismissalState,
+        'mark_absent',
+        buildCtx(
+          actor,
+          String(row.session_id),
+          session.mode as OperatingMode,
+          Number(row.version),
+          expectedVersion,
+          idempotencyKey,
+          {},
+        ),
+      );
+      if (!tr.ok) throw new ApiError(409, tr.code, tr.message);
+      const run = await db.run(
+        `UPDATE student_dismissal SET state = ?, version = ?
+         WHERE id = ? AND school_id = ? AND version = ? AND state = ?`,
+        [tr.to, tr.version, row.id, actor.schoolId, expectedVersion, String(row.state)],
+      );
+      if (run.changes !== 1) {
+        throw dismissalRaceConflict(
+          actor,
+          await getDismissalScoped(db, actor, dismissalId),
+          String(row.state),
+          'mark_absent',
+          expectedVersion,
+          session.mode as OperatingMode,
+          idempotencyKey,
+        );
+      }
+      const written = await getDismissalScoped(db, actor, dismissalId);
+      const occurredAt = new Date().toISOString();
+      const auditId = uuidv4();
+      await insertRawAuditEvent(db, {
+        id: auditId,
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        actorId: actor.actorId,
+        action: 'dismissal.marked_absent',
+        entityType: 'student_dismissal',
+        entityId: String(row.id),
+        reason: DISPOSITION_AUDIT_REASONS.absent,
+        stateVersion: tr.version,
+        sessionId: String(row.session_id),
+        recordedAt: occurredAt,
+        beforeState: { state: String(row.state), version: Number(row.version) },
+        afterState: {
+          state: tr.to,
+          version: tr.version,
+          studentId: String(row.student_id),
+          visitId: written.visit_id,
+          actorRole: recordRole,
+          ...(staffReasonCode ? { staffReasonCode } : {}),
+        },
+      });
+      await insertRawOutboxEvent(db, {
+        eventId: uuidv4(),
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        sessionId: String(row.session_id),
+        aggregateId: String(row.id),
+        aggregateVersion: tr.version,
+        eventType: 'dismissal.marked_absent',
+        payload: {
+          sessionId: String(row.session_id),
+          schoolId: actor.schoolId,
+          tenantId: actor.tenantId,
+          actorId: actor.actorId,
+          actorRole: recordRole,
+          auditId,
+          expectedVersion,
+          version: tr.version,
+          occurredAt,
+          dismissalId: String(row.id),
+          studentId: String(row.student_id),
+          visitId: written.visit_id,
+          ...(staffReasonCode ? { staffReasonCode } : {}),
+          fromState: String(row.state),
+          toState: 'absent',
+          reasonCode: DISPOSITION_AUDIT_REASONS.absent,
+          ...DISPOSITION_EFFECT_FLAGS,
+        },
+      });
+      return await toDto(db, written);
+    },
+    (created) => created,
+  );
+  return done.body as DismissalDto;
+}
+
+/**
+ * P2-131b: classroom_staff records bus|walker (expected|staging_requested → dismissed_other_method).
+ * Q3 fail-closed: 409 METHOD_MISMATCH when the live plan is missing or differs, or visit_id is set.
+ */
+export async function dismissOtherMethod(
+  db: DbClient,
+  actor: ActorContext,
+  dismissalId: string,
+  raw: unknown,
+  idempotencyKey: string,
+): Promise<DismissalDto> {
+  const route = 'POST /v1/dismissals/:dismissalId/dismiss-other-method';
+  const idem = {
+    actorId: actor.actorId,
+    route,
+    target: dismissalId,
+    key: idempotencyKey,
+    requestBody: raw,
+  };
+  const early = await beginIdempotent(db, idem);
+  if (early) {
+    if (requiresAssignedClassroom(actor.roles)) {
+      await db.transaction(async () => {
+        const row = await getDismissalScoped(db, actor, dismissalId);
+        await assertAssignedClassroomForStaging(db, actor, String(row.student_id));
+      });
+    }
+    return early.body as DismissalDto;
+  }
+  const body = asJsonObject(raw, 'dismiss-other-method');
+  rejectUnknownAndVehicleKeys(body, new Set(['expectedVersion', 'method', 'reasonCode']));
+  const expectedVersion = requirePositiveInt(body.expectedVersion, 'expectedVersion');
+  const staffReasonCode = readRecordReasonCode(body, actor.roles);
+  const recordRole = dispositionRecordRole(actor.roles) ?? 'classroom_staff';
+  if (body.method !== 'bus' && body.method !== 'walker') {
+    throw new ApiError(422, 'VALIDATION', 'method must be bus or walker');
+  }
+  const method = body.method;
+  const pre = await getDismissalScoped(db, actor, dismissalId);
+  await assertDispositionPreconditions(db, actor, pre, expectedVersion, method);
+  const done = await createIdempotentInTx(
+    db,
+    { ...idem, status: 200 },
+    async () => {
+      await lockStudentRelease(db, actor.schoolId, String(pre.student_id));
+      const row = await getDismissalScoped(db, actor, dismissalId);
+      const { session } = await assertDispositionPreconditions(db, actor, row, expectedVersion, method);
+      const tr = transitionStudentDismissal(
+        row.state as StudentDismissalState,
+        'dismiss_other',
+        buildCtx(
+          actor,
+          String(row.session_id),
+          session.mode as OperatingMode,
+          Number(row.version),
+          expectedVersion,
+          idempotencyKey,
+          {},
+        ),
+      );
+      if (!tr.ok) throw new ApiError(409, tr.code, tr.message);
+      const run = await db.run(
+        `UPDATE student_dismissal SET state = ?, other_method = ?, version = ?
+         WHERE id = ? AND school_id = ? AND version = ? AND state = ? AND visit_id IS NULL`,
+        [tr.to, method, tr.version, row.id, actor.schoolId, expectedVersion, String(row.state)],
+      );
+      if (run.changes !== 1) {
+        const now = await getDismissalScoped(db, actor, dismissalId);
+        if (now.visit_id != null) {
+          throw new ApiError(409, METHOD_MISMATCH_CODE, METHOD_MISMATCH_MESSAGE);
+        }
+        throw dismissalRaceConflict(
+          actor,
+          now,
+          String(row.state),
+          'dismiss_other',
+          expectedVersion,
+          session.mode as OperatingMode,
+          idempotencyKey,
+        );
+      }
+      const written = await getDismissalScoped(db, actor, dismissalId);
+      const occurredAt = new Date().toISOString();
+      const auditId = uuidv4();
+      const reason = method === 'bus' ? DISPOSITION_AUDIT_REASONS.bus : DISPOSITION_AUDIT_REASONS.walker;
+      await insertRawAuditEvent(db, {
+        id: auditId,
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        actorId: actor.actorId,
+        action: 'dismissal.dismissed_other_method',
+        entityType: 'student_dismissal',
+        entityId: String(row.id),
+        reason,
+        stateVersion: tr.version,
+        sessionId: String(row.session_id),
+        recordedAt: occurredAt,
+        beforeState: { state: String(row.state), version: Number(row.version) },
+        afterState: {
+          state: tr.to,
+          version: tr.version,
+          studentId: String(row.student_id),
+          otherMethod: method,
+          actorRole: recordRole,
+          ...(staffReasonCode ? { staffReasonCode } : {}),
+        },
+      });
+      await insertRawOutboxEvent(db, {
+        eventId: uuidv4(),
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        sessionId: String(row.session_id),
+        aggregateId: String(row.id),
+        aggregateVersion: tr.version,
+        eventType: 'dismissal.dismissed_other_method',
+        payload: {
+          sessionId: String(row.session_id),
+          schoolId: actor.schoolId,
+          tenantId: actor.tenantId,
+          actorId: actor.actorId,
+          actorRole: recordRole,
+          auditId,
+          expectedVersion,
+          version: tr.version,
+          occurredAt,
+          dismissalId: String(row.id),
+          studentId: String(row.student_id),
+          ...(staffReasonCode ? { staffReasonCode } : {}),
+          fromState: String(row.state),
+          toState: 'dismissed_other_method',
+          otherMethod: method,
+          reasonCode: reason,
+          ...DISPOSITION_EFFECT_FLAGS,
+        },
+      });
+      return await toDto(db, written);
+    },
+    (created) => created,
+  );
+  return done.body as DismissalDto;
+}
+
+
+const REVERT_BLOCKER_ORDER = [
+  'student_held',
+  'physical_handoff_recorded',
+  'release_committed',
+  'release_reservation_exists',
+  'qr_presentation_validated',
+  'visit_party_on_cancelled_visit',
+  'already_released_on_date',
+  'visit_binding_live',
+] as const;
+
+type RevertBlocker = { code: (typeof REVERT_BLOCKER_ORDER)[number]; studentId: string };
+
+function sortRevertBlockers(blockers: RevertBlocker[]): RevertBlocker[] {
+  const rank = new Map(REVERT_BLOCKER_ORDER.map((c, i) => [c, i]));
+  return [...blockers].sort((a, b) => {
+    const d = (rank.get(a.code) ?? 99) - (rank.get(b.code) ?? 99);
+    if (d !== 0) return d;
+    return a.studentId < b.studentId ? -1 : a.studentId > b.studentId ? 1 : 0;
+  });
+}
+
+function throwRevertBlocked(blockers: RevertBlocker[]): never {
+  const ordered = sortRevertBlockers(blockers);
+  const onlyLive = ordered.every((b) => b.code === 'visit_binding_live');
+  const message = onlyLive
+    ? 'Disposition cannot be reverted while the student is still bound to a live visit'
+    : 'Disposition cannot be reverted while a release exists for this student on this school date';
+  throw new ApiError(409, 'INVALID_STATE', message, undefined, { blockers: ordered });
+}
+
+async function evaluateRevertBlockers(
+  db: DbClient,
+  actor: ActorContext,
+  row: DismissalRow,
+  schoolDate: string,
+): Promise<RevertBlocker[]> {
+  const studentId = String(row.student_id);
+  const blockers: RevertBlocker[] = [];
+  const dateDismissals = await db.all<{ state: string; release_commit_id: string | null }>(
+    `SELECT d.state, d.release_commit_id FROM student_dismissal d
+     JOIN dismissal_session s ON s.id = d.session_id
+     WHERE d.school_id = ? AND d.student_id = ? AND s.school_date = ?`,
+    [actor.schoolId, studentId, schoolDate],
+  );
+  if (dateDismissals.some((d) => String(d.state) === 'held')) {
+    blockers.push({ code: 'student_held', studentId });
+  }
+  if (dateDismissals.some((d) => String(d.state) === 'handed_over')) {
+    blockers.push({ code: 'physical_handoff_recorded', studentId });
+  }
+
+  const reservations = await db.all<{
+    release_commit_id: string | null;
+    invalidated_release_commit_id: string | null;
+  }>(
+    `SELECT r.release_commit_id, r.invalidated_release_commit_id
+     FROM release_reservation r
+     JOIN dismissal_session s ON s.id = r.session_id
+     WHERE r.school_id = ? AND r.student_id = ? AND s.school_date = ?`,
+    [actor.schoolId, studentId, schoolDate],
+  );
+  const hasCommit =
+    dateDismissals.some((d) => d.release_commit_id != null) ||
+    reservations.some((r) => r.release_commit_id != null || r.invalidated_release_commit_id != null);
+  if (hasCommit) blockers.push({ code: 'release_committed', studentId });
+  if (reservations.length > 0) blockers.push({ code: 'release_reservation_exists', studentId });
+
+  const parties = await db.all<{ id: string; source: string | null }>(
+    `SELECT p.id, p.source FROM visit_party p
+     JOIN vehicle_visit v ON v.id = p.visit_id
+     JOIN dismissal_session s ON s.id = v.session_id
+     WHERE p.school_id = ? AND p.student_id = ? AND s.school_date = ?
+       AND (p.source IS NULL OR p.source <> 'checkpoint_confirm')`,
+    [actor.schoolId, studentId, schoolDate],
+  );
+  if (parties.length > 0) blockers.push({ code: 'qr_presentation_validated', studentId });
+
+  // P2-131a6 NF-33: any visit_party (any source, incl. checkpoint_confirm / guardian_takeover) for this
+  // student and school date on a CANCELLED visit blocks the revert. Additive to Q-A15 above.
+  const cancelledParties = await db.all<{ id: string }>(
+    `SELECT p.id FROM visit_party p
+     JOIN vehicle_visit v ON v.id = p.visit_id
+     JOIN dismissal_session s ON s.id = v.session_id
+     WHERE p.school_id = ? AND p.student_id = ? AND s.school_date = ? AND v.state = 'cancelled'`,
+    [actor.schoolId, studentId, schoolDate],
+  );
+  if (cancelledParties.length > 0) blockers.push({ code: 'visit_party_on_cancelled_visit', studentId });
+
+  const alreadyReleased =
+    dateDismissals.some((d) => {
+      const st = String(d.state);
+      return st === 'handed_over' || st === 'release_authorized' || d.release_commit_id != null;
+    }) || reservations.some((r) => r.release_commit_id != null || r.invalidated_release_commit_id != null);
+  if (alreadyReleased) blockers.push({ code: 'already_released_on_date', studentId });
+
+  if (row.visit_id) {
+    const visit = await db.get<{ state: string }>(
+      `SELECT state FROM vehicle_visit WHERE id = ? AND school_id = ? AND tenant_id = ?`,
+      [row.visit_id, actor.schoolId, actor.tenantId],
+    );
+    const state = visit ? String(visit.state) : '';
+    if (!visit || (state !== 'cancelled' && state !== 'exited')) {
+      blockers.push({ code: 'visit_binding_live', studentId });
+    }
+  }
+  return sortRevertBlockers(blockers);
+}
+
+/**
+ * P2-131a4b: school_admin reverts absent / bus / walker back to expected.
+ * INV-REVERT-1: never writes hold_*, retain_*, held_responsible_staff_id,
+ * invalidated_*, or release_commit_id; never re-binds a visit; never emits a signal.
+ * Successful revert always clears visit_id and other_method.
+ */
+export async function revertDismissalDisposition(
+  db: DbClient,
+  actor: ActorContext,
+  dismissalId: string,
+  raw: unknown,
+  idempotencyKey: string,
+): Promise<DismissalDto> {
+  const route = 'POST /v1/dismissals/:dismissalId/revert';
+  const idem = {
+    actorId: actor.actorId,
+    route,
+    target: dismissalId,
+    key: idempotencyKey,
+    requestBody: raw,
+  };
+  const early = await beginIdempotent(db, idem);
+  if (early) return early.body as DismissalDto;
+  const body = asJsonObject(raw, 'revert');
+  rejectUnknownAndVehicleKeys(body, new Set(['expectedVersion', 'reasonCode']));
+  const expectedVersion = requirePositiveInt(body.expectedVersion, 'expectedVersion');
+  const reasonCode = readRevertReasonCode(body);
+
+  const preflight = async () => {
+    const row = await getDismissalScoped(db, actor, dismissalId);
+    const session = await getSessionScoped(db, actor, String(row.session_id));
+    assertSessionAcceptsLiveWrites(session);
+    if (Number(row.version) !== expectedVersion) {
+      throw new ApiError(
+        409,
+        'VERSION_CONFLICT',
+        `expected version ${expectedVersion} but aggregate is at ${row.version}`,
+      );
+    }
+    const tr = transitionStudentDismissal(
+      row.state as StudentDismissalState,
+      'revert_disposition',
+      buildCtx(
+        actor,
+        String(row.session_id),
+        session.mode as OperatingMode,
+        Number(row.version),
+        expectedVersion,
+        idempotencyKey,
+        { otherMethod: row.other_method ?? null },
+      ),
+    );
+    if (!tr.ok) throw new ApiError(409, tr.code, tr.message);
+    const blockers = await evaluateRevertBlockers(db, actor, row, schoolDateOnly(session.school_date));
+    if (blockers.length > 0) throwRevertBlocked(blockers);
+    return { row, session, tr };
+  };
+
+  await preflight();
+  const done = await createIdempotentInTx(
+    db,
+    { ...idem, status: 200 },
+    async () => {
+      const pre = await getDismissalScoped(db, actor, dismissalId);
+      await lockStudentRelease(db, actor.schoolId, String(pre.student_id));
+      const { row, session, tr } = await preflight();
+      const run = await db.run(
+        `UPDATE student_dismissal
+         SET state = ?, other_method = NULL, visit_id = NULL, version = ?
+         WHERE id = ? AND school_id = ? AND version = ? AND state = ?`,
+        [tr.to, tr.version, row.id, actor.schoolId, expectedVersion, String(row.state)],
+      );
+      if (run.changes !== 1) {
+        throw dismissalRaceConflict(
+          actor,
+          await getDismissalScoped(db, actor, dismissalId),
+          String(row.state),
+          'revert_disposition',
+          expectedVersion,
+          session.mode as OperatingMode,
+          idempotencyKey,
+        );
+      }
+      const written = await getDismissalScoped(db, actor, dismissalId);
+      const occurredAt = new Date().toISOString();
+      const auditId = uuidv4();
+      await insertRawAuditEvent(db, {
+        id: auditId,
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        actorId: actor.actorId,
+        action: 'dismissal.disposition_reverted',
+        entityType: 'student_dismissal',
+        entityId: String(row.id),
+        reason: reasonCode,
+        stateVersion: tr.version,
+        sessionId: String(row.session_id),
+        recordedAt: occurredAt,
+        beforeState: { state: String(row.state), version: Number(row.version) },
+        afterState: {
+          state: tr.to,
+          version: tr.version,
+          reasonCode,
+          visitId: null,
+          visitBindingKept: false,
+          actorRole: 'school_admin',
+        },
+      });
+      await insertRawOutboxEvent(db, {
+        eventId: uuidv4(),
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        sessionId: String(row.session_id),
+        aggregateId: String(row.id),
+        aggregateVersion: tr.version,
+        eventType: 'dismissal.disposition_reverted',
+        payload: {
+          sessionId: String(row.session_id),
+          schoolId: actor.schoolId,
+          tenantId: actor.tenantId,
+          actorId: actor.actorId,
+          actorRole: 'school_admin',
+          auditId,
+          expectedVersion,
+          version: tr.version,
+          occurredAt,
+          dismissalId: String(row.id),
+          studentId: String(row.student_id),
+          visitId: null,
+          fromState: String(row.state),
+          toState: 'expected',
+          reasonCode,
+          visitBindingKept: false,
+          otherMethod: null,
+          releasesStudent: false,
+          clearsHolds: false,
+          resolvesCases: false,
+          grantsGuardianAuthority: false,
+          writesSignalState: false,
+        },
+      });
+      return await toDto(db, written);
+    },
+    (created) => created,
+  );
+  return done.body as DismissalDto;
 }

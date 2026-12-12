@@ -1,0 +1,52 @@
+RACE[pglite/fixed] opened pglite root=/workspace/rideguard-wt-backend-P2-131c2/services/cloud-api
+RACE[pglite/fixed] Q5 q5x2: all rounds hold  outcomes={"accept=200 approve=409/INVITATION_NOT_ACCEPTED":11,"accept=200 approve=409/VERSION_CONFLICT":13} => PASS 
+▶ P2-125s r2 races (pglite, fixed) N2=24 N3=12 STRESS=160
+  ✔ (a) Q5 24x2: approve (never accepted yet) vs accept — no relationship without accept (544.848814ms)
+RACE[pglite/fixed] Q5 q5x2b: all rounds hold  outcomes={"accept=200 approve=200/ok":10,"accept=200 approve=409/INVITATION_NOT_ACCEPTED":14} => PASS 
+  ✔ (a) Q5 24x2: approve (expectedVersion = post-accept) vs accept (579.929947ms)
+RACE[pglite/fixed] Q5 q5x3: all rounds hold  outcomes={"accept=200 approveWins=0":2,"accept=200 approveWins=1":10} => PASS 
+  ✔ (a) Q5 12x3: approve vs approve vs accept (never-accepted invitation) (343.524985ms)
+RACE[pglite/fixed] Q5 q5x3d: all rounds hold  outcomes={"deny-wins":6,"approve-wins":6} => PASS 
+  ✔ (a) Q5 12x3: approve vs approve vs deny on an accepted invitation — exactly one winner, deny cannot be overridden (401.893731ms)
+RACE[pglite/fixed] Q3O2 tkx2: all rounds hold  outcomes={"takeover=200/ok commit=409/RESERVATION_EXPIRED":24} => PASS 
+  ✔ (b) takeover 24x2: takeover vs delegate commit (revoked grant, expired reservation, deterministic) (1089.15179ms)
+RACE[pglite/fixed] Q3O2 tkx3: all rounds hold  outcomes={"takeoverWins=1 loser=409/VISIT_PARTY_CONFLICT":12} => PASS 
+  ✔ (b) takeover 12x3: takeover vs takeover vs delegate commit — exactly one takeover wins (1100.637821ms)
+RACE[pglite/fixed] Q3O2 tkh: all rounds hold  outcomes={"takeover=200 commit=409 handoff=403/DRIVER_VERIFICATION_REQUIRED":12} => PASS 
+  ✔ (b) takeover 12x3: takeover vs commit vs handoff — expired-reservation deterministic (744.400889ms)
+RACE[pglite/fixed] Q3O2 ttl2: all rounds hold T=350ms outcomes={"takeover=200 commit=409":17,"takeover=409 commit=409":6,"takeover=409 commit=200":1} => PASS 
+  ✔ (b) takeover vs delegate commit around the reservation TTL boundary 24x2 (ttlMs=350, aligned at expires_at +/-20ms) (9781.142225ms)
+RACE[pglite/fixed] Q3O2 ttl3: all rounds hold T=350ms outcomes={"takeover=409 commit=409 handoff=403":2,"takeover=200 commit=409 handoff=403":10} => PASS 
+  ✔ (b) takeover vs commit vs handoff around the TTL boundary 12x3 (4862.111916ms)
+RACE[pglite/fixed] SESS sess2: all rounds hold  outcomes={"wins=1 losers=409/SESSION_DATE_ACTIVE":24} => PASS 
+  ✔ (c) concurrent session starts on one school-date 24x2 — exactly 1 active, loser 409 SESSION_DATE_ACTIVE, loser writes nothing (584.475867ms)
+RACE[pglite/fixed] SESS sess3: all rounds hold  outcomes={"wins=1 losers=409/SESSION_DATE_ACTIVE|409/SESSION_DATE_ACTIVE":12} => PASS 
+  ✔ (c) concurrent session starts 12x3 — exactly 1 active (355.816337ms)
+RACE[pglite/fixed] RTC rtc2: all rounds hold  outcomes={"rtcWins=1 confirm=false final=expected":14,"rtcWins=0 confirm=true final=handed_over":10} => PASS 
+  ✔ (c) return-to-class vs confirm-physical-handoff on the same student 24x2 (2916.803516ms)
+RACE[pglite/fixed] RTC rtc3: all rounds hold  outcomes={"rtcWins=0 confirm=true final=handed_over":4,"rtcWins=1 confirm=false final=expected":8} => PASS 
+  ✔ (c) return-to-class vs confirm vs duplicate return-to-class 12x3 (1678.359956ms)
+RACE[pglite/fixed] DLK dlk2: rounds=24 roundsWith5xx=0
+RACE[pglite/fixed] NF20 dlk2: return-to-class vs commit replay 24x2: no 5xx/deadlock (rounds with 5xx=0) => PASS 
+RACE[pglite/fixed] RTCDLK dlk2: all rounds hold (state invariants only; 5xx = FINDING NF-20) outcomes={"200/409 final=expected":24} => PASS 
+  ✔ (c2) return-to-class vs commit-consumption replay 24x2 (lock order) (2109.795841ms)
+RACE[pglite/fixed] DLK dlk3: rounds=12 roundsWith5xx=0
+RACE[pglite/fixed] NF20 dlk3: return-to-class vs commit replay 12x3: no 5xx/deadlock (rounds with 5xx=0) => PASS 
+RACE[pglite/fixed] RTCDLK dlk3: all rounds hold (state invariants only; 5xx = FINDING NF-20) outcomes={"200/409/409 final=expected":12} => PASS 
+  ✔ (c2) return-to-class vs 2 commit replays 12x3 (lock order) (1048.117167ms)
+RACE[pglite/fixed] STRESS rounds=160 (target 160) hangs=0 invariantViolations=0 5xxRounds=0
+RACE[pglite/fixed] NF20 stress 160 rounds: no 5xx / 40P01 deadlock (5xxRounds=0; first=) => PASS 
+RACE[pglite/fixed] STRESS mixed crossed-order lock stress rounds=160 (>=150) hangs=0: no hang, exclusive winners, single commit, single active session (invariants) => PASS 
+RACE[pglite/fixed] TALLY {"q5x2":{"accept=200 approve=409/INVITATION_NOT_ACCEPTED":11,"accept=200 approve=409/VERSION_CONFLICT":13},"q5x2b":{"accept=200 approve=200/ok":10,"accept=200 approve=409/INVITATION_NOT_ACCEPTED":14},"q5x3":{"accept=200 approveWins=0":2,"accept=200 approveWins=1":10},"q5x3d":{"deny-wins":6,"approve-wins":6},"tkx2":{"takeover=200/ok commit=409/RESERVATION_EXPIRED":24},"tkx3":{"takeoverWins=1 loser=409/VISIT_PARTY_CONFLICT":12},"tkh":{"takeover=200 commit=409 handoff=403/DRIVER_VERIFICATION_REQUIRED":12},"ttl2":{"takeover=200 commit=409":17,"takeover=409 commit=409":6,"takeover=409 commit=200":1},"ttl3":{"takeover=409 commit=409 handoff=403":2,"takeover=200 commit=409 handoff=403":10},"sess2":{"wins=1 losers=409/SESSION_DATE_ACTIVE":24},"sess3":{"wins=1 losers=409/SESSION_DATE_ACTIVE|409/SESSION_DATE_ACTIVE":12},"rtc2":{"rtcWins=1 confirm=false final=expected":14,"rtcWins=0 confirm=true final=handed_over":10},"rtc3":{"rtcWins=0 confirm=true final=handed_over":4,"rtcWins=1 confirm=false final=expected":8},"dlk2":{"200/409 final=expected":24},"dlk3":{"200/409/409 final=expected":12}}
+RACE[pglite/fixed] BAD(0)=[]
+  ✔ (d) mixed lock stress >= 160 rounds: commit/handoff/hold/return-to-class/takeover/session-start in crossed random order (14484.531891ms)
+✔ P2-125s r2 races (pglite, fixed) N2=24 N3=12 STRESS=160 (44454.70493ms)
+ℹ tests 16
+ℹ suites 1
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 44743.498987
+# EXIT 0 2026-12-03 20:37:33 CST

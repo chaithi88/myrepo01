@@ -388,8 +388,15 @@ CREATE TABLE student_dismissal (
   hold_reason   TEXT,           -- P2-050b operational reason as accepted by hold/retain (E1)
   retain_safe_disposition TEXT, -- P2-050b retain safeDisposition
   retain_responsible_staff_id UUID, -- P2-050b staff named on retain
+  other_method TEXT,            -- P2-131b ADR-014: bus|walker only on dismissed_other_method
   -- INV-01: one active dismissal record per student per session
-  UNIQUE (session_id, student_id)
+  UNIQUE (session_id, student_id),
+  CONSTRAINT student_dismissal_other_method_values
+    CHECK (other_method IS NULL OR other_method IN ('bus', 'walker')),
+  CONSTRAINT student_dismissal_other_method_state
+    CHECK (other_method IS NULL OR state = 'dismissed_other_method'),
+  CONSTRAINT student_dismissal_other_method_unbound
+    CHECK (other_method IS NULL OR visit_id IS NULL)
 );
 
 CREATE UNIQUE INDEX student_dismissal_one_handoff

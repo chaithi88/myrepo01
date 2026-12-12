@@ -14,6 +14,7 @@ import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
 import { TEST_DRIVERS, openTestDb } from './helpers/testDrivers.js';
+import { terminalizeSessionDismissals } from './helpers/startProvisionedRows.js';
 
 /** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
 function schoolDateOffset(days: number): string {
@@ -40,6 +41,8 @@ for (const driver of TEST_DRIVERS) {
       assert.equal(c.statusCode, 201, c.body);
       const sessionId = c.json().sessionId as string;
       assert.equal((await inject(`/v1/sessions/${sessionId}/start`, { expectedVersion: 1 })).statusCode, 200);
+      // P2-131b: start provisions expected rows; this file tests acknowledgement field caps, not roster completeness.
+      await terminalizeSessionDismissals(db, sessionId);
       const ex = await inject('/v1/exceptions', { sessionId, type: 'unknown_tag', severity: 'high', reason: 'Synthetic P2-065 case.', ownerUserId: OP }, OP);
       assert.equal(ex.statusCode, 201, ex.body);
       return { sessionId, caseId: ex.json().exceptionId as string };

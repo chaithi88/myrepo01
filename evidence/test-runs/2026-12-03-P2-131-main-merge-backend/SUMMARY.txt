@@ -1,0 +1,73 @@
+P2-131 main-merge Backend verification  2026-12-03  America/Chicago (UTC-6)
+
+Merge
+  Local main was clean at 13e15198. merge-tree of 3f1c8781 was the same 114 paths
+  (tree 6665dfd2), no conflicts. Coordinator one-time exception covered only
+  tests/state-machine/batch.test.ts and tests/state-machine/studentDismissal.test.ts.
+  No contracts, access-matrix, Security, or QA test files were in the merge-tree result.
+  Merged 3f1c8781 into local main with --no-ff at 21:31:30 CST as
+  03b6c904 (03b6c90404f06bd26e1796738b69d723bcc56701).
+  Parents: 13e15198 and 3f1c8781. Merge tree matched 6665dfd2.
+  No push. NF-30 / NF-31 / NF-33 were not started and were not implemented.
+
+  After this merge, Architect landed P2-131a6 on top (fbb3708a, fef6992d, merge b759c2ba)
+  and QA folded a6 into plan/cases (merge 9eb0e053). Those commits were not part of the
+  3f1c8781 merge. This verification ran on a detached worktree at 03b6c904. NF-33 was
+  not implemented here.
+
+0020
+  sha256 59941e041a0ef3388d3461f2d26e10d7edba5201c4365d7460236c661ab08556
+  Contains student_dismissal_other_method_unbound
+  (CHECK other_method IS NULL OR visit_id IS NULL). Same hash on 03b6c904 and later main.
+
+Changed paths (114): migrations/schema (3), packages/domain (3),
+  services/cloud-api src/README (13), Backend product tests p2-131bc and p2-131c2 (2),
+  TASK-P2-131c2-backend.md (1), evidence/test-runs/2026-12-03-P2-131c2-backend/ (90),
+  and the two excepted tests/state-machine files.
+
+Worktree
+  /workspace/rideguard-wt-backend-P2-131-main-merge  (detached 03b6c904)
+  Throwaway TCP Postgres 18.4 on 127.0.0.1:55961 (never 5432 / 55480 / rideguard_cloud / demo ports)
+
+Suites (all times America/Chicago CST)
+
+  contracts validate-schemas.mjs: 303 passed, 0 failed, 21:32:36–21:32:37 CST
+  domain (@rideguard/domain): 55/55/0, 21:32:37 CST
+  tests/state-machine: 55/55/0, 21:32:37–21:32:38 CST (same suite as domain)
+  tsc domain + cloud-api --noEmit: EXIT 0, 21:32:38–21:32:42 CST
+  device-adapters: 19/19/0 (after package build), 21:32:42–21:32:43 CST
+
+  Targeted 131bc + c2 canary (sql.js + PGlite + TCP pg 55961):
+    21:32:49–21:32:55 CST  73/73/0  duration_ms 5762
+    sql.js/PGlite: 131bc + 13 c2 tests; TCP pg: 131bc + 14 c2 tests (includes S3 race)
+
+  Full sql.js+PGlite cloud-api suite (33 chunks of 2–3 files)
+    21:33:09–21:35:33 CST  97 files, 1632 tests, 1631 pass, 0 fail, 1 skip
+    Skip: P2-094b sql.js "NULL school.timezone -> null" (schema keeps NOT NULL)
+
+  Full throwaway TCP pg suite (18 chunks)
+    21:35:48–21:37:49 CST  127.0.0.1:55961
+    54 files ran a pg leg (39 via RG_TEST_TCP_PG=1 / TEST_DRIVERS; 15 via
+    RG_P2088/P2094/P2094B/P2099/P2101_DRIVERS set to include pg)
+    1579 tests, 1578 pass, 0 fail, 1 skip (same P2-094b sql.js timezone skip)
+    43 files not-run: no multi-driver / openTestDb / openTcpPgStore harness
+      (list: tcp-notrun.txt)
+
+Security probes unmodified  PROBE_EXPECT=fixed  PROBE_ROOT=worktree/services/cloud-api
+  21:38:23–21:44:59 CST  throwaway 127.0.0.1:55961  tip 03b6c904
+  Now pass under Security's ruling (all 3 drivers; were collisions before the ruling update):
+    s5-au3 4/4/0, s6-nf24 5/5/0, s6-rraw 6/6/0
+  Also PASS all 3 drivers: NF-14 5/5/0, authz-revision 10/10/0, NF-18 24/24/0,
+    NF-20 delegate 2/2/0, NF-21 repro 1/1/0, NF-20 races 16/16/0, P2-123e 5/5/0,
+    NF-21 consistency 8/8/0, s4 NF-22 2/2/0, s4 NF-23 1/1/0, s5-ar 8/8/0,
+    s5-c11 1/1/0, s5-inv-ar-terminal 2/2/0, s5-obs10 2/2/0, s6-nf25 3/3/0,
+    s6-nf26 4/4/0, s6-nf27 2/2/0
+  Known-open (unchanged; Security tests not edited; NF-30/31/33 not started):
+    s4-audit 6/5/1 EXIT 1  C9 Q-AUD-READ held
+    lazy-expiry 15/14/1 EXIT 1  as P2-123j
+    s5-c10 4/3/1 EXIT 1  N near-miss keys
+    s5-rawrow 4/3/1 EXIT 1  NF-28 evidenceReference only
+    s6-c11 7/6/1 EXIT 1  C11-OBS-1 Info; canonical C11 PASS
+
+Credential scan of this evidence tree: 0 hits (see credential-scan.txt).
+Teardown recorded after the evidence commit.

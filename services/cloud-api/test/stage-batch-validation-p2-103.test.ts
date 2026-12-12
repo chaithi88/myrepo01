@@ -24,6 +24,7 @@ import { authHeaders } from './helpers/authHeaders.js';
 import { TEST_DRIVERS, openTestDb } from './helpers/testDrivers.js';
 import { contractErrors } from './helpers/contractSchema.js';
 import { SEED_SCHOOL_DATE } from '../src/db/seed.js';
+import { reuseOrInsertDismissal } from './helpers/startProvisionedRows.js';
 
 /** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
 function schoolDateOffset(days: number): string {
@@ -36,6 +37,8 @@ const RCC = IDS.userOakRcc;
 const STUDENT = IDS.studentAlice;
 /** Synthetic uuid with no dismissal anywhere (stands in for another school's student). */
 const FOREIGN = '44444444-4444-4444-8444-44444444f103';
+/** Same-school student inserted after start, so they have no session dismissal row. */
+const SAME_SCHOOL_NO_ROW = '44444444-4444-4444-8444-44444444f104';
 /** Synthetic uuid with hex letters, so its upper-case form is a different string (case-only duplicate). */
 const MIXED = 'abcdef01-2345-4678-9abc-def01234f103';
 
@@ -83,11 +86,7 @@ for (const driver of TEST_DRIVERS) {
          VALUES (?, ?, ?, ?, 'lane-1', NULL, NULL, 'queued', 2)`,
         [visitId, IDS.tenant, IDS.schoolOak, sid],
       );
-      await db.run(
-        `INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, visit_id, state, version)
-         VALUES (?, ?, ?, ?, ?, ?, 'expected', 1)`,
-        [randomUUID(), IDS.tenant, IDS.schoolOak, sid, STUDENT, visitId],
-      );
+      await reuseOrInsertDismissal(db, { sessionId: sid, studentId: STUDENT, state: 'expected', visitId });
       if (opts.disassociated) {
         await db.run(
           `INSERT INTO visit_disassociation (id, tenant_id, school_id, session_id, visit_id, actor_id, prior_vehicle_id, prior_family_id, visit_version)
@@ -242,9 +241,14 @@ for (const driver of TEST_DRIVERS) {
 
     it('per-student 403 CROSS_SCHOOL_DENIED last (inside the transaction): whole request rolled back, nothing written', async () => {
       const { bid, sid } = await lockedBatch();
+      // Bob used to stand in for "same school, no dismissal row"; start now provisions Bob.
+      await db.run(
+        `INSERT INTO student (id, tenant_id, school_id, external_id, display_name, version) VALUES (?, ?, ?, NULL, ?, 1)`,
+        [SAME_SCHOOL_NO_ROW, IDS.tenant, IDS.schoolOak, 'No Row Synth'],
+      );
       const before = await snapshot(bid, sid);
       const key = randomUUID();
-      for (const ids of [[FOREIGN], [IDS.studentBob], [STUDENT, FOREIGN]]) {
+      for (const ids of [[FOREIGN], [SAME_SCHOOL_NO_ROW], [STUDENT, FOREIGN]]) {
         assertCode(await stage(bid, { expectedVersion: 2, studentIds: ids }, { key: ids.length === 1 ? randomUUID() : key }), 403, 'CROSS_SCHOOL_DENIED', `per-student ${ids.join(',')}`);
         assert.deepEqual(await snapshot(bid, sid), before, `per-student ${ids.join(',')}: rolled back`);
       }
