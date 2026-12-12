@@ -449,7 +449,7 @@ A visit in `cancelled`, `exited` or `pickup_resolved` refuses every Enhanced aut
 | `POST /visits/{visitId}/guardian-arrival` | `confirmGuardianArrival` | 409 `INVALID_TRANSITION` | **Already contracted** (as-built `TERMINAL_VISIT_STATES`). P2-131a6 pins the check-order position and the invariant. |
 | `POST /visits/{visitId}/guardian-takeover` | `guardianTakeover` | 409 `INVALID_TRANSITION` | VisitId-keyed Enhanced write that records a `visit_party`. After 404 / `SESSION_CLOSED`, before student-level checks. |
 | `POST /dismissals/{dismissalId}/handoff` | `authorizeHandoff` | 409 `INVALID_TRANSITION` | Path is dismissal-keyed but **requires `visitId`** in the body. The code already exists for dismissal state-machine refusals; P2-131a6 extends it to a terminal visit, after the visit is found, before `NOT_ASSOCIATED`. |
-| `POST /dismissals/{dismissalId}/confirm-physical-handoff` | `confirmPhysicalHandoff` | 409 `INVALID_TRANSITION` | Not path-keyed by visitId (keyed by `releaseCommitId`). Same existing code, applied when the commit's visit is terminal, after commit and visit are found. |
+| `POST /dismissals/{dismissalId}/confirm-physical-handoff` | `confirmPhysicalHandoff` | 409 `INVALID_TRANSITION` | Not path-keyed by visitId (body carries `releaseCommitId` only). Same existing code, applied when the visit the row is bound to (`student_dismissal.visit_id`) is terminal, after the dismissal is found and scoped, before `STUDENT_UNAVAILABLE` / `RELEASE_COMMIT_MISMATCH`; **P2-131a10:** not conditional on the commit matching or existing (supersedes "when the commit's visit is terminal"). Unbound row (`visit_id` null): existing order. |
 
 Reads (`GET /visits/{visitId}/students/{studentId}/guardians`) already refuse a terminal visit; unchanged. Claim mint/renew are not visitId-keyed; Q-A3 `STUDENT_UNAVAILABLE` is unchanged and is not this pin.
 
@@ -486,3 +486,15 @@ Uncovered mutating routes are listed in handoff section 15.3.
 ### Untouched
 
 Q-A15 (whether `guardian_takeover` counts toward `qr_presentation_validated`): Chandra's open policy question. Left as built; not ruled here.
+
+## 17. P2-131a10 — confirm-physical terminal check keys on the bound visit (Coordinator 1:19 AM CT, Sat 2026-12-12)
+
+**Finding (Teacher `5bcbb253`, live on `d9ec4c6e`):** confirm-physical-handoff on a cancelled visit returned 409 `STUDENT_UNAVAILABLE`, not `INVALID_TRANSITION`, in Standard and Enhanced.
+
+**Cause (read-only, `services/cloud-api/src/services/dismissalService.ts` `confirmPhysicalHandoff` :728-733):** the early terminal guard runs only when `row.release_commit_id && String(row.release_commit_id) === body.releaseCommitId && row.visit_id`. A cancelled visit never has a commit, so the guard is skipped and `assertStudentAvailable` (:734) answers first for an absent / dismissed-other-method student. The in-transaction guard (:787) keys on `visit_id` alone but runs inside `applyTransition`, after `STUDENT_UNAVAILABLE` and `RELEASE_COMMIT_MISMATCH`. Cancel keeps `visit_id` on a bound row that is not `expected` (only `false_detection` unbinds, and only `expected` rows), so the row is still bound to the cancelled visit.
+
+**Ruling (Coordinator option (b)):** INV-TERMINAL-VISIT-NO-AUTH (a6) and the section 15 / a8 precedence put the terminal refusal before `STUDENT_UNAVAILABLE` and `NOT_ASSOCIATED`. The confirm-physical terminal check keys on the visit the row is bound to (`visit_id`), and on any visit the request names. The confirm-physical body names no visit (`expectedVersion`, `releaseCommitId` only), so the bound visit is the only key. If that visit is `cancelled`, `exited` or `pickup_resolved`: 409 `INVALID_TRANSITION` (`Visit is <state>`), zero writes, Standard and Enhanced, before any availability, commit-match or association check. If the row is bound to no visit, the existing order stands.
+
+**Siblings checked (read-only):** `authorizeHandoff` keys on the body `visitId` (:610); `confirmGuardianArrival` and `guardianTakeover` use `assertArrivalContext` on the path visit; `recordDriverVerification`, QR validate and `reserveVisitRelease` key on the path/body visit; `commitReservation` keys on the reservation's visit. `reserveDelegationRelease` and `commitDelegationConsumption` gate the early guard on the delegation matching the student / reservation, which keeps their not-found and mismatch precedence and is not commit keying. No sibling has commit-only keying, so the Backend delta is confirm-physical only.
+
+Backend delta, tests and QA delta: handoff section 17.
