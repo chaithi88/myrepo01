@@ -130,7 +130,7 @@ async function visitRow(h: Harness, visitId: string): Promise<{ id: string; stat
   return { id: row.id, state: String(row.state), version: Number(row.version) };
 }
 
-async function dismissal(h: Harness, sessionId: string, studentId = J) {
+async function dismissal(h: Harness, sessionId: string, studentId: string = J) {
   const row = await getDismissalRow(h, studentId, sessionId);
   if (!row) throw new Error(`dismissal missing for ${studentId} in ${sessionId}`);
   return {
@@ -616,15 +616,224 @@ async function runC2W(h: Harness): Promise<Nf33Result> {
   }
 }
 
+
+// ---- c3: delegation cells via a product-created, date-aligned delegation (seeded Enhanced session on today's CT date) ----
+const SEED_ENH_SESSION = 'bbbb2222-2222-4222-8222-222222222201';
+const ALICE = IDS.studentAlice;
+const SYNTH_GUARD = IDS.userOakGuardianAverySynth;
+const JORDAN = OAK.jordan;
+function ctToday(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date());
+}
+async function pubPost(h: Harness, url: string): Promise<InjectResult> {
+  return (await h.app.inject({ method: 'POST', url, headers: { 'content-type': 'application/json' }, payload: {} })) as unknown as InjectResult;
+}
+async function seedEnhancedToday(h: Harness): Promise<{ sessionId: string; date: string } | null> {
+  const row = await h.db.get<{ d: unknown; status: string }>(`SELECT school_date AS d, status FROM dismissal_session WHERE id = ?`, [SEED_ENH_SESSION]);
+  if (!row || row.status !== 'active') return null;
+  const d = row.d instanceof Date ? row.d.toISOString().slice(0, 10) : String(row.d).slice(0, 10);
+  return d === ctToday() ? { sessionId: SEED_ENH_SESSION, date: d } : null;
+}
+async function delegatePresentation(h: Harness, student: string, date: string, guardian: string = SYNTH_GUARD) {
+  const cr = await post(h, '/v1/delegations', guardian, {
+    studentId: student, schoolDate: date, windowStart: `${date}T00:00:00-06:00`, windowEnd: `${date}T23:59:00-06:00`,
+    delegateName: 'QA c3 Synthetic Delegate', delegateContact: 'qa-c3@example.invalid', consentAcknowledged: true,
+  });
+  if (cr.statusCode !== 201) throw new Error(`fixture delegation create: ${cm(cr)} ${cr.body.slice(0, 200)}`);
+  const tok = cr.json().claimToken as string;
+  const ap = await pubPost(h, `/v1/claims/${encodeURIComponent(tok)}/approve-access`);
+  if (ap.statusCode !== 200) throw new Error(`fixture approve-access: ${cm(ap)}`);
+  const m = await pubPost(h, `/v1/claims/${encodeURIComponent(tok)}/presentations`);
+  const opaque = m.json()?.presentation?.opaqueToken as string | undefined;
+  if (m.statusCode !== 200 || !opaque) throw new Error(`fixture presentation mint: ${m.statusCode} outcome=${m.json()?.outcome}`);
+  return { delegationId: cr.json().delegationId as string, opaqueToken: opaque };
+}
+const TODAY_LIMIT = `not reachable via product routes on this run: a date-aligned delegation/presentation needs the seeded Enhanced session (${SEED_ENH_SESSION}) active on today's CT date (${ctToday()}); a new Enhanced session for today is 409 SESSION_DATE_ACTIVE and presentation mint is refused outside the delegation window`;
+
+interface DelegCtx extends TerminalCtx { delegationId: string; student: string }
+const delegCache: Partial<Record<TerminalState, DelegCtx>> = {};
+
+async function delegCtx(h: Harness, state: TerminalState): Promise<DelegCtx> {
+  if (delegCache[state]) return delegCache[state]!;
+  const today = await seedEnhancedToday(h);
+  if (!today) throw new NotReachable(TODAY_LIMIT);
+  const notes: string[] = [`seed-enhanced-session date=${today.date}`];
+  const sessionId = today.sessionId;
+  const student = ALICE;
+  const guardian = SYNTH_GUARD;
+  const pre = await dismissal(h, sessionId, student);
+  if (pre.state === 'absent' || pre.state === 'dismissed_other_method') {
+    // left by an earlier case (10.5.8b) on the shared seeded session; revert through the product route
+    const rv = await post(h, `/v1/dismissals/${pre.id}/revert`, ADM, { expectedVersion: pre.version, reasonCode: 'recorded_in_error' });
+    notes.push(`revert-prior-${pre.state}=${cm(rv)}`);
+    if (rv.statusCode !== 200) throw new Error(`fixture revert of prior ${pre.state}: ${cm(rv)} ${rv.body.slice(0, 200)}`);
+  }
+  const dp = await delegatePresentation(h, student, today.date, guardian);
+  notes.push('delegation+approve+mint=ok');
+  const dOf = async () => dismissal(h, sessionId, student);
+  let reservationId: string | undefined;
+  if (state === 'exited') {
+    // Alice cannot get a second car visit after handoff (DISMISSAL_EXISTS), so reuse the pickup_resolved fixture and exit it.
+    const pr = await delegCtx(h, 'pickup_resolved');
+    const ex = await post(h, `/v1/visits/${pr.visitId}/exit`, RCC, { expectedVersion: (await visitRow(h, pr.visitId)).version, physicalExitConfirmed: true });
+    notes.push(...pr.setupNotes, `exit=${cm(ex)}`);
+    if (ex.statusCode !== 200) throw new Error(`exit failed: ${cm(ex)} ${ex.body.slice(0, 200)}`);
+    const vis = await visitRow(h, pr.visitId);
+    if (vis.state !== 'exited') throw new Error(`visit state ${vis.state}, expected exited`);
+    const dF = await dismissal(h, sessionId, student);
+    const ctx: DelegCtx = { ...pr, visitVersion: vis.version, dismissalVersion: dF.version, state, setupNotes: notes };
+    delegCache[state] = ctx;
+    return ctx;
+  }
+  const v = await makeVisit(h, sessionId, student, `nf33-deleg-${state}-${randomUUID().slice(0, 6)}`);
+  if (state === 'cancelled') {
+    let d = await dOf();
+    const abs = await post(h, `/v1/dismissals/${d.id}/mark-absent`, TEACH, { expectedVersion: d.version });
+    notes.push(`mark-absent=${cm(abs)}`);
+    if (abs.statusCode !== 200) throw new Error(`mark-absent failed: ${cm(abs)} ${abs.body}`);
+    const cx = await post(h, `/v1/visits/${v.visitId}/cancel`, RCC, { expectedVersion: (await visitRow(h, v.visitId)).version, reasonCode: 'all_students_non_car' });
+    notes.push(`cancel=${cm(cx)}`);
+    if (cx.statusCode !== 200) throw new Error(`cancel failed: ${cm(cx)} ${cx.body}`);
+  } else {
+    const b = await post(h, '/v1/batches', RCC, { sessionId, laneId: 'lane-1', visitIds: [v.visitId] });
+    if (b.statusCode !== 201) throw new Error(`batch create failed: ${cm(b)} ${b.body.slice(0, 200)}`);
+    const batchId = b.json().batchId as string;
+    const bver = async () => Number((await h.db.get<{ version: number }>(`SELECT version FROM batch WHERE id = ?`, [batchId]))!.version);
+    const lock = await post(h, `/v1/batches/${batchId}/lock`, RCC, { expectedVersion: await bver(), physicalOrderConfirmed: true });
+    if (lock.statusCode !== 200) throw new Error(`lock failed: ${cm(lock)} ${lock.body}`);
+    const stage = await post(h, `/v1/batches/${batchId}/stage`, RCC, { expectedVersion: await bver(), studentIds: [student] });
+    if (stage.statusCode !== 200) throw new Error(`stage failed: ${cm(stage)} ${stage.body}`);
+    let d = await dOf();
+    {
+      const ack = await post(h, `/v1/dismissals/${d.id}/acknowledge-staging`, TEACH, { expectedVersion: d.version });
+      if (ack.statusCode !== 200) throw new Error(`ack failed: ${cm(ack)} ${ack.body}`);
+      d = await dOf();
+      const ready = await post(h, `/v1/dismissals/${d.id}/ready`, TEACH, { expectedVersion: d.version });
+      if (ready.statusCode !== 200) throw new Error(`ready failed: ${cm(ready)} ${ready.body}`);
+    }
+    const qv = await post(h, '/v1/qr-presentations/validate', VER, { opaqueToken: dp.opaqueToken, visitId: v.visitId });
+    notes.push(`qr-validate(delegate arrival)=${cm(qv)}`);
+    if (qv.statusCode !== 200 || qv.json().valid !== true) throw new Error(`delegate arrival failed: ${cm(qv)} ${qv.body.slice(0, 200)}`);
+    const rs = await post(h, `/v1/delegations/${dp.delegationId}/reserve-release`, RCC, { sessionId, studentId: student, visitId: v.visitId, edgeEpoch: 1, authorizationRevision: 1 });
+    notes.push(`deleg-reserve=${cm(rs)}`);
+    if (rs.statusCode !== 200) throw new Error(`deleg reserve failed: ${cm(rs)} ${rs.body.slice(0, 200)}`);
+    reservationId = String(rs.json().reservationId);
+    const c = await post(h, `/v1/delegations/${dp.delegationId}/commit-consumption`, RCC, { reservationId });
+    notes.push(`deleg-commit=${cm(c)}`);
+    if (c.statusCode !== 200) throw new Error(`deleg commit failed: ${cm(c)} ${c.body.slice(0, 200)}`);
+    const ver = await post(h, `/v1/visits/${v.visitId}/driver-verifications`, VER, { driverPersonId: dp.delegationId, approvedMethod: 'staff_visual_id_check', expectedVersion: (await visitRow(h, v.visitId)).version, authorizationRevision: 1 });
+    notes.push(`verify=${cm(ver)}`);
+    if (ver.statusCode !== 200 && ver.statusCode !== 201) throw new Error(`verify failed: ${cm(ver)} ${ver.body.slice(0, 200)}`);
+    d = await dOf();
+    const ho = await post(h, `/v1/dismissals/${d.id}/handoff`, RCC, { expectedVersion: d.version, visitId: v.visitId, delegationId: dp.delegationId, verificationId: ver.json().verificationId ?? ver.json().id });
+    notes.push(`handoff=${cm(ho)}`);
+    if (ho.statusCode !== 200) throw new Error(`handoff failed: ${cm(ho)} ${ho.body.slice(0, 200)}`);
+    d = await dOf();
+    const commitId = String(c.json().releaseCommitId);
+    const ph = await post(h, `/v1/dismissals/${d.id}/confirm-physical-handoff`, RCC, { expectedVersion: d.version, releaseCommitId: commitId });
+    notes.push(`physical=${cm(ph)}`);
+    if (ph.statusCode !== 200) throw new Error(`confirm-physical failed: ${cm(ph)} ${ph.body.slice(0, 200)}`);
+    const ax = await post(h, `/v1/batches/${batchId}/authorize-exit`, RCC, { expectedVersion: await bver(), staffMovementConfirmation: true });
+    notes.push(`authorize-exit=${cm(ax)}`);
+    if (ax.statusCode !== 200) throw new Error(`authorize-exit failed: ${cm(ax)} ${ax.body.slice(0, 200)}`);
+    if ((state as string) === 'exited') {
+      const ex = await post(h, `/v1/visits/${v.visitId}/exit`, RCC, { expectedVersion: (await visitRow(h, v.visitId)).version, physicalExitConfirmed: true });
+      notes.push(`exit=${cm(ex)}`);
+      if (ex.statusCode !== 200) throw new Error(`exit failed: ${cm(ex)} ${ex.body.slice(0, 200)}`);
+    }
+  }
+  const vis = await visitRow(h, v.visitId);
+  if (vis.state !== state) throw new Error(`visit state ${vis.state}, expected ${state}`);
+  const dF = await dOf();
+  const ctx: DelegCtx = { sessionId, schoolDate: today.date, visitId: v.visitId, visitVersion: vis.version, dismissalId: dF.id, dismissalVersion: dF.version, state, reservationId, setupNotes: notes, delegationId: dp.delegationId, student };
+  delegCache[state] = ctx;
+  return ctx;
+}
+class NotReachable extends Error {}
+
+async function runDelegationCell(h: Harness, op: AuthOp, state: TerminalState): Promise<Nf33Result> {
+  const id = nf33MatrixId(op, state);
+  if (op === 'commitDelegationConsumption' && state === 'cancelled') {
+    return { id, outcome: 'not-run', reason: 'not reachable via product routes: commit-consumption is addressed by body reservationId (missing -> 422 VALIDATION, unknown -> 404 RESERVATION_UNKNOWN, probed); a live reservation blocks cancel (release_reservation_live) and no product expiry route exists, so no reservation of a cancelled visit can be named' };
+  }
+  let ctx: DelegCtx;
+  try {
+    ctx = await delegCtx(h, state);
+  } catch (e) {
+    if (e instanceof NotReachable) return { id, outcome: 'not-run', reason: (e as Error).message };
+    return { id, outcome: 'failed', detail: `setup ${state}: ${(e as Error).message}` };
+  }
+  // A cancelled fixture leaves Alice `absent`; revert it through the product route so the next date-aligned mint is not STUDENT_UNAVAILABLE.
+  const restore = async () => {
+    if (state !== 'cancelled') return;
+    const d = await dismissal(h, ctx.sessionId, ALICE);
+    if (d.state === 'absent') await post(h, `/v1/dismissals/${d.id}/revert`, ADM, { expectedVersion: d.version, reasonCode: 'recorded_in_error' });
+  };
+  const before = await snapWrites(h);
+  const r = op === 'reserveDelegationRelease'
+    ? await post(h, `/v1/delegations/${ctx.delegationId}/reserve-release`, RCC, { sessionId: ctx.sessionId, studentId: ctx.student, visitId: ctx.visitId, edgeEpoch: 1, authorizationRevision: 1 })
+    : await post(h, `/v1/delegations/${ctx.delegationId}/commit-consumption`, RCC, { reservationId: ctx.reservationId });
+  const changed = writeDiff(before, await snapWrites(h));
+  const notes = `setup=[${ctx.setupNotes.join('; ')}] got=${cm(r)} writes=${changed.join(',') || 'none'}`;
+  if (!(r.statusCode === 409 && /INVALID_TRANSITION/.test(String(r.body)))) {
+    await restore();
+    return { id, outcome: 'failed', detail: `expected 409 INVALID_TRANSITION, got ${cm(r)} ${String(r.body).slice(0, 240)}. ${notes}` };
+  }
+  if (changed.length) { await restore(); return { id, outcome: 'failed', detail: `409 INVALID_TRANSITION but writes in ${changed.join(', ')}. ${notes}` }; }
+  await restore();
+  return { id, outcome: 'passed', detail: notes };
+}
+
+async function runRevertBothImpl(h: Harness): Promise<Nf33Result> {
+  const id = 'Q131q-13.2.3c-revert-both-blockers';
+  const notes: string[] = [];
+  try {
+    const today = await seedEnhancedToday(h);
+    if (!today) return { id, outcome: 'not-run', reason: TODAY_LIMIT };
+    const student = OAK.riley;
+    const dp = await delegatePresentation(h, student, today.date, OAK.guardian);
+    const v = await makeVisit(h, today.sessionId, student, 'nf33-3c');
+    const qv = await post(h, '/v1/qr-presentations/validate', VER, { opaqueToken: dp.opaqueToken, visitId: v.visitId });
+    notes.push(`qr-validate=${cm(qv)} valid=${qv.json()?.valid}`);
+    if (qv.statusCode !== 200 || qv.json().valid !== true) throw new Error(`qr validate fixture failed: ${cm(qv)}`);
+    const parties = await count(h, `SELECT COUNT(*)::text AS n FROM visit_party WHERE visit_id = ? AND source = 'qr_validate'`, [v.visitId]);
+    notes.push(`qr_validate_parties=${parties}`);
+    const d0 = await dismissal(h, today.sessionId, student);
+    const abs = await post(h, `/v1/dismissals/${d0.id}/mark-absent`, TEACH, { expectedVersion: await dver(h, d0.id) });
+    notes.push(`mark-absent=${cm(abs)}`);
+    if (abs.statusCode !== 200) throw new Error(`mark-absent ${cm(abs)} ${abs.body}`);
+    const cx = await post(h, `/v1/visits/${v.visitId}/cancel`, RCC, { expectedVersion: (await visitRow(h, v.visitId)).version, reasonCode: 'all_students_non_car' });
+    notes.push(`cancel=${cm(cx)}`);
+    if (cx.statusCode !== 200) throw new Error(`cancel ${cm(cx)} ${cx.body}`);
+    const before = await snapWrites(h);
+    const rv = await post(h, `/v1/dismissals/${d0.id}/revert`, ADM, { expectedVersion: await dver(h, d0.id), reasonCode: 'recorded_in_error' });
+    notes.push(`revert=${cm(rv)}`);
+    const changed = writeDiff(before, await snapWrites(h));
+    const blockers: Array<{ code: string; studentId?: string }> = rv.json()?.details?.blockers ?? [];
+    const codes = blockers.map((b) => b.code);
+    notes.push(`blockers=${codes.join('|') || 'none'} writes=${changed.join(',') || 'none'}`);
+    const iq = codes.indexOf('qr_presentation_validated');
+    const ic = codes.indexOf('visit_party_on_cancelled_visit');
+    if (rv.statusCode === 409 && /INVALID_STATE/.test(String(rv.body)) && iq >= 0 && ic > iq && changed.length === 0 && blockers.every((b) => !b.studentId || b.studentId === student)) {
+      return { id, outcome: 'passed', detail: notes.join('; ') };
+    }
+    return { id, outcome: 'failed', detail: `expected 409 INVALID_STATE with blockers qr_presentation_validated then visit_party_on_cancelled_visit and no writes; got ${cm(rv)}. ${notes.join('; ')} ${String(rv.body).slice(0, 240)}` };
+  } catch (e) {
+    return { id, outcome: 'failed', detail: `${(e as Error).message} (${notes.join('; ')})` };
+  }
+}
+
 export async function runNf33Case(h: Harness, caseId: string): Promise<Nf33Result> {
   const matrix = /^Q131q-13\.2\.1-(.+)-(cancelled|exited|pickup_resolved)$/.exec(caseId);
   if (matrix) {
-    return runMatrixCell(h, matrix[1] as AuthOp, matrix[2] as TerminalState);
+    const op = matrix[1] as AuthOp;
+    if (op === 'reserveDelegationRelease' || op === 'commitDelegationConsumption') return runDelegationCell(h, op, matrix[2] as TerminalState);
+    return runMatrixCell(h, op, matrix[2] as TerminalState);
   }
   if (caseId === 'Q131q-13.2.2-stale-link') return runStaleLink(h);
   if (caseId === 'Q131q-13.2.3a-revert-party-cancelled') return runRevertParty(h);
   if (caseId === 'Q131q-13.2.3b-revert-no-party') return runRevertNoParty(h);
-  if (caseId === 'Q131q-13.2.3c-revert-both-blockers') return runRevertBoth(h);
+  if (caseId === 'Q131q-13.2.3c-revert-both-blockers') return runRevertBothImpl(h);
   if (caseId === 'Q131q-13.2.4-C2W-STALE-PARTY') return runC2W(h);
   return { id: caseId, outcome: 'failed', detail: `unknown NF-33 id ${caseId}` };
 }
