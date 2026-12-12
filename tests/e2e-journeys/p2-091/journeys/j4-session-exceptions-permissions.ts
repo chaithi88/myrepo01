@@ -65,7 +65,19 @@ export const J4: JourneyModule = {
           check(s.body.approvedForCurrentRevision === false, `approvedForCurrentRevision ${s.body.approvedForCurrentRevision}`);
           const approvals = findAll(s.body, (o) => typeof o.approvalId === 'string'); check(approvals.length >= 1 && approvals.every((x) => x.valid === false), 'approval not kept as invalidated'); } },
       { id: 'J4.11', title: 'Close refusals: rcc_operator 403 ROLE_DENIED; no expectedVersion 409 VERSION_REQUIRED; no ack 409 ACKNOWLEDGEMENT_INCOMPLETE; session unchanged', oracle: 'OpenAPI closeSession (role, version, acknowledgements)',
-        fn: async (c) => { const s0 = await sesVersion(); const rep = randomUUID(); st.rep = rep;
+        fn: async (c) => {
+          // P2-131a7 handoff §14.6 item 1: settle the provisioned roster (ADR-014 R2) through product routes so the
+          // "no ack" refusal reaches step 6 ACKNOWLEDGEMENT_INCOMPLETE instead of step 3 DISPOSITION_INCOMPLETE.
+          const dl = await get(`/v1/dismissals?sessionId=${st.sessionId}`, ACT.teacher, OAK, 'teacher dismissals'); expectStatus(dl, 200);
+          const rows = findAll(dl.body, (o) => typeof o.studentId === 'string' && typeof o.state === 'string' && ('dismissalId' in o || 'id' in o));
+          check(rows.length >= 1, 'no provisioned dismissal rows listed');
+          let settled = 0;
+          for (const row of rows) {
+            if (row.state !== 'expected') continue;
+            const m = c.note(`mark-absent ${row.studentId}`, await post(`/v1/dismissals/${row.dismissalId ?? row.id}/mark-absent`, ACT.teacher, { expectedVersion: Number(row.version) }));
+            expectStatus(m, 200); settled++;
+          }
+          const s0 = await sesVersion(); const rep = randomUUID(); st.rep = rep;
           const r1 = c.note('rcc close', await post(`/v1/sessions/${st.sessionId}/close`, ACT.rcc, { expectedVersion: s0.version, reconciliationReportId: rep, unresolvedCaseAcknowledgements: ack() })); expectStatus(r1, 403, 'ROLE_DENIED');
           const r2 = c.note('no version', await post(`/v1/sessions/${st.sessionId}/close`, ACT.admin, { reconciliationReportId: rep, unresolvedCaseAcknowledgements: ack() })); expectStatus(r2, 409, 'VERSION_REQUIRED');
           const r3 = c.note('no ack', await post(`/v1/sessions/${st.sessionId}/close`, ACT.admin, { expectedVersion: s0.version, reconciliationReportId: rep, unresolvedCaseAcknowledgements: [] })); expectStatus(r3, 409, 'ACKNOWLEDGEMENT_INCOMPLETE');
