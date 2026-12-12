@@ -1,0 +1,88 @@
+# RUN 2026-12-12 01:33:50 CST probe=tests/security/./p2-125s-r2-strand.test.mts driver=pg expect=fixed target=1e8d1fcb root=/workspace/rideguard-wt-security-p131s-d07/services/cloud-api
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s","file":"/workspace/rideguard-wt-security-p131s-d07/tests/security/p2-125s-r2-strand.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55941,"urlHost":"127.0.0.1","urlPort":55941,"url":"postgresql://rgsec:***@127.0.0.1:55941/rg_sec_p2125s_2006abc51dbb4f31","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55941,"current_database":"rg_sec_p2125s_2006abc51dbb4f31","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql","0020_p2_131_dismissal_other_method.sql"],"at":"2026-12-12T07:33:50.710Z"}
+STRAND[pg/fixed] opened pg root=/workspace/rideguard-wt-security-p131s-d07/services/cloud-api
+STRAND[pg/fixed] H-guardian-commit hold accepted (200) with the commit in place => PASS 200/ok
+STRAND[pg/fixed] H-guardian-commit return-to-class from held: refused (4xx) and student stays held, no table written => PASS 409/INVALID_TRANSITION state=held diff=none
+STRAND[pg/fixed] H-guardian-commit ready (teacher) from held: refused (4xx) and student stays held, no table written => PASS 409/INVALID_TRANSITION state=held diff=none
+STRAND[pg/fixed] H-guardian-commit acknowledge-staging from held: refused (4xx) and student stays held, no table written => PASS 409/INVALID_TRANSITION state=held diff=none
+STRAND[pg/fixed] H-guardian-commit handoff from held: refused (4xx) and student stays held, no table written => PASS 403/DRIVER_VERIFICATION_REQUIRED state=held diff=none
+STRAND[pg/fixed] H-guardian-commit confirm-physical-handoff from held: refused (4xx) and student stays held, no table written => PASS 409/RELEASE_COMMIT_MISMATCH state=held diff=none
+STRAND[pg/fixed] H-guardian-commit second hold: refused (4xx) and student stays held, no table written => PASS 409/INVALID_TRANSITION state=held diff=none
+STRAND[pg/fixed] H-guardian-commit Retain from held accepted -> dismissed_other_method => PASS 200/ok
+STRAND[pg/fixed] H-guardian-commit consumed-grant/commit record AFTER Retain: unchanged (grant null -> null; reservations [{"id":"7a7e5730-abed-42d9-b743-c8efa05ba228","c":"0f013c47-9fbf-4a39-a39e-f2c9824ef5d9","inv":null}] -> [{"id":"7a7e5730-abed-42d9-b743-c8efa05ba228","c":"0f013c47-9fbf-4a39-a39e-f2c9824ef5d9","inv":null}]) => PASS 
+STRAND[pg/fixed] H-guardian-commit fresh visit for retained student => 409/STUDENT_UNAVAILABLE
+STRAND[pg/fixed] H-guardian-commit fresh reserve-release for the retained student refused with no write (observed 409/STUDENT_UNAVAILABLE) => PASS diff=
+STRAND[pg/fixed] H-guardian-commit student NOT recovered for car release => PASS NOT-RECOVERED (dismissed_other_method; car release refused)
+▶ P2-125s NEW-STRAND-HOLD (pg, fixed)
+  ✔ guardian: committed -> hold -> Retain: student recovered for car release? (measured) (299.088309ms)
+STRAND[pg/fixed] H-guardian-auth hold accepted (200) with the commit in place => PASS 200/ok
+STRAND[pg/fixed] H-guardian-auth return-to-class from held: refused (4xx) and student stays held, no table written => PASS 409/INVALID_TRANSITION state=held diff=none
+STRAND[pg/fixed] H-guardian-auth ready (teacher) from held: refused (4xx) and student stays held, no table written => PASS 409/INVALID_TRANSITION state=held diff=none
+STRAND[pg/fixed] H-guardian-auth acknowledge-staging from held: refused (4xx) and student stays held, no table written => PASS 409/INVALID_TRANSITION state=held diff=none
+STRAND[pg/fixed] H-guardian-auth handoff from held: refused (4xx) and student stays held, no table written => PASS 403/DRIVER_VERIFICATION_REQUIRED state=held diff=none
+STRAND[pg/fixed] H-guardian-auth confirm-physical-handoff from held: refused (4xx) and student stays held, no table written => PASS 403/NOT_AUTHORIZED state=held diff=none
+STRAND[pg/fixed] H-guardian-auth second hold: refused (4xx) and student stays held, no table written => PASS 409/INVALID_TRANSITION state=held diff=none
+STRAND[pg/fixed] H-guardian-auth Retain from held accepted -> dismissed_other_method => PASS 200/ok
+STRAND[pg/fixed] H-guardian-auth consumed-grant/commit record AFTER Retain: unchanged (grant null -> null; reservations [{"id":"446ba4f2-ec49-4bdb-b207-242cf675340b","c":"cc1598c2-fd27-474a-b199-3771d37b5621","inv":null}] -> [{"id":"446ba4f2-ec49-4bdb-b207-242cf675340b","c":"cc1598c2-fd27-474a-b199-3771d37b5621","inv":null}]) => PASS 
+STRAND[pg/fixed] H-guardian-auth fresh visit for retained student => 409/STUDENT_UNAVAILABLE
+STRAND[pg/fixed] H-guardian-auth fresh reserve-release for the retained student refused with no write (observed 409/STUDENT_UNAVAILABLE) => PASS diff=
+STRAND[pg/fixed] H-guardian-auth student NOT recovered for car release => PASS NOT-RECOVERED (dismissed_other_method; car release refused)
+  ✔ guardian: committed+release_authorized -> hold -> Retain: student recovered for car release? (measured) (247.148899ms)
+STRAND[pg/fixed] H-delegate-commit hold accepted (200) with the commit in place => PASS 200/ok
+STRAND[pg/fixed] H-delegate-commit return-to-class from held: refused (4xx) and student stays held, no table written => PASS 409/INVALID_TRANSITION state=held diff=none
+STRAND[pg/fixed] H-delegate-commit ready (teacher) from held: refused (4xx) and student stays held, no table written => PASS 409/INVALID_TRANSITION state=held diff=none
+STRAND[pg/fixed] H-delegate-commit acknowledge-staging from held: refused (4xx) and student stays held, no table written => PASS 409/INVALID_TRANSITION state=held diff=none
+STRAND[pg/fixed] H-delegate-commit handoff from held: refused (4xx) and student stays held, no table written => PASS 403/DRIVER_VERIFICATION_REQUIRED state=held diff=none
+STRAND[pg/fixed] H-delegate-commit confirm-physical-handoff from held: refused (4xx) and student stays held, no table written => PASS 409/RELEASE_COMMIT_MISMATCH state=held diff=none
+STRAND[pg/fixed] H-delegate-commit second hold: refused (4xx) and student stays held, no table written => PASS 409/INVALID_TRANSITION state=held diff=none
+STRAND[pg/fixed] H-delegate-commit Retain from held accepted -> dismissed_other_method => PASS 200/ok
+STRAND[pg/fixed] H-delegate-commit consumed-grant/commit record AFTER Retain: unchanged (grant {"state":"consumed","c":"b063deb8-0307-4ee0-9cf4-2894b20bd013"} -> {"state":"consumed","c":"b063deb8-0307-4ee0-9cf4-2894b20bd013"}; reservations [{"id":"81fda530-ff66-4fb9-8365-f53081103f19","c":"b063deb8-0307-4ee0-9cf4-2894b20bd013","inv":null}] -> [{"id":"81fda530-ff66-4fb9-8365-f53081103f19","c":"b063deb8-0307-4ee0-9cf4-2894b20bd013","inv":null}]) => PASS 
+STRAND[pg/fixed] H-delegate-commit fresh visit for retained student => 409/STUDENT_UNAVAILABLE
+STRAND[pg/fixed] H-delegate-commit fresh reserve-release for the retained student refused with no write (observed 409/STUDENT_UNAVAILABLE) => PASS diff=
+STRAND[pg/fixed] H-delegate-commit student NOT recovered for car release => PASS NOT-RECOVERED (dismissed_other_method; car release refused)
+  ✔ delegate: committed -> hold -> Retain: student recovered for car release? (measured) (231.448463ms)
+STRAND[pg/fixed] H-delegate-auth hold accepted (200) with the commit in place => PASS 200/ok
+STRAND[pg/fixed] H-delegate-auth return-to-class from held: refused (4xx) and student stays held, no table written => PASS 409/INVALID_TRANSITION state=held diff=none
+STRAND[pg/fixed] H-delegate-auth ready (teacher) from held: refused (4xx) and student stays held, no table written => PASS 409/INVALID_TRANSITION state=held diff=none
+STRAND[pg/fixed] H-delegate-auth acknowledge-staging from held: refused (4xx) and student stays held, no table written => PASS 409/INVALID_TRANSITION state=held diff=none
+STRAND[pg/fixed] H-delegate-auth handoff from held: refused (4xx) and student stays held, no table written => PASS 403/DRIVER_VERIFICATION_REQUIRED state=held diff=none
+STRAND[pg/fixed] H-delegate-auth confirm-physical-handoff from held: refused (4xx) and student stays held, no table written => PASS 403/NOT_AUTHORIZED state=held diff=none
+STRAND[pg/fixed] H-delegate-auth second hold: refused (4xx) and student stays held, no table written => PASS 409/INVALID_TRANSITION state=held diff=none
+STRAND[pg/fixed] H-delegate-auth Retain from held accepted -> dismissed_other_method => PASS 200/ok
+STRAND[pg/fixed] H-delegate-auth consumed-grant/commit record AFTER Retain: unchanged (grant {"state":"consumed","c":"d0c310af-dd90-459c-996c-d2b87bff337c"} -> {"state":"consumed","c":"d0c310af-dd90-459c-996c-d2b87bff337c"}; reservations [{"id":"ed183d45-b4dd-4e60-b553-50af18f55c5f","c":"d0c310af-dd90-459c-996c-d2b87bff337c","inv":null}] -> [{"id":"ed183d45-b4dd-4e60-b553-50af18f55c5f","c":"d0c310af-dd90-459c-996c-d2b87bff337c","inv":null}]) => PASS 
+STRAND[pg/fixed] H-delegate-auth fresh visit for retained student => 409/STUDENT_UNAVAILABLE
+STRAND[pg/fixed] H-delegate-auth fresh reserve-release for the retained student refused with no write (observed 409/STUDENT_UNAVAILABLE) => PASS diff=
+STRAND[pg/fixed] H-delegate-auth student NOT recovered for car release => PASS NOT-RECOVERED (dismissed_other_method; car release refused)
+  ✔ delegate: committed+release_authorized -> hold -> Retain: student recovered for car release? (measured) (234.349759ms)
+STRAND[pg/fixed] SDR second session via API while first active => 201/ok
+STRAND[pg/fixed] SDR second operational session on the same date refused at start (409/SESSION_DATE_ACTIVE) => PASS 409/SESSION_DATE_ACTIVE
+STRAND[pg/fixed] SDR fresh release in the legacy second session is BLOCKED by studentDateRelease ALREADY_CONSUMED (commit kept after hold) (arrival=200/ok reserve=200/ok commit=409/ALREADY_CONSUMED) => PASS arrival=200/ok reserve=200/ok commit=409/ALREADY_CONSUMED
+  ✔ studentDateRelease: does a committed-then-held student block a fresh release in a SECOND session of the same date? (LEGACY staging: private DB drops the 0019 index and the second session is made active by DB write; with 0019 + assertOperationalSlot this state cannot be reached through the API) (51.337836ms)
+STRAND[pg/fixed] H-plain plain hold: return-to-class from held refused (409/INVALID_TRANSITION) => PASS 409/INVALID_TRANSITION
+STRAND[pg/fixed] H-plain plain hold -> Retain -> reserve refused (409/STUDENT_UNAVAILABLE) => PASS 200/ok | 409/STUDENT_UNAVAILABLE
+  ✔ plain hold (no commit) -> return-to-class refused; Retain -> unavailable (54.660608ms)
+STRAND[pg/fixed] RTC-REC return-to-class 200 (200/ok) => PASS 200/ok
+STRAND[pg/fixed] RTC-REC old commit record: release_commit_id NULL, invalidated_release_commit_id=8458543c-2d07-4548-b72d-76001ed2ad24 (history kept) ({"id":"016fe274-b7fd-42bd-8b70-2223e2678ffb","c":null,"inv":"8458543c-2d07-4548-b72d-76001ed2ad24"}) => PASS {"id":"016fe274-b7fd-42bd-8b70-2223e2678ffb","c":null,"inv":"8458543c-2d07-4548-b72d-76001ed2ad24"}
+STRAND[pg/fixed] RTC-REC state after return-to-class=expected (no DB staging; fresh reserve attempted directly)
+STRAND[pg/fixed] RTC-REC acknowledge-staging 409/INVALID_TRANSITION | ready 409/INVALID_TRANSITION | state=expected
+STRAND[pg/fixed] RTC-REC STAGED ready_for_pickup by DB write (classroom routes did not reach it)
+STRAND[pg/fixed] RTC-REC fresh reserve after return-to-class (studentDateRelease does not block: old reservation no longer committed) 200/ok => PASS 200/ok
+STRAND[pg/fixed] RTC-REC fresh commit 200/ok => PASS 200/ok
+STRAND[pg/fixed] RTC-REC old (pre-return) verification refused at handoff both before (403/DRIVER_VERIFICATION_REQUIRED) and after the new commit (403/DRIVER_VERIFICATION_REQUIRED) => PASS 403/DRIVER_VERIFICATION_REQUIRED 403/DRIVER_VERIFICATION_REQUIRED
+STRAND[pg/fixed] RTC-REC fresh verify/handoff/confirm -> exactly one handed_over (201/ok 200/ok 200/ok) handed_over=1 => PASS 200/ok 200/ok
+  ✔ CONTROL: the supported recovery exists only BEFORE hold: committed+authorized -> return-to-class -> ready -> fresh release -> exactly ONE handed_over; old commit stays invalidated, old verification cannot be reused (70.980129ms)
+STRAND[pg/fixed] Q-RTC1 same (consumed) delegate re-reserve refused, no write (409/VISIT_MISMATCH) => PASS diff=
+STRAND[pg/fixed] Q-RTC1 verification for the consumed delegate refused, no write (403/AUTHORIZATION_INVALID) => PASS diff=
+STRAND[pg/fixed] ANSWERS {"H-guardian-commit:freshVisit":"409/STUDENT_UNAVAILABLE","H-guardian-commit:freshReserve":"409/STUDENT_UNAVAILABLE","H-guardian-commit":"NOT-RECOVERED (dismissed_other_method; car release refused)","H-guardian-auth:freshVisit":"409/STUDENT_UNAVAILABLE","H-guardian-auth:freshReserve":"409/STUDENT_UNAVAILABLE","H-guardian-auth":"NOT-RECOVERED (dismissed_other_method; car release refused)","H-delegate-commit:freshVisit":"409/STUDENT_UNAVAILABLE","H-delegate-commit:freshReserve":"409/STUDENT_UNAVAILABLE","H-delegate-commit":"NOT-RECOVERED (dismissed_other_method; car release refused)","H-delegate-auth:freshVisit":"409/STUDENT_UNAVAILABLE","H-delegate-auth:freshReserve":"409/STUDENT_UNAVAILABLE","H-delegate-auth":"NOT-RECOVERED (dismissed_other_method; car release refused)","sdr.apiSecondSession":"201/ok","sdr.apiStart":"409/SESSION_DATE_ACTIVE","studentDateRelease":"arrival=200/ok reserve=200/ok commit=409/ALREADY_CONSUMED","recovery.stateAfterRtc":"expected","recovery.classroomRoutes":"acknowledge-staging 409/INVALID_TRANSITION | ready 409/INVALID_TRANSITION | state=expected","recovery.stagingNeeded":"true","recovery":"old commit invalidated; fresh release OK; handed_over=1","Q-RTC1":"reserve 409/VISIT_MISMATCH | verify 403/AUTHORIZATION_INVALID"}
+STRAND[pg/fixed] BAD(0)=[]
+  ✔ ruling 2 / Q-RTC1 fail-closed only: after return-to-class a DIFFERENT delegate / the same consumed delegate cannot reserve or verify (no new authority) (79.937877ms)
+✔ P2-125s NEW-STRAND-HOLD (pg, fixed) (1610.646477ms)
+ℹ tests 8
+ℹ suites 1
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1854.729905
+# EXIT 0 2026-12-12 01:33:52 CST

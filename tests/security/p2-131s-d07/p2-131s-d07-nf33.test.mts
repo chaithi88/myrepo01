@@ -217,6 +217,7 @@ describe('P2-131s-d07 NF-33 / NF-33-STD / NF-30-idem [' + DRIVER + ']', { concur
       { const s = await sc.setup(); const k = randomUUID(); const r1 = await post(sc.url(s, true), sc.actor, sc.body(s), k); const r2 = await post(sc.url(s, false), sc.actor, sc.body(s), k); const [na_, no_] = await cnt(sc.action, sc.entity(s)); const t = await idemT(sc.entity(s));
         res.push(sc.name + ' seq UPPER->lower same key same body: ' + cm(r1) + ' then ' + cm(r2) + (js(r2).replay ? '(replay)' : '') + ' audit=' + na_ + ' outbox=' + no_ + ' effect=' + await sc.effect(s) + ' targets=' + JSON.stringify(t));
         if (r1.statusCode === 200 && (na_ !== 1 || no_ !== 1)) bad.push(sc.name + ' seq duplicate effect a=' + na_ + ' o=' + no_);
+        if (r1.statusCode !== 200) fnd.push(sc.name + ': UPPER-case path id not accepted/canonicalized on ' + DRIVER + ' (' + cm(r1) + '); Coordinator ruling 1:26 AM CT: canonical ids on EVERY driver incl. sql.js');
         if (r1.statusCode === 200 && !(r2.statusCode === 200 && na_ === 1 && no_ === 1)) fnd.push(sc.name + ': case-variant retry of the same key is not answered as a replay (' + cm(r2) + ', audit=' + na_ + ')');
         if (t.some((x) => /[A-F]/.test(x))) fnd.push(sc.name + ': non-canonical idempotency.target stored'); }
       { const s = await sc.setup(); const k = randomUUID(); const r1 = await post(sc.url(s, true), sc.actor, sc.body(s), k); const r2 = await post(sc.url(s, false), sc.actor, sc.body(s, true), k); const [na_, no_] = await cnt(sc.action, sc.entity(s));
