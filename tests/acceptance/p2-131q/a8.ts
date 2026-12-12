@@ -217,6 +217,11 @@ async function runNf30(h: Harness, route: Nf30Route, casing: 'upper' | 'mixed'):
     if (route === 'revert') {
       const abs = await post(h, `/v1/dismissals/${d.id}/mark-absent`, TEACH, { expectedVersion: d.version });
       must(abs, [200], 'fixture mark-absent'); notes.push(`fixture mark-absent=${cm(abs)}`);
+      // mark-absent bumps the dismissal version (version + 1); take expectedVersion from its response, not the pre-setup read.
+      const v = abs.json()?.version;
+      if (typeof v !== 'number') throw new Error(`fixture mark-absent response has no version: ${abs.body.slice(0, 160)}`);
+      d = { ...d, version: v };
+      notes.push(`revert expectedVersion from mark-absent response=${v}`);
     }
     const actor = route === 'revert' ? ADM : TEACH;
     const body = route === 'revert' ? { expectedVersion: d.version, reasonCode: 'recorded_in_error' }
