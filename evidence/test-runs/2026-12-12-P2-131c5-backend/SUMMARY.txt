@@ -1,0 +1,43 @@
+P2-131c5 Backend - P2-131a10 §17.3: confirmPhysicalHandoff terminal check keys on the bound visit
+All times America/Chicago (CST, UTC-6). Synthetic data only. Real TCP PostgreSQL 18.4 throwaway on 127.0.0.1:55965 (BASE /tmp/pg-p2131c5-backend, env 0600, password never logged). pg legs fail loud; no fallback.
+Base: 72a78f52 (Architect a10). Branch task/P2-131c5-confirm-physical-terminal. Not pushed, not merged. Local main was 8aecbb9c at start (adds QA a9 evidence/tests only); not merged, per the brief.
+Script paths checked before running: pg-throwaway.sh, run-full.sh and run-probes.sh all point at /workspace/rideguard-wt-backend-P2-131c5 and /tmp/pg-p2131c5-backend. The c3 and c4 worktrees stayed clean.
+
+Change: services/cloud-api/src/services/dismissalService.ts confirmPhysicalHandoff, early guard condition
+  if (row.release_commit_id && String(row.release_commit_id) === body.releaseCommitId && row.visit_id)  ->  if (row.visit_id)
+  plus the comment. Position unchanged (after getDismissalScoped, before assertStudentAvailable). In-tx guard unchanged.
+
+Repro first (src = 72a78f52): c5 targeted sql.js+PGlite 01:24:43-01:24:47 and 01:25:09-01:25:12
+  18 tests, 4 pass, 14 fail. Cancelled + mark-absent: confirm with random commit -> 409 STUDENT_UNAVAILABLE.
+  §17.4.3 fixture (bound, ready, no commit) -> 409 RELEASE_COMMIT_MISMATCH.
+  bus/walker: dismiss-other-method on a bound row -> 409 METHOD_MISMATCH. logs/c5-targeted-PREFIX-sqljs-pglite.log
+
+After fix
+  c5 targeted sql.js+PGlite 01:25:35-01:25:38  tests 18 pass 10 fail 0 skipped 8  logs/c5-targeted-sqljs-pglite.log
+  c5+c4+c3 targeted, 3 drivers (RG_TEST_TCP_PG=1) 01:25:44-01:25:52  tests 91 pass 79 fail 0 skipped 12  logs/c5-targeted-tcp-pg.log
+  The skips are the declared unreachable bus/walker cells (2 modes x 2 methods x drivers). Schema CHECK
+  "other_method IS NULL OR visit_id IS NULL" (0020, Q-A5) forbids a bound dismissed_other_method row, so a cancelled visit
+  bound to a bus/walker student cannot exist. dismiss-other-method refuses a bound row (METHOD_MISMATCH), and a visit
+  cannot be created for a dismissed student (STUDENT_UNAVAILABLE).
+
+QA P2-131q run.ts (unmodified, pg)  CMD: CLOUD_DB_DRIVER=pg RG_QA_PG_ADMIN_URL=<masked :55965> node --import tsx tests/acceptance/p2-131q/run.ts
+  BEFORE fix (src = 72a78f52)  01:25:52-01:25:59  passed=101 failed=0 skipped=14 not-run=25 total=140 derived_exit=0  logs/qa-p2131q-BEFORE-fix.txt
+  AFTER fix                    01:26:11-01:26:18  passed=101 failed=0 skipped=14 not-run=25 total=140 derived_exit=0  logs/qa-p2131q-AFTER-fix.txt
+  The 2 a8 revert fixture failures are no longer present: nf30-revert upper/mixed pg pass (QA now takes expectedVersion from the mark-absent response).
+  Q131q-13.2.1-confirmPhysicalHandoff-cancelled and Q131q-15.5.1-std-confirmPhysicalHandoff-cancelled are still not-run in QA's catalog
+  (old "not reachable" reason). §17.5 says they are now runnable; updating them is QA's delta. The Backend test covers both modes.
+QA canonical 11 (unmodified, pg) 01:26:18-01:26:31  tests 123 pass 123 fail 0 skipped 0  logs/qa-canonical11-pg.txt
+
+Full cloud-api (100 files, chunks of 3)  run-full.sh
+  sql.js+PGlite 01:26:34-01:31:33  tests 1692 pass 1683 fail 0 skipped 9   logs/full-lite/CHUNKS.txt
+  +TCP pg       01:31:35-01:37:01  tests 2145 pass 2132 fail 0 skipped 13  logs/full-pg/CHUNKS.txt
+  skips = 1 pre-existing declared "NULL school.timezone" + the declared bus/walker skips (8 on lite, 12 on pg). 43 files have no pg leg: tcp-notrun.txt
+
+Other 01:26:36-01:26:41  logs/other-suites.txt
+  domain/state-machine 55/55 | device-adapters 19/19 | contracts passed=321 failed=0 | tsc domain exit 0 | tsc cloud-api exit 0
+
+Security probes (unmodified, PROBE_EXPECT=fixed, 3 drivers)  run-probes.sh  logs/probes/  01:26:41-01:28:15
+  c2-writers 7/7 exit 0 | new-writers 5/5 exit 0 | NW-CANON PASS (6/6) | authz-revision 10/10
+  lazy-expiry-claims 14/15, BAD(4) on all drivers: pre-existing since before c3.
+
+Credential scan: logs/credential-scan.txt

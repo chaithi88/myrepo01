@@ -102,4 +102,4 @@ Contract task (OpenAPI + fixtures) → Backend (migration 0018, routes, handoff 
 7. **D7 — Response identity.** (a) return `partyType` only; (b) also echo `guardianUserId`. **Recommend (a)** (staff already know who; less data).
 8. **D8 — Events.** (a) audit only now; (b) also an outbox `release.committed` event with a new payload schema. **Recommend (a)**; revisit with RCC needs.
 9. **D9 — After-commit restriction cleanup.** (a) leave committed reservation, audit only; (b) auto-void it. **Recommend (a)** (no silent state change; handoff refusal suffices with D3a).
-Q1–Q4, Q2 (restriction values), C1 and R-3 wording remain separate and open.
+P2-076-Q1–Q4, Q2 (restriction values), C1 and R-3 wording remain separate and open.

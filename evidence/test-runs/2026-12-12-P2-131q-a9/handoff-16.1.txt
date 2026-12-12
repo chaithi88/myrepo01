@@ -1,0 +1,7 @@
+### 16.1 NF-30 on sql.js: parity confirmed; section 15.5.4 corrected
+
+Handoff section 15.4.2 stands: canonicalize a uuid-shaped `dismissalId` at entry, the same rule as the c3 routes, in every driver.
+
+**Verification (run here, read-only, sql.js and PGlite):** Backend tests `services/cloud-api/test/p2-131c3-nf33-nf30-nf31.test.ts` and `p2-131c4-terminal-all-modes-nf30.test.ts`: 42/42 pass. The c3 NF-30 test sends UPPER-case ids to exit, begin-clearing, close, cancel and discard and asserts 200, a lower-case replay with the same key, canonical audit/outbox ids and lower-case targets, on sql.js too. So the c3 routes **do** behave the same on sql.js: a cased id is accepted like the lower-case id. The c4 test asserts the same for mark-absent, dismiss-other-method and revert (fresh cased write 200, lower-case target).
+
+The old section 15.5.4 sentence saying sql.js keeps 404 for an upper-case id was wrong for the canonicalize-at-entry rule (it described the pre-fix behaviour). Corrected to: same status as the lower-case id on sql.js, PGlite and pg, lower-case target. The same wrong clause in the three OpenAPI disposition descriptions ("sql.js still does not find an upper-case id: existing 404") is corrected. The design doc had no such statement. No Backend delta.

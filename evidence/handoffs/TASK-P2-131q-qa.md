@@ -61,3 +61,24 @@ All 19 previously failing NF-33 cells pass with zero writes. 10.5.8b now covers 
 
 Branch `task/P2-131q-qa-a8` from `c8c45b92`, QA test commit `c5d6d576`. Evidence: `evidence/test-runs/2026-12-12-P2-131q-a8/SUMMARY.md`.
 P2-131q **89/12/14/22** exit 1 (12 failures = expected-fail: awaiting Backend c4; none outside that class). Closed-port failed loud. contracts **317/0**. canonical **123/0/0/0**. official3 **138/0/5/0**. PGlite NF-30 cells not-run (harness pg-only).
+
+## Backend c4 verification — 2026-12-12 (CST), target `7908990b`
+
+Branch `task/P2-131q-qa-c4`, QA test commit `ab4134f7`. Evidence: `evidence/test-runs/2026-12-12-P2-131q-c4/SUMMARY.md`.
+`7908990b` contains `0eadea62`; non-evidence diff is services/cloud-api only.
+Before fix: **99/2/14/22** exit 1 — Backend figure confirmed. The 2 failures (NF-30 revert upper/mixed, pg) are a QA fixture defect: stale expectedVersion after setup mark-absent. Confirmed independently; fixture fixed, assertions unchanged.
+After fix: **101/0/14/25** exit 0 (3 sql.js NF-30 rows added not-run, ruling-pending: Architect §15.5.4 vs §15.4.2). Closed-port failed loud. canonical **123/0/0/0**. contracts **317/0**. official3 **138/0/5/0**.
+
+## Architect a9 follow-up — 2026-12-12 (CST), target `1a69e114`
+
+Branch `task/P2-131q-qa-a9`, QA commit `88709778`. Evidence: `evidence/test-runs/2026-12-12-P2-131q-a9/SUMMARY.md`.
+`1a69e114` contains `d9ec4c6e`. contracts **320/0** confirmed.
+sql.js NF-30 cells encoded with a9 parity oracle; run in a separate explicit sql.js pass (`CLOUD_DB_DRIVER=sqljs`, refuses unset/pg): **3/0/0/0**. pg pass **101/0/14/25** exit 0. Closed-port failed loud. canonical **123/0/0/0**. official3 **138/0/5/0**. No failures.
+Q1 labels relabelled (labels only) in docs/acceptance/P2-131q-PLAN.md and cases.ts.
+
+## a10 fold-in — 2026-12-12 (CST), target main `8aecbb9c` (contains `1a69e114` and `72a78f52`)
+
+Branch `task/P2-131q-qa-a9`, QA tip `e206d661`. Evidence: `evidence/test-runs/2026-12-12-P2-131q-a9/a10/SUMMARY-a10.md`.
+Standard and Enhanced confirmPhysicalHandoff-cancelled made runnable per §17.5 (:617-619); old not-run reasons kept as history, marked superseded by a10 §17. Window confirm-physical stays not-run (:621). Delegation cancelled cell not added (no reservation exists on a cancelled visit).
+pg pass **101/2/14/23** exit 1: both failures are the a10 cells, 409 STUDENT_UNAVAILABLE with zero writes — expected-fail: awaiting Backend c5. Closed-port failed loud. sql.js pass **3/0/0/0**. contracts **321/0**. canonical **123/0/0/0**. official3 **138/0/5/0**.
+RCC c4 review (read-only): `a10/rcc-review/RCC-C4-REVIEW.md`.

@@ -1,0 +1,105 @@
+# a10 fold-in diff verification 2026-12-12 01:29:05 CST
+main at fold-in: 8aecbb9c
+main contains 1a69e114
+main contains 72a78f52
+
+## git diff --stat 1a69e114..72a78f52
+ apps/parent-web/package.json                       |    2 +
+ apps/rcc/realapi/p2131rc4terminal.realapi.test.ts  |  165 ++++
+ apps/rcc/src/lib/p2131rDispositionsRecon.test.tsx  |    5 +-
+ apps/rcc/src/lib/p2131rc4TerminalHandoff.test.tsx  |  196 ++++
+ apps/rcc/src/lib/serverCodes.ts                    |    4 +
+ .../P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md |   14 +-
+ evidence/handoffs/TASK-P2-131a-architect.md        |   58 ++
+ evidence/handoffs/TASK-P2-131p-parent.md           |   44 +-
+ evidence/handoffs/TASK-P2-131r-rcc.md              |   53 +-
+ .../2026-12-12-p2-131p-c4-rerun/README.md          |   14 +
+ .../2026-12-12-p2-131p-c4-rerun/c4-rerun.json      | 1045 ++++++++++++++++++++
+ .../2026-12-12-p2-131p-c4-rerun/c4-rerun.mjs       |  130 +++
+ .../c4-terminal-probe.json                         |  210 ++++
+ .../c4-terminal-probe.mjs                          |   43 +
+ .../shot-0-baseline-quinn.png                      |  Bin 0 -> 83455 bytes
+ .../shot-0-baseline-synthetic.png                  |  Bin 0 -> 81525 bytes
+ .../shot-1-recorded-quinn.png                      |  Bin 0 -> 87882 bytes
+ .../shot-1-recorded-synthetic.png                  |  Bin 0 -> 87616 bytes
+ .../shot-2-reverted-quinn.png                      |  Bin 0 -> 83455 bytes
+ .../shot-2-reverted-synthetic.png                  |  Bin 0 -> 81525 bytes
+ .../01-npm-ci-and-prebuild.log                     |   37 +
+ .../test-runs/2026-12-12-p2-131r-rcc-c4/02-tsc.log |    2 +
+ .../03-unit-vitest-run-src.log                     |   11 +
+ .../04-full-suite-sqljs.log                        |   11 +
+ .../2026-12-12-p2-131r-rcc-c4/05-realapi-sqljs.log |  133 +++
+ .../06-realapi-tcp-pg.log                          |    2 +
+ .../pending-p2131r-realapi-d9ec4c6-build.log       |   16 +
+ .../pending-p2131r-realapi-d9ec4c6-npm-ci.log      |   26 +
+ ...ding-p2131r-realapi-d9ec4c6-prechange-build.log |   16 +
+ ...ing-p2131r-realapi-d9ec4c6-prechange-npm-ci.log |   26 +
+ ...ng-p2131r-realapi-d9ec4c6-prechange-summary.log |    5 +
+ ...ing-p2131r-realapi-d9ec4c6-prechange-vitest.log |   25 +
+ ...g-p2131r-realapi-d9ec4c6-prechange-worktree.log |    4 +
+ .../pending-p2131r-realapi-d9ec4c6-summary.log     |    5 +
+ .../pending-p2131r-realapi-d9ec4c6-vitest.log      |   25 +
+ .../pending-p2131r-realapi-d9ec4c6-worktree.log    |   82 ++
+ .../pending-q12-realapi-d9ec4c6-build.log          |   16 +
+ .../pending-q12-realapi-d9ec4c6-npm-ci.log         |   26 +
+ ...pending-q12-realapi-d9ec4c6-prechange-build.log |   16 +
+ ...ending-q12-realapi-d9ec4c6-prechange-npm-ci.log |   26 +
+ ...nding-q12-realapi-d9ec4c6-prechange-summary.log |    5 +
+ ...ending-q12-realapi-d9ec4c6-prechange-vitest.log |   21 +
+ ...ding-q12-realapi-d9ec4c6-prechange-worktree.log |    4 +
+ .../pending-q12-realapi-d9ec4c6-summary.log        |    5 +
+ .../pending-q12-realapi-d9ec4c6-vitest.log         |   21 +
+ .../pending-q12-realapi-d9ec4c6-worktree.log       |   82 ++
+ .../2026-12-12-p2-131r-rcc-c4/pg-initdb.log        |   24 +
+ .../2026-12-12-p2-131r-rcc-c4/pg-lifecycle.log     |    3 +
+ .../realapi-tcp-pg-runner.log                      |    0
+ .../realapi-tcp-pg/realapi-pg-p2044.txt            |   21 +
+ .../realapi-tcp-pg/realapi-pg-p2048c.txt           |   19 +
+ .../realapi-tcp-pg/realapi-pg-p2048h.txt           |   20 +
+ .../realapi-tcp-pg/realapi-pg-p2070b.txt           |   16 +
+ .../realapi-tcp-pg/realapi-pg-p2096.txt            |   19 +
+ .../realapi-tcp-pg/realapi-pg-p2096f.txt           |   15 +
+ .../realapi-tcp-pg/realapi-pg-p2096pending.txt     |   14 +
+ .../realapi-tcp-pg/realapi-pg-p2118r.txt           |   14 +
+ .../realapi-tcp-pg/realapi-pg-p2118r2.txt          |   13 +
+ .../realapi-tcp-pg/realapi-pg-p2124.txt            |   16 +
+ .../realapi-tcp-pg/realapi-pg-p2124pending.txt     |   18 +
+ .../realapi-tcp-pg/realapi-pg-p2131rc4terminal.txt |   15 +
+ .../realapi-tcp-pg/realapi-pg-p2131rcloseorder.txt |   11 +
+ .../realapi-tcp-pg/realapi-pg-p2131rpending.txt    |   25 +
+ .../realapi-tcp-pg/realapi-pg-p2131rq12pending.txt |   21 +
+ .../realapi-tcp-pg/realapi-pg-summary.txt          |   46 +
+ package-lock.json                                  |    2 +
+ packages/contracts/openapi/openapi.yaml            |   22 +-
+ packages/contracts/scripts/validate-schemas.mjs    |   22 +
+ 68 files changed, 2999 insertions(+), 8 deletions(-)
+
+## runtime paths 1a69e114..main (apps packages services infra database)
+ apps/parent-web/package.json                      |   2 +
+ apps/rcc/realapi/p2131rc4terminal.realapi.test.ts | 165 ++++++++++++++++++
+ apps/rcc/src/lib/p2131rDispositionsRecon.test.tsx |   5 +-
+ apps/rcc/src/lib/p2131rc4TerminalHandoff.test.tsx | 196 ++++++++++++++++++++++
+ apps/rcc/src/lib/serverCodes.ts                   |   4 +
+ packages/contracts/openapi/openapi.yaml           |  22 ++-
+ packages/contracts/scripts/validate-schemas.mjs   |  22 +++
+ 7 files changed, 412 insertions(+), 4 deletions(-)
+
+## git diff --stat d9ec4c6e..1a69e114
+ docs/architecture/ARCHITECTURE_STATUS.md           |  2 +-
+ docs/architecture/DECISIONS.md                     | 12 ++---
+ .../ENHANCED_GUARDIAN_RESERVE_COMMIT_PROPOSAL.md   |  2 +-
+ docs/architecture/P2-120d_QA_P2-126_RULINGS.md     |  2 +-
+ .../architecture/P2-120g_REVISION_INVARIANT_AU3.md |  2 +-
+ docs/architecture/P2-131a3_RECONCILIATION_GAPS.md  |  2 +-
+ .../P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md | 20 +++----
+ .../RG016_GUARDIAN_ARRIVAL_PROPOSAL.md             |  6 +--
+ .../RG016_SESSION_CLOSE_AND_RESOLUTIONS.md         |  2 +-
+ docs/delivery/OPEN_DECISIONS.md                    |  6 +--
+ docs/delivery/decisions/2026-11-07-batch-1-17.md   |  2 +-
+ docs/delivery/tasks.csv                            | 12 ++---
+ evidence/handoffs/TASK-P2-131a-architect.md        | 61 +++++++++++++++++-----
+ ...day-child.bus-reverted-keeps-plan.response.json | 15 ++++++
+ ...-child.walker-reverted-keeps-plan.response.json | 15 ++++++
+ packages/contracts/openapi/openapi.yaml            | 18 +++----
+ packages/contracts/scripts/validate-schemas.mjs    | 50 ++++++++++++++++++
+ 17 files changed, 171 insertions(+), 58 deletions(-)

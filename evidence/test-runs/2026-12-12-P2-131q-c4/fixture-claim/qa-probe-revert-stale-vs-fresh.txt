@@ -1,0 +1,12 @@
+-- stale: before mark-absent version=1 state=expected
+mark-absent 200 {"dismissalId":"7bdcceb4-08ef-4ec0-b15f-ffa34a9bd54c","sessionId":"57b776d0-a635-4688-8f48-39e6117c8f1e","schoolId":"22222222-2222-4222-8222
+after mark-absent: row version=2 state=absent; mark-absent response version=2
+UPPER revert expectedVersion=1 409 {"code":"VERSION_CONFLICT","message":"expected version 1 but aggregate is at 2","requestId":"req_mxk2vuka_bm1dk3"}
+lower revert same key+body expectedVersion=1 409 {"code":"VERSION_CONFLICT","message":"expected version 1 but aggregate is at 2","requestId":"req_mxk2vukd_vq63p8"}
+idem records [] audit rows 1 row {"id":"7bdcceb4-08ef-4ec0-b15f-ffa34a9bd54c","state":"absent","version":2}
+-- fresh-from-response: before mark-absent version=1 state=expected
+mark-absent 200 {"dismissalId":"9ed5e20b-098b-446e-bd0e-961bb2f0e3c0","sessionId":"7d4c619a-3a75-4ed3-8440-89503a1f23ea","schoolId":"22222222-2222-4222-8222
+after mark-absent: row version=2 state=absent; mark-absent response version=2
+UPPER revert expectedVersion=2 200 {"dismissalId":"9ed5e20b-098b-446e-bd0e-961bb2f0e3c0","sessionId":"7d4c619a-3a75-4ed3-8440-89503a1f23ea","schoolId":"22222222-2222-4222-8222
+lower revert same key+body expectedVersion=2 200 {"state":"expected","version":3,"visitId":null,"schoolId":"22222222-2222-4222-8222-222222222201","sessionId":"7d4c619a-3a75-4ed3-8440-89503a
+idem records [{"target":"9ed5e20b-098b-446e-bd0e-961bb2f0e3c0","response_status":200}] audit rows 2 row {"id":"9ed5e20b-098b-446e-bd0e-961bb2f0e3c0","state":"expected","version":3}

@@ -1,6 +1,6 @@
 # TASK-P2-131r (RCC) — absent / bus / walker dispositions, visit exit, batch clearing + close
 
-**Status: INTERIM. Backend P2-131b/c and the cancel/discard/revert routes are now on main `d07af09b` and every real-API test asserts hard (Round 4 below). The RCC branch itself is not merged to main; open decisions remain.** UI built against the P2-131a contract and fixtures. The
+**Status: INTERIM. Backend P2-131b/c and the cancel/discard/revert routes are now on main `d07af09b` and every real-API test asserts hard (Round 4 below). RCC tip `6c424d40` was merged to main as `1a7d91ac`. See the c4 addendum below (branch `task/P2-131r-rcc-c4-terminal-handoff`, base `d9ec4c6e`). Q-A15 and Q-LBL1 remain open.** UI built against the P2-131a contract and fixtures. The
 real-API tests for the new routes are capability-probed: on a server without the routes they report PENDING (it.todo);
 on a server with them they are hard assertions. **Verified live against Backend `task/P2-131bc-dispositions-exit-close`
 tip `1902b4247ce4c7ad98c9efe7ab112408e5cf3a1e`** (see "Live verification against 1902b424"; not merged, not pushed). Stays
@@ -16,6 +16,57 @@ Readiness: *implemented + simulated* (fixtures/mocks, real cloud-api for existin
 | Requirement IDs | RG-016 (stays OPEN), PRD-009.1 (stays Not met / OPEN, R4), PRD-009.2, PRD-009.3, decision 15, item 10, item 9 |
 | Contract | ADR-014 (`docs/architecture/DECISIONS.md`), `docs/architecture/P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md`, `packages/contracts/openapi/openapi.yaml`, `packages/contracts/fixtures/responses/*` |
 | Push / main merge | None. Coordinator merges. |
+
+## Addendum — c4 terminal-visit handoff refusal (base main `d9ec4c6e`) — INTERIM
+
+**Status: INTERIM** (Q-A15 and Q-LBL1 stay open with Chandra; fail-closed defaults kept). Worktree
+`/workspace/rideguard-wt-rcc-c4`, branch `task/P2-131r-rcc-c4-terminal-handoff`, created from main `d9ec4c6e`
+(includes RCC tip `6c424d40` via Coordinator merge `1a7d91ac`, and Backend c4 / Architect a8). Sat 2026-12-12, CST. No push.
+
+- **Status updates (as reported by RG Coordinator):** Backend `211b90bc` is in main and Security accepted it. **Q-C10 is
+  closed as skipped.** Q-A15 and Q-LBL1 stay open with Chandra.
+- **Does the RCC call the two routes? Yes.** `apps/rcc/src/api/client.ts` `handoff()` → `POST /v1/dismissals/{id}/handoff`
+  (authorizeHandoff) and `confirmPhysicalHandoff()` → `POST /v1/dismissals/{id}/confirm-physical-handoff`. Both are used
+  by `useLiveWorkspace.advanceDismissalToHandover` (handoff through `handoffOrBlock`). Contract at `d9ec4c6e` (P2-131a8):
+  both refuse a terminal visit (`cancelled`, `exited`, `pickup_resolved`) in every mode with 409 `INVALID_TRANSITION`,
+  message `Visit is <state>`; fixtures `authorize-handoff.terminal-visit.standard-*.error.json` and
+  `confirm-physical-handoff.terminal-visit.standard-*.error.json`.
+- **Gap found and fixed:** `INVALID_TRANSITION` was not in the global `NON_CONFLICT_409` (only in the recon-route set), so
+  Live classified the 409 as a version conflict ("Conflict INVALID_TRANSITION … Refresh before retrying"). Change:
+  `apps/rcc/src/lib/serverCodes.ts` adds `INVALID_TRANSITION` to `NON_CONFLICT_409`. Live (`classifyLiveError`) and the ops
+  hooks now treat it as a refusal shown as `INVALID_TRANSITION: <existing copy> (Visit is <state>)`; nothing is retried
+  (409 is not retryable). No new strings: the existing `INVALID_TRANSITION` copy is reused and the server detail is the
+  server's own message. Split kept: `STALE_VERSION` / `VERSION_CONFLICT` stay conflicts. One existing RCC unit assertion
+  updated (`p2131rDispositionsRecon.test.tsx`: `isRefusalNotConflict(409,'INVALID_TRANSITION')` false → true).
+- **Tests added:** `apps/rcc/src/lib/p2131rc4TerminalHandoff.test.tsx` (11: six contract fixtures mapped and classified,
+  `handoffOrBlock` one call, Live screen for both routes shows the refusal banner and screen state `error`, STALE_VERSION
+  control stays stale). `apps/rcc/realapi/p2131rc4terminal.realapi.test.ts` (3: capability probe on a cancelled visit;
+  handoff of a `ready_for_pickup` row and confirm-physical of a `release_authorized` row on cancelled / exited /
+  pickup_resolved visits → 409 `INVALID_TRANSITION` `Visit is <state>`, zero writes, RCC refusal, exact text; setup writes
+  rows directly; no guardian-only route called). Probe reports `c4TerminalGuard=present`, so the block asserts hard.
+
+### Verification (CST, Sat 2026-12-12; logs `evidence/test-runs/2026-12-12-p2-131r-rcc-c4/`)
+
+| Run | Passed | Failed | Skipped | Pending | Time |
+|---|---|---|---|---|---|
+| tsc `--noEmit` | rc 0 | – | – | – | 01:19:18–01:19:21 |
+| Unit `vitest run src` | **320** (29 files) | 0 | 0 | 0 | 01:19:21–01:19:26 |
+| Full suite, sql.js (`RUN_ALL_REALAPI=1 RCC_EXPECT_P2094=1 RCC_EXPECT_P2094B=1`) | **424** (44 files) | 0 | 0 | 0 | 01:19:26–01:19:33 |
+| Real-API, sql.js | **104** (15 files) | 0 | 0 | 0 | 01:19:33–01:19:37 |
+| Real-API, TCP pg (`rcc-realapi-pg.sh`, throwaway embedded pg 18.4, 127.0.0.1:**46635** OS-assigned, fresh DB per file, dropped, torn down) | **104** (15 files) | 0 | 0 | 0 | 01:19:41–01:20:19, rc 0 |
+| `run-pending-p2131r-realapi.sh d9ec4c6e HEAD` (forced; RCC HEAD `b0c4555c`) | **13** | 0 | 0 | 0 | 01:21:27–01:21:43 |
+| `run-pending-p2131rq12-realapi.sh d9ec4c6e HEAD` (forced; RCC HEAD `b0c4555c`) | **9** | 0 | 0 | 0 | 01:21:45–01:22:01 |
+
+The tsc / unit / full / real-API runs above were made on the same working tree before it was committed as `b0c4555c`. The first
+pending-script runs (01:20:19–01:20:52) merged RCC `HEAD` while it still pointed at `d9ec4c6e`, so they did not include this
+change; they are kept as `*-prechange-*` logs and were rerun against `b0c4555c` (rows above).
+
+Ports 4000 / 5173 / 5432 never used.
+
+### Still open
+
+- **Q-A15** and **Q-LBL1** open with Chandra (fail-closed defaults kept). RG-016 and SEC-004 stay open.
+- Coordinator merges this branch to main.
 
 ## Round 4 — merge of main `d07af09b` (P2-131a5/a6/a7 contract, Backend c3) — INTERIM
 
