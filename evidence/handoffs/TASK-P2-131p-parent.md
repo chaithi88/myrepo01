@@ -108,3 +108,38 @@ Staff names, reason text, `reasonCode` / `staffReasonCode`, `actorRole`, and rev
 2. Q-C10 is still pending (no visible "reverted-from" mark, and Parent does not add one).
 3. Backend Avery Synthetic guardian (`211b90bc`) is not merged; live recheck of revert is deferred until Coordinator pings.
 4. Still no parent-mobile work this wave (contract does not require it).
+
+---
+
+## Addendum — follow-up 4: live revert recheck on main d07af09b (Sat 2026-12-12, 12:38–12:43 AM CT)
+Branch `task/P2-131p4-live-revert`, local only, NOT merged, NOT pushed. Evidence: `evidence/test-runs/2026-12-12-p2-131p-live-revert/`.
+
+**Avery Synthetic (`211b90bc`) is on main** (seed.ts; id `33333333-3333-4333-8333-333333333309`, linked to Alice and Bob). Live stack: throwaway pg :55497, cloud-api :4200, parent-web :3202 (Avery Synthetic) and :3203 (Avery Quinn, for Riley/Jordan). Synthetic tokens, real staff / admin / RCC / parent routes. Demo ports untouched.
+
+Live results (all children, per step; times CT):
+| Step | Alice (no plan) | Bob (bus plan) | Riley (walker plan) | Jordan (car, ready_for_pickup) |
+|---|---|---|---|---|
+| Baseline UI | Expected, no badge, Self-report + Plan change | same, "Method: Bus" | same, "Method: Walker" | Ready for pickup, both buttons |
+| Record | Teacher mark-absent 200 | Teacher dismiss-other-method bus 200 | school_admin dismiss-other-method walker + reasonCode school_record 200 | Teacher absent 409 INVALID_TRANSITION; admin without reasonCode 422 VALIDATION |
+| UI after record | badge `absent` "Absent (recorded by school)", Self-report hidden, Plan change kept | badge `bus` "Bus (recorded by school; not a vehicle pickup)", Self-report hidden | badge `walker` likewise, Self-report hidden | unchanged |
+| Car visit while recorded | 409 STUDENT_UNAVAILABLE | 409 | 409 | n/a |
+| school_admin Q2 revert | 200 -> expected v3 (recorded_in_error) | 200 (recorded_in_error) | 200 (plan_changed) | 409 INVALID_TRANSITION |
+| UI after revert | no badge, Expected, Self-report + Plan change back, "Method: No method" | no badge, Expected, "Method: Bus", both back | no badge, Expected, "Method: Walker", both back | unchanged |
+| Car visit after revert | 201 queued | 201 | 201 | n/a |
+
+Authorization (real server): both guardian tokens get 403 ROLE_DENIED on mark-absent, dismiss-other-method and revert; Teacher (classroom_staff) and RCC get 403 on revert; revert without reasonCode 422; double revert 409 INVALID_TRANSITION; staff snapshot unchanged after every denied attempt.
+Leaks: parent/today JSON (all phases, both guardians) contains no staff ids, reason codes or revert/actor fields; parent DOM contains no staff names, reasons, revert or actor text. The revert-then-baseline payloads for Bob and Riley are byte-identical to before any disposition was recorded.
+Page loads: 0 non-GET requests on load for all 6 loads (2 GETs each); 0 page errors.
+NF-33 refusals hit: none. The revert and record paths used no terminal visit. (Car visit creation after a revert is allowed; that is plain visit creation, not a release, and is unchanged by Parent.)
+
+Fixtures (Parent-owned, `apps/parent-web/test/fixtures/`, shaped from the real live output above; README there): for bus and walker, `*-never-dispositioned.live.json`, `*-recorded.live.json`, `*-reverted-keeps-plan.live.json` (reverted: `pickupMethod` bus|walker, `broadStatus` expected, `dismissalState` expected, `otherMethod` null).
+Test `apps/parent-web/test/revertKeepsPlanFixture.test.ts` (+17): validates all six against OpenAPI `components.schemas.ParentTodayChild` (ajv 8 + js-yaml, loaded from the hoisted monorepo deps like `validate-schemas.mjs`; negative controls prove the validator is live), checks only broadStatus/dismissalState/otherMethod differ from recorded, and asserts no badge, "Expected", "Method: Bus|Walker", both buttons restored, no staff/reason/actor text, markup identical to the never-dispositioned card.
+
+Parent code is unchanged by this follow-up: the existing mapping and ChildCard already did the right thing against the live server.
+
+Suites on code commit f4f035b9 (12:42 AM CT): parent-web 135/135, parent-mobile 20/20, delegate-web 53/53, tsc 0 errors for all three.
+
+Gaps outside Parent paths (flagged, not changed):
+1. Architect: promote the two `*-reverted-keeps-plan.live.json` fixtures into `packages/contracts/fixtures/responses/` (the official `reverted-expected` fixture has `pickupMethod: null` and `permissions: ["view"]`, unlike live `view_today`, `request_plan_change`, `create_delegation`).
+2. Q-C10 is still pending (no visible "reverted-from" mark; Parent adds none).
+3. `ajv` and `js-yaml` are not declared in parent-web package.json; the test uses the hoisted root copies (same as the contracts validator). Coordinator may want an explicit devDependency.
