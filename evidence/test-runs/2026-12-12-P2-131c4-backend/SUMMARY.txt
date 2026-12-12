@@ -1,0 +1,76 @@
+P2-131c4 Backend - P2-131a8 §15.4: Standard-mode terminal-visit refusal on handoff / confirm-physical; NF-30 on mark-absent / dismiss-other-method / revert
+All times America/Chicago (CST, UTC-6). Synthetic data only. Real TCP PostgreSQL 18.4 throwaway on 127.0.0.1:55964 (BASE /tmp/pg-p2131c4-backend, env 0600, password never logged). pg legs fail loud if the server is down; no fallback driver.
+No demo DB/ports, no 55480, no rideguard_cloud, no other agent's pg. No migration. No seed --force/--reset.
+
+Base: main b6749e9c (contains d07af09b = c3 merge, and Architect a8). Branch task/P2-131c4-terminal-all-modes-nf30. Not pushed, not merged.
+
+Repro first (product src = b6749e9c)
+  c4 targeted, sql.js+PGlite  00:45:05-00:45:09  tests 24 pass 8 fail 16
+    Standard failures: handoff absent/cancelled -> 409 STUDENT_UNAVAILABLE; handoff ready/cancelled -> 409 NOT_ASSOCIATED; confirm cancelled (fixture commit) -> 403 AUTHORIZATION_INVALID;
+    exited / pickup_resolved handoff -> 403 NOT_READY. PGlite NF-30: the cased id stored a non-canonical idempotency target. sql.js NF-30 passed before the fix only because the cased id was 404.
+    logs/c4-targeted-PREFIX-sqljs-pglite.log
+
+After fix
+  c4 targeted, sql.js+PGlite  CMD: node --import tsx --test test/p2-131c4-terminal-all-modes-nf30.test.ts  00:45:48-00:45:53  24/24 pass  logs/c4-targeted-sqljs-pglite.log
+  c4 + c3 targeted, 3 drivers CMD: RG_TEST_TCP_PG=1 (+env) node --import tsx --test test/p2-131c4-terminal-all-modes-nf30.test.ts test/p2-131c3-nf33-nf30-nf31.test.ts  00:46:15-00:46:22  64/64 pass  logs/c4-targeted-tcp-pg.log
+  c3 targeted, sql.js+PGlite  18/18 pass  logs/c3-targeted-sqljs-pglite.log
+
+QA P2-131q run.ts (unmodified, pg)  CMD: CLOUD_DB_DRIVER=pg RG_QA_PG_ADMIN_URL=<masked :55964> node --import tsx tests/acceptance/p2-131q/run.ts
+  00:46:22-00:46:29  passed=82 failed=0 skipped=14 not-run=19 total=115 derived_exit=0  logs/qa-p2131q-run-pg.txt
+  §13.2.1 matrix: 22 passed, 8 not-run (declared unreachable by QA), 0 failed  logs/qa-30-cells.txt
+QA canonical 11 files (unmodified, pg, --test-concurrency=1)  00:46:29-00:46:42  tests 123 pass 123 fail 0 skipped 0  logs/qa-canonical11-pg.txt
+  Side-effect copies of QA's tracked result jsonl: logs/qa-canonical-side-effects/. The tracked files were restored and not committed.
+
+Full services/cloud-api (99 files, chunks of 3, --test-concurrency=1)  run-full.sh
+  sql.js+PGlite  00:47:16-00:52:02  tests 1674 pass 1673 fail 0 skipped 1  logs/full-lite/CHUNKS.txt
+  +TCP pg        00:52:17-00:57:38  tests 2118 pass 2117 fail 0 skipped 1  logs/full-pg/CHUNKS.txt
+  1 skip: pre-existing declared "NULL school.timezone -> null". 43 files have no TCP pg leg: tcp-notrun.txt
+
+Other  logs/other-suites.txt
+  domain / tests/state-machine 00:46:49-00:46:50 55/55 | device-adapters 00:46:50 19/19 | contracts 00:46:50-00:46:52 passed=317 failed=0
+  tsc domain 00:46:52 exit 0 | tsc cloud-api 00:46:53 exit 0
+
+Security probes (unmodified, PROBE_EXPECT=fixed)  run-probes.sh, logs/probes/  00:47:40-00:49:10
+  p2-131bc-c2-writers   sqljs 7/7, pglite 7/7, pg 7/7, exit 0. NW-CANON PASS (0), C2W-STALE-PARTY PASS, NW-REASON/NW-SCHEMA PASS
+  p2-131bc-new-writers  sqljs 5/5, pglite 5/5, pg 5/5, exit 0. NW-CANON PASS (0) on all drivers (was a known finding with exit 3 in c3); NW-REASON, NW-SCHEMA PASS
+  p2-125s2-authz-revision  10/10 on all 3 drivers
+  p2-125s2-lazy-expiry-claims  14/15, BAD(4) on all 3 drivers. Same as c3; it predates c3 (baseline with c3 changes stashed showed the same 4). Not caused by c4.
+
+Incident (recovered): the first copies of run-full.sh / run-probes.sh still pointed at the old c3 worktree, because the path substitution missed the upper-case folder name.
+  The first lite full run and the first probe batch therefore wrote into /workspace/rideguard-wt-backend-P2-131c3/evidence/test-runs/2026-12-12-P2-131c3-backend/logs.
+  That run was stopped, and the c3 worktree evidence was restored with git checkout from 3c2950d1 (git status clean there afterwards). The scripts were fixed, and every c4 result above comes from the reruns.
+  No product code was affected.
+
+Credential scan: logs/credential-scan.txt
+
+=== Update after merging main 0eadea62 (merge commit 32809787, no rebase) ===
+QA P2-131q a8 suite (tests/acceptance/p2-131q/run.ts, UNMODIFIED, pg 127.0.0.1:55964)
+  CMD: CLOUD_DB_DRIVER=pg RG_QA_PG_ADMIN_URL=<masked :55964> node --import tsx tests/acceptance/p2-131q/run.ts
+  BEFORE fix (product src = 0eadea62)  00:59:24-00:59:31  passed=89 failed=12 skipped=14 not-run=22 total=137 derived_exit=1  logs/qa-p2131q-a8-BEFORE-fix.txt
+  AFTER fix                           00:59:38-00:59:44  passed=99 failed=2  skipped=14 not-run=22 total=137 derived_exit=1  logs/qa-p2131q-a8-AFTER-fix.txt
+  Per-cell before/after: logs/qa-a8-12-cells-before-after.txt
+    15.5.1-std-authorizeHandoff-cancelled          failed (409 STUDENT_UNAVAILABLE) -> passed (409 INVALID_TRANSITION, writes none)
+    15.5.1-std-authorizeHandoff-exited             failed (403 NOT_READY) -> passed
+    15.5.1-std-authorizeHandoff-pickup_resolved    failed (403 NOT_READY) -> passed
+    15.5.1-std-confirmPhysicalHandoff-exited       failed (403 NOT_AUTHORIZED) -> passed
+    15.5.1-std-confirmPhysicalHandoff-pickup_resolved failed (403 NOT_AUTHORIZED) -> passed
+    15.5.1-std-window-authorizeHandoff-cancelled   failed (409 NOT_ASSOCIATED) -> passed
+    15.5.4-nf30-mark-absent-upper-pg / -mixed-pg   failed -> passed (lower-case replay 200, idem_records=1, audit_rows=1)
+    15.5.4-nf30-dismiss-other-method-upper-pg / -mixed-pg failed -> passed
+    15.5.4-nf30-revert-upper-pg / -mixed-pg        failed -> still failed: the cased revert itself is 409 VERSION_CONFLICT
+  Cause of the 2 remaining failures (QA fixture, not Backend): tests/acceptance/p2-131q/a8.ts:217-222 reads the dismissal row BEFORE the fixture mark-absent and sends that pre-absent expectedVersion to revert.
+    mark-absent bumps the version 1 -> 2, so revert is refused with VERSION_CONFLICT for lower-case ids as well. logs/diag-qa-a8-revert-version.txt (PGlite, 01:00):
+    upper revert with pre-absent version -> 409 VERSION_CONFLICT "expected version 1 but aggregate is at 2"; lower-case with the same stale version -> 409 VERSION_CONFLICT;
+    upper revert with the current version -> 200, lower-case replay -> 200, target lower-case.
+  Discarded run: logs/qa-p2131q-a8-BEFORE-INVALID-pg-down.txt (00:59:08). The throwaway pg was down, so every case was an unexpected not-run (ECONNREFUSED). Not a result.
+  NF-30 PGlite: covered by the Backend test (QA's PGlite cells are not-run by harness design).
+
+Reruns on 32809787 + fix
+  c4 targeted sql.js+PGlite  01:00:31-01:00:35  24/24  logs/c4-targeted-sqljs-pglite-after-0eadea62.log
+  c4+c3 targeted 3 drivers   01:00:1x-01:00:19  64/64  logs/c4-targeted-tcp-pg-after-0eadea62.log
+  QA canonical 11 (pg)       01:00:19-01:00:31  123/123  logs/qa-canonical11-pg-after-0eadea62.txt
+  domain/state-machine 55/55, device-adapters 19/19, contracts 317/0, tsc domain + cloud-api exit 0   01:00:49-01:00:53  logs/other-suites-after-0eadea62.txt
+  Security probes (unmodified, fixed), 3 drivers: c2-writers 7/7 exit 0; new-writers 5/5 exit 0; NW-CANON PASS on all drivers; authz-revision 10/10; lazy-expiry-claims 14/15 BAD(4), pre-existing. logs/probes/
+  full cloud-api sql.js+PGlite 01:00:47-01:05:21  tests 1674 pass 1673 fail 0 skipped 1  logs/full-lite/CHUNKS.txt
+  full cloud-api +TCP pg       01:05:33-01:10:54  tests 2118 pass 2117 fail 0 skipped 1  logs/full-pg/CHUNKS.txt
+  Earlier runs on b6749e9c are kept as logs/*-b6749e9c (same counts).

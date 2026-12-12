@@ -1,0 +1,56 @@
+▶ P2-123k-b NF-24 same-key idempotency (sqljs)
+  ✔ POST /v1/sessions same-key overlap: replay, no 500, one session row (22.120959ms)
+  ✔ POST pickup change-request same-key overlap: replay, no 500, one request row (11.185853ms)
+  ✔ POST /v1/exceptions same-key overlap: replay, no 500, one case row (17.358515ms)
+✔ P2-123k-b NF-24 same-key idempotency (sqljs) (159.431384ms)
+▶ P2-123k-b NF-24 same-key idempotency (pglite)
+  ✔ POST /v1/sessions same-key overlap: replay, no 500, one session row (47.330194ms)
+  ✔ POST pickup change-request same-key overlap: replay, no 500, one request row (45.495298ms)
+  ✔ POST /v1/exceptions same-key overlap: replay, no 500, one case row (60.757009ms)
+✔ P2-123k-b NF-24 same-key idempotency (pglite) (1943.707336ms)
+▶ W1-006 observation ingest + Enhanced verification (SIMULATED)
+  ✔ Edge-shaped LPR observation matches seeded plate → persisted + visit detected (22.354915ms)
+  ✔ RFID credential match creates/links visit (not driver authorization) (5.776594ms)
+  ✔ duplicate deviceId+deviceSequence returns duplicate:true same receipt (6.121502ms)
+  ✔ cross-school denial on observation ingest (4.26169ms)
+  ✔ replays Edge duplicate-reads fixture through batch ingest (SIMULATED) (8.251076ms)
+  ✔ identification-conflict fixture: mismatch flagged, never auto-authorizes release (6.64398ms)
+  ✔ Enhanced verification write passes the verification gate (handoff then needs a commit, P2-086); Standard rejects verification write (29.536764ms)
+  ✔ sessionId required when neither body nor X-Session-Id present (1.063619ms)
+✔ W1-006 observation ingest + Enhanced verification (SIMULATED) (195.497487ms)
+▶ P2-059b/c owner-reserve-rules (sqljs)
+  ▶ owner route refusals and eligibility
+    ✔ ALREADY_RESOLVED / SESSION_CLOSED / OWNER_UNCHANGED / OWNER_NOT_ELIGIBLE; refusals write nothing (29.366464ms)
+    ✔ owner-at-create uses OWNER_NOT_STAFF for pickup_staff (3.125972ms)
+  ✔ owner route refusals and eligibility (33.277171ms)
+  ▶ eligible-owners empty on resolved/closed
+    ✔ returns [] on resolved and closed; lists eligible on reopened (6.365845ms)
+  ✔ eligible-owners empty on resolved/closed (6.514361ms)
+  ▶ ownership invalidates approvals (including first assign)
+    ✔ first assignment and reassignment set valid=false; resolve → SECONDARY_APPROVAL_STALE (7.696878ms)
+  ✔ ownership invalidates approvals (including first assign) (7.95437ms)
+  ▶ Enhanced reserve/commit visit binding
+    ✔ VISIT_REQUIRED when visitId missing/null (3.836864ms)
+    ✔ VISIT_MISMATCH without visit_student or without visit_party (fail-closed family) (5.447489ms)
+    ✔ family match: active delegate party OK; inactive/expired/unrelated refused (15.050299ms)
+    ✔ DELEGATION_DATE_MISMATCH when delegation school_date ≠ session date (3.151988ms)
+    ✔ QR validate writes visit_party (c2); reserve then succeeds (7.5848ms)
+    ✔ RESERVATION_VISIT_MISSING on commit when reservation has no visit (6.041059ms)
+  ✔ Enhanced reserve/commit visit binding (41.781824ms)
+  ▶ confirm-physical-handoff VISIT_DISASSOCIATED
+    ✔ rejects disassociated visit and writes nothing (2.691393ms)
+  ✔ confirm-physical-handoff VISIT_DISASSOCIATED (2.937023ms)
+  ▶ 500-character reason / safeDisposition caps (Unicode code points)
+    ✔ codePointLength treats emoji as one (0.15762ms)
+    ✔ owner assign: 500 accepted, 501 → 422 VALIDATION, nothing written (9.991657ms)
+    ✔ hold reason and retain reason/safeDisposition caps (5.293201ms)
+  ✔ 500-character reason / safeDisposition caps (Unicode code points) (15.682383ms)
+✔ P2-059b/c owner-reserve-rules (sqljs) (249.733073ms)
+ℹ tests 28
+ℹ suites 10
+ℹ pass 28
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3286.321493

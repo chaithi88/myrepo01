@@ -1,0 +1,46 @@
+▶ P2-105 invitation acceptToken not stored or replayed via idempotency (sqljs)
+  ✔ (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring (21.920542ms)
+  ✔ (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used (7.373877ms)
+  ✔ (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged (5.611904ms)
+✔ P2-105 invitation acceptToken not stored or replayed via idempotency (sqljs) (154.929462ms)
+▶ P2-105 invitation acceptToken not stored or replayed via idempotency (pglite)
+  ✔ (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring (32.401247ms)
+  ✔ (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used (22.326238ms)
+  ✔ (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged (15.912535ms)
+✔ P2-105 invitation acceptToken not stored or replayed via idempotency (pglite) (1993.415638ms)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-049","file":"/workspace/rideguard-wt-backend-P2-131c4/services/cloud-api/test/invitation-token-idempotency-p2-105.test.ts","requestedDriver":"sqljs","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55964,"urlHost":"127.0.0.1","urlPort":55964,"url":"postgresql://rgbe:***@127.0.0.1:55964/rg_qa_p2049_34aff0756cf84bfa","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55964,"current_database":"rg_qa_p2049_34aff0756cf84bfa","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql","0020_p2_131_dismissal_other_method.sql"],"at":"2026-12-12T06:54:10.136Z"}
+▶ P2-105 invitation acceptToken not stored or replayed via idempotency (pg)
+  ✔ (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring (19.187402ms)
+  ✔ (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used (11.35764ms)
+  ✔ (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged (7.147328ms)
+✔ P2-105 invitation acceptToken not stored or replayed via idempotency (pg) (269.356966ms)
+▶ P2-084 list reads scoped by eligibility (sqljs)
+  ✔ unrestricted control: both children listed; ?studentId 200 (31.718874ms)
+  ✔ multi-student: restricted Jordan hidden, Riley still listed; ?studentId=Jordan → 403 opaque; nothing written (7.81442ms)
+  ✔ restricted via a second active row (active unrestricted + active restricted) → hidden (4.085102ms)
+  ✔ expired-only → no plans; ?studentId → 403; expired + active → listed (9.46254ms)
+  ✔ delegations list: restricted child omitted, other child kept; nothing voided/changed; GET-by-id and revoke now fail closed per P2-123c (19.000149ms)
+  ✔ delegations list: expired-only → empty; expired + active → visible (4.457566ms)
+✔ P2-084 list reads scoped by eligibility (sqljs) (220.880662ms)
+▶ P2-084 list reads scoped by eligibility (pglite)
+  ✔ unrestricted control: both children listed; ?studentId 200 (16.986237ms)
+  ✔ multi-student: restricted Jordan hidden, Riley still listed; ?studentId=Jordan → 403 opaque; nothing written (25.075413ms)
+  ✔ restricted via a second active row (active unrestricted + active restricted) → hidden (8.566844ms)
+  ✔ expired-only → no plans; ?studentId → 403; expired + active → listed (17.667509ms)
+  ✔ delegations list: restricted child omitted, other child kept; nothing voided/changed; GET-by-id and revoke now fail closed per P2-123c (36.450287ms)
+  ✔ delegations list: expired-only → empty; expired + active → visible (10.369929ms)
+✔ P2-084 list reads scoped by eligibility (pglite) (2224.845956ms)
+▶ TASK-W1-017 live freshness (snapshot fields + SSE)
+  ✔ GET snapshot includes freshness contract fields (24.233247ms)
+  ✔ SSE: open → hello + initial snapshot → ping heartbeat, then close (357.381822ms)
+  ✔ SSE: emits another snapshot when etag changes after mutation (708.094739ms)
+  ✔ SSE denies cross-school session (5.107033ms)
+✔ TASK-W1-017 live freshness (snapshot fields + SSE) (1203.704148ms)
+ℹ tests 25
+ℹ suites 6
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6843.544012
