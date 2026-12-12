@@ -3739,6 +3739,59 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   });
 }
 
+// P2-131a8: Standard-mode terminal-visit refusal on the two handoff routes; NF-30 canonical ids on the three disposition writes.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const repo = join(root, '..', '..');
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-131a8 ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-131a8 ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const sch = (n) => {
+    const v = ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`);
+    if (!v) throw new Error(`schema ${n} not registered`);
+    return v;
+  };
+  const fx = (f) => loadJson(join(dir, f));
+  const desc = (p) => flat(doc.paths[p]?.post?.description);
+  const r409 = (p) => flat(JSON.stringify(doc.paths[p]?.post?.responses?.['409'] ?? {}));
+
+  run('handoff and confirm-physical refuse a terminal visit in every mode (OpenAPI text)', () => {
+    const shared = desc('/dismissals/{dismissalId}/handoff');
+    for (const k of ['P2-131a8 (Standard mode', 'Standard and Enhanced', 'every mode', 'INV-TERMINAL-VISIT-NO-AUTH']) if (!shared.includes(k)) throw new Error(`handoff description missing: ${k}`);
+    for (const p of ['/dismissals/{dismissalId}/handoff', '/dismissals/{dismissalId}/confirm-physical-handoff']) {
+      if (!r409(p).includes('P2-131a8:** in Standard and Enhanced alike')) throw new Error(`${p} 409 lacks every-mode note`);
+    }
+  });
+  run('Standard terminal-visit fixtures: 409 INVALID_TRANSITION, exact message per state', () => {
+    const v = sch('ErrorBody');
+    for (const route of ['authorize-handoff', 'confirm-physical-handoff']) {
+      for (const st of ['cancelled', 'exited', 'pickup-resolved']) {
+        const f = `${route}.terminal-visit.standard-${st}.error.json`;
+        const b = fx(f);
+        if (!v(b)) throw new Error(`${f}: ${ajv.errorsText(v.errors)}`);
+        if (b.code !== 'INVALID_TRANSITION') throw new Error(`${f} code`);
+        if (b.message !== `Visit is ${st.replace('-', '_')}`) throw new Error(`${f} message ${b.message}`);
+      }
+    }
+    return '6 fixtures';
+  });
+  run('NF-30 canonical ids pinned on mark-absent, dismiss-other-method, revert', () => {
+    for (const p of ['/dismissals/{dismissalId}/mark-absent', '/dismissals/{dismissalId}/dismiss-other-method', '/dismissals/{dismissalId}/revert']) {
+      const d = desc(p);
+      for (const k of ['P2-131a8 / NF-30 canonical ids', 'lower-cased at entry', 'idempotency', 'canonical lower-case id', 'DB row id']) if (!d.includes(k)) throw new Error(`${p} missing: ${k}`);
+    }
+  });
+  run('docs: design section 16, ADR notes, handoff section 15; Q-A15 noted untouched', () => {
+    const design = readFileSync(join(repo, 'docs', 'architecture', 'P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md'), 'utf8');
+    for (const k of ['## 16. P2-131a8', 'refuse in every mode', 'INV-TERMINAL-VISIT-NO-AUTH (amended, P2-131a8)', 'covered, lower-case canonical', 'Q-A15']) if (!design.includes(k)) throw new Error(`design: ${k}`);
+    const adr = readFileSync(join(repo, 'docs', 'architecture', 'DECISIONS.md'), 'utf8');
+    if (!adr.includes('P2-131a8 notes')) throw new Error('ADR notes');
+    const ho = readFileSync(join(repo, 'evidence', 'handoffs', 'TASK-P2-131a-architect.md'), 'utf8');
+    for (const k of ['## 15. P2-131a8', '15.1 Ruling 1', '15.2 Ruling 2', '15.3 Other mutating routes still uncovered', '15.4 Backend delta', '15.5 QA delta', 'requireEnhanced', 'canonicalUuidPathId', 'Q-A15']) if (!ho.includes(k)) throw new Error(`handoff: ${k}`);
+  });
+}
+
 console.log(`---\npassed=${passed} failed=${failed}`);
 
 

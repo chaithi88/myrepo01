@@ -1490,6 +1490,22 @@ paths:
         checks. Not bypassable through a stale `visit_student` or
         `visit_party` row while the dismissal is unbound.
 
+        **P2-131a8 (Standard mode; Backend c3 ruling request 1).**
+        `authorizeHandoff` and `confirmPhysicalHandoff` exist in
+        **Standard and Enhanced**. Both refuse a terminal visit
+        (`cancelled`, `exited`, `pickup_resolved`) in **every mode**,
+        with the same 409 `INVALID_TRANSITION` (`Visit is <state>`), the
+        same check position and zero writes. `authorizeHandoff` decides on
+        the request `visitId` (required in both modes); `confirmPhysicalHandoff`
+        decides on the visit stored on the dismissal (`visit_id`, written by
+        the handoff) when the `releaseCommitId` matches. The other eight
+        routes are Enhanced-only by their own mode checks, so they are
+        unchanged. No Standard-mode exception is contracted: a cancelled
+        visit is not a live pickup, and a `pickup_resolved` / `exited`
+        visit has already had every bound dismissal finish. As built at
+        `d07af09b` the two guards are Enhanced-only
+        (`requireEnhanced: true`); see the handoff `15 Backend delta.
+
         **Authorization commit vs physical handoff.** Electronic commit
         mints/binds `releaseCommitId` (permission to hand over). Physical
         handoff is `confirm-physical-handoff` only. Return-to-class may
@@ -1571,7 +1587,7 @@ paths:
             / NF-33 / INV-TERMINAL-VISIT-NO-AUTH:** the request `visitId` is
             `cancelled`, `exited` or `pickup_resolved` — after the visit is
             found and scoped, before student-level `NOT_ASSOCIATED`; zero
-            writes). Clients
+            writes; **P2-131a8:** in Standard and Enhanced alike). Clients
             treat `VERSION_CONFLICT` and `STALE_VERSION` the same:
             refetch and retry. Nothing is written (P2-059c).
             `ALREADY_CONSUMED` (**P2-097s**, as built P2-115b, every mode):
@@ -1683,7 +1699,7 @@ paths:
             / NF-33 / INV-TERMINAL-VISIT-NO-AUTH:** the commit's visit is
             `cancelled`, `exited` or `pickup_resolved` — after the commit
             and visit are found, before student-level confirmation; zero
-            writes). Clients
+            writes; **P2-131a8:** in Standard and Enhanced alike). Clients
             treat `VERSION_CONFLICT` and `STALE_VERSION` the same:
             refetch and retry. Nothing is written (P2-059c).
             `ALREADY_CONSUMED` (**P2-097s**, as built P2-115b): this student
@@ -5520,6 +5536,8 @@ paths:
         not a vehicle release and **blocks car pickup** for the school date
         via the existing 409 `STUDENT_UNAVAILABLE` path (Chandra decision 15),
         also after the session closes. No audit deletion or retention change.
+
+        **P2-131a8 / NF-30 canonical ids (Security `TASK-P2-131bc-security-probe-ruling.md` NF-30; plan `P2-131s-recheck-plan.md` S5-CANON / C11).** `markDismissalAbsent`: a uuid-shaped `dismissalId` path id is lower-cased at entry (the same `canonicalUuidPathId` rule c3 applied to exit, cancel, begin-clearing, close and discard). The idempotency `target` is therefore the canonical lower-case id, so a lower-case request and the same request with an upper- or mixed-case id and the same key replay the stored 200 (or 409 `IDEMPOTENCY_KEY_REUSE` for a different body) and never write a second idempotency record, audit row or state change. Audit `entity_id`, outbox `aggregate_id` and payload ids stay the DB row id. A non-uuid id is passed through unchanged and keeps its existing 404. Status codes, roles and driver behaviour for the request itself are unchanged (sql.js still does not find an upper-case id: existing 404).
       tags: [Students]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -5632,6 +5650,8 @@ paths:
         clears holds, resolves cases, or grants guardian authority.** Blocks
         car pickup via 409 `STUDENT_UNAVAILABLE` (decision 15). No routing,
         logistics, vehicle identification or receiving-staff field.
+
+        **P2-131a8 / NF-30 canonical ids (Security `TASK-P2-131bc-security-probe-ruling.md` NF-30; plan `P2-131s-recheck-plan.md` S5-CANON / C11).** `dismissOtherMethod`: a uuid-shaped `dismissalId` path id is lower-cased at entry (the same `canonicalUuidPathId` rule c3 applied to exit, cancel, begin-clearing, close and discard). The idempotency `target` is therefore the canonical lower-case id, so a lower-case request and the same request with an upper- or mixed-case id and the same key replay the stored 200 (or 409 `IDEMPOTENCY_KEY_REUSE` for a different body) and never write a second idempotency record, audit row or state change. Audit `entity_id`, outbox `aggregate_id` and payload ids stay the DB row id. A non-uuid id is passed through unchanged and keeps its existing 404. Status codes, roles and driver behaviour for the request itself are unchanged (sql.js still does not find an upper-case id: existing 404).
       tags: [Students]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'
@@ -5802,6 +5822,8 @@ paths:
         **Idempotency:** `Idempotency-Key` required; same key + same body
         replays the stored 200 (no new audit or outbox); same key +
         different body 409 `IDEMPOTENCY_KEY_REUSE`.
+
+        **P2-131a8 / NF-30 canonical ids (Security `TASK-P2-131bc-security-probe-ruling.md` NF-30; plan `P2-131s-recheck-plan.md` S5-CANON / C11).** `revertDismissalDisposition`: a uuid-shaped `dismissalId` path id is lower-cased at entry (the same `canonicalUuidPathId` rule c3 applied to exit, cancel, begin-clearing, close and discard). The idempotency `target` is therefore the canonical lower-case id, so a lower-case request and the same request with an upper- or mixed-case id and the same key replay the stored 200 (or 409 `IDEMPOTENCY_KEY_REUSE` for a different body) and never write a second idempotency record, audit row or state change. Audit `entity_id`, outbox `aggregate_id` and payload ids stay the DB row id. A non-uuid id is passed through unchanged and keeps its existing 404. Status codes, roles and driver behaviour for the request itself are unchanged (sql.js still does not find an upper-case id: existing 404).
       tags: [Students]
       parameters:
         - $ref: '#/components/parameters/SchoolIdHeader'

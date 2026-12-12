@@ -460,3 +460,29 @@ New closed blocker **`visit_party_on_cancelled_visit`**: any `visit_party` for t
 **Q-A15 reconciliation:** `qr_presentation_validated` stays the Q-A15 QR-validate artefact: a `visit_party` with source `qr_validate` for that student and school date (any visit state). It does **not** include `checkpoint_confirm`, matching as-built `evaluateRevertBlockers` and Security's observation. The new blocker is additive, not a narrowing. Q-A15 stays OPEN for Chandra; this NF-33 pin stands independently. Both codes are listed when both apply (QR party on a cancelled visit).
 
 Together with INV-TERMINAL-VISIT-NO-AUTH, either a refused revert (stale `checkpoint_confirm` party) or a 409 on reserve/commit/verify after a revert that had no such party is enough for `C2W-STALE-PARTY` to PASS. Test S (revert after cancel with no party) still expects 200 and a cleared `visit_id`.
+
+## 16. P2-131a8 — Standard-mode handoff guard and NF-30 scope (Coordinator 12:36 AM CT, Sat 2026-12-12)
+
+### 16.1 Standard mode on `authorizeHandoff` / `confirmPhysicalHandoff`: **refuse in every mode**
+
+`15 worded INV-TERMINAL-VISIT-NO-AUTH as "every Enhanced authorization write", and Backend c3 made the two handoff guards Enhanced-only (`requireEnhanced: true`). Ruling: the two handoff routes are the only routes of the ten that exist in Standard, and they refuse a visit in `cancelled`, `exited` or `pickup_resolved` in **Standard and Enhanced alike**.
+
+Technical basis:
+- **Standard carries the visit.** `authorizeHandoff` requires `visitId` in the body in both modes and checks association against it (P2-086a "Association (both modes)"). Standard also requires a recorded pickup party on that visit (`recordedPickupEligible`). `confirmPhysicalHandoff` reads the visit stored on the dismissal (`student_dismissal.visit_id`, written by the handoff). So a Standard handoff is a write tied to a visit in the same sense as an Enhanced one.
+- **State-machine semantics.** `cancelled` and `exited` are terminal in `vehicleVisit` (no outgoing transition). `pickup_resolved` only goes to `exited`. A cancelled visit is not a live pickup. A `pickup_resolved` visit is reached only when every dismissal bound to it is `handed_over`, `absent` or `dismissed_other_method` (`resolveVisitsWhenStudentsDone`), so no legitimate Standard handoff is pending on it.
+- **Reachability.** Cancel is refused while a bound student is `release_authorized`, `handed_over`, held or staging, so a visit cannot be cancelled between handoff and confirm. The window is the NF-33 one: cancel (or exit), then a Q2 revert returns the student to `expected` with `visit_id` NULL while stale `visit_student` / `visit_party` rows remain, and the student can be staged again. In Standard the handoff needs no reservation or commit, so the same stale rows can satisfy association and party eligibility. Standard is therefore not safer than Enhanced here.
+- **No legitimate Standard exception found** in OpenAPI, the design doc or ADR-014. No product ambiguity found, so nothing is OPEN.
+
+**INV-TERMINAL-VISIT-NO-AUTH (amended, P2-131a8):** a visit in `cancelled`, `exited` or `pickup_resolved` refuses every authorization write tied to that visit, in **every mode**. For `authorizeHandoff` and `confirmPhysicalHandoff` this holds in Standard and Enhanced; the other eight routes are Enhanced-only by their own mode checks. Code, check position and zero-writes rule are unchanged: 409 `INVALID_TRANSITION` (`Visit is <state>`), after not-found and scope, before student-level checks.
+
+### 16.2 NF-30 scope: the three disposition writes are covered
+
+Rule (Security `evidence/handoffs/TASK-P2-131bc-security-probe-ruling.md` NF-30; `docs/security/P2-131s-recheck-plan.md` :150 and S5-CANON :185; C11 in `docs/security/P2-120f-ruling.md` :59): audit `entity_id`, afterState ids, outbox ids and the idempotency `target` use the canonical lower-case id from the DB row (or the lower-cased path id); a lower-case then upper-case request with the same key and body writes one audit and one idempotency record.
+
+Security's NF-30 text already names revert, mark-absent and dismiss-other-method (idempotency `target` only; they use `row.id` for audit and outbox). Ruling: **covered, lower-case canonical.** Same fix as c3: lower-case a uuid-shaped path id at entry. This does not decide the separate backlog item P2-113 (whether upper-case ids should be refused contract-wide); accepting and canonicalizing is what c3 did for the five visit/batch routes.
+
+Uncovered mutating routes are listed in handoff section 15.3.
+
+### Untouched
+
+Q-A15 (whether `guardian_takeover` counts toward `qr_presentation_validated`): Chandra's open policy question. Left as built; not ruled here.
