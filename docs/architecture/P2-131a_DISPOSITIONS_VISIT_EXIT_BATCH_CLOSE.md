@@ -8,7 +8,7 @@
 | Kind | **(b) NEW required behavior, contract ahead of Backend.** Contracts / ADR / docs only. No product code, no migration file. |
 | ADR | ADR-014 in `docs/architecture/DECISIONS.md` |
 | Scope | Local synthetic. Standard and Enhanced only. No GPS, geofence, hardware or QR bypass. |
-| Out of scope | Bus routing, transport logistics, vehicle identification, new custody authority, displays (PRD-006.4), native apps, website, SMS, identity integration, analytics, publishing, cloud, pilot, live hardware. Audit retention, custody, offline policy, old Q1/Q2/Q4, QR bypass, delegate-without-QR untouched. SEC-004 stays open. Edge parity deferred (item 8). |
+| Out of scope | Bus routing, transport logistics, vehicle identification, new custody authority, displays (PRD-006.4), native apps, website, SMS, identity integration, analytics, publishing, cloud, pilot, live hardware. Audit retention, custody, offline policy, old P2-076-Q1/Q2/Q4, QR bypass, delegate-without-QR untouched. SEC-004 stays open. Edge parity deferred (item 8). |
 
 Written Thu 2026-12-03, 7:00–7:15 PM CST (America/Chicago).
 
@@ -137,7 +137,7 @@ Common to all five operations:
 | Item | Contract |
 |---|---|
 | Domain | `mark_absent`: `expected` / `staging_requested` → `absent` |
-| Roles | `classroom_staff`, **assigned classroom of the student only**. All other roles 403 `ROLE_DENIED` (Q1 OPEN, default). |
+| Roles | `classroom_staff`, **assigned classroom of the student only**. All other roles 403 `ROLE_DENIED` (P2-131-Q1 OPEN, default). |
 | Body | `{ expectedVersion }` (`MarkAbsentRequest`). No reason field: the audit reason is the server constant `marked_absent` (no free text, C9 / NF-28). |
 | Session | session status `active` or `reopened`; `closed` → 409 `SESSION_CLOSED`; `draft`/`ready` → 409 `SESSION_NOT_ACTIVE` |
 | Effects | `state = absent`, `version + 1`. `visit_id` left as is (never cleared; history kept). Nothing else. |
@@ -150,7 +150,7 @@ Common to all five operations:
 | Item | Contract |
 |---|---|
 | Domain | `dismiss_other`, narrowed: `expected` / `staging_requested` → `dismissed_other_method` |
-| Roles | `classroom_staff`, assigned classroom only (Q1 OPEN, default) |
+| Roles | `classroom_staff`, assigned classroom only (P2-131-Q1 OPEN, default) |
 | Body | `{ expectedVersion, method: bus \| walker }` (`DismissOtherMethodRequest`). **No vehicle or release fields**: `visitId`, `batchId`, `vehicleId`, `plate`, `licensePlate`, `laneId`, `observationId`, `rfidTag`, `opaqueToken`, `qrPayload`, `presentationId`, `reservationId`, `releaseCommitId`, `delegationId`, `driverPersonId`, `guardianUserId`, `receivingStaffId` (or any other key) → 422 `VALIDATION`. |
 | Plan (Q3 OPEN, fail-closed default) | Live `pickup_plan` for (school, student, session `school_date`) must exist **and** `method` must equal the request `method`; else 409 **`METHOD_MISMATCH`**. A row with `visit_id` not NULL (car visit bound) → 409 `METHOD_MISMATCH` (PRD-009.3: bus/walker rows keep `visit_id` NULL). |
 | Effects | `state = dismissed_other_method`, `other_method = method`, `version + 1`; `hold_disposition`, `hold_reason`, `retain_*` untouched (NULL). |
@@ -210,7 +210,7 @@ Codes reused unless marked NEW. Each refusal writes nothing and stores no idempo
 **Dispositions (2.1, 2.2):**
 1. 400 `VALIDATION` (unparseable JSON), 413 `PAYLOAD_TOO_LARGE` — framework.
 2. 403 `CROSS_SCHOOL_DENIED` (no active membership at `X-School-Id`).
-3. 403 `ROLE_DENIED` (not `classroom_staff`; Q1 default).
+3. 403 `ROLE_DENIED` (not `classroom_staff`; P2-131-Q1 default).
 4. 400 `IDEMPOTENCY_KEY_MISSING`.
 5. 409 `IDEMPOTENCY_KEY_REUSE` / stored replay (replay re-runs 8 first).
 6. 422 `VALIDATION` — body: unknown key, **any vehicle/release field (bus/walker: "vehicle fields present")**, `expectedVersion` not a positive integer, `method` missing / not `bus|walker` (2.2), `method` present (2.1).
@@ -277,7 +277,7 @@ Item 7: existing `parentStatus`/`broadStatus` meanings are not redefined; `other
 ## 8. Acceptance criteria (for Backend/QA/Security)
 
 1. Start provisions exactly one `expected` row per active student; replay or second start writes none; car visit binds the provisioned row (version + 1); absent/bus/walker row → visit create 409 `STUDENT_UNAVAILABLE`.
-2. classroom_staff (assigned) can mark absent from `expected`/`staging_requested`; unassigned 403 `CLASSROOM_DENIED`; `school_admin` may also record (Q1 approved, required `reasonCode`); pickup_staff/rcc_operator 403 `ROLE_DENIED`.
+2. classroom_staff (assigned) can mark absent from `expected`/`staging_requested`; unassigned 403 `CLASSROOM_DENIED`; `school_admin` may also record (P2-131-Q1 approved, required `reasonCode`); pickup_staff/rcc_operator 403 `ROLE_DENIED`.
 3. bus/walker with matching live plan → `dismissed_other_method` + `otherMethod`; mismatch, no plan, or bound visit → 409 `METHOD_MISMATCH`; any vehicle field → 422 `VALIDATION`; `visit_id` stays NULL (T41, PRD-009.3).
 4. `held` → 409 `INVALID_TRANSITION`, hold unchanged; closed session → 409 `SESSION_CLOSED`; stale → 409 `VERSION_CONFLICT`.
 5. After absent/bus/walker: reserve/commit/handoff/confirm → 409 `STUDENT_UNAVAILABLE` (also after session close).
@@ -288,17 +288,17 @@ Item 7: existing `parentStatus`/`broadStatus` meanings are not redefined; `other
 10. Reopen leaves dispositions, visits and batches unchanged.
 11. Three drivers (sql.js, PGlite) + canonical TCP pg; `0020` additive check.
 
-## 9. Questions formerly OPEN — Q1, Q2, Q3 now approved
+## 9. Questions formerly OPEN — P2-131-Q1, Q2, Q3 now approved
 
 **Authority:** Chandra, 2026-12-03 7:47 PM CT, as reported by Coordinator (t529s2288). These replace the fail-closed defaults that shipped in P2-131a.
 
 | ID | Status | Ruling in this contract |
 |---|---|---|
-| **Q1** | **Approved** | `school_admin` may also record absent / bus / walker, school-scoped, and **must** send a closed `reasonCode` (`parent_contacted_school`, `school_record`, `classroom_report`, `other_documented`). `classroom_staff` stays limited to assigned students; `reasonCode` is **optional** for them (as-built Backend `1902b424` has no reason field and does not require one). `rcc_operator` stays 403 `ROLE_DENIED`. Audit stores `actorRole` and, when present, `staffReasonCode`. |
+| **P2-131-Q1** | **Approved** | `school_admin` may also record absent / bus / walker, school-scoped, and **must** send a closed `reasonCode` (`parent_contacted_school`, `school_record`, `classroom_report`, `other_documented`). `classroom_staff` stays limited to assigned students; `reasonCode` is **optional** for them (as-built Backend `1902b424` has no reason field and does not require one). `rcc_operator` stays 403 `ROLE_DENIED`. Audit stores `actorRole` and, when present, `staffReasonCode`. |
 | **Q2** | **Approved** | `school_admin` may revert `absent` / `dismissed_other_method` to `expected` via `POST /dismissals/{id}/revert` while the session is `active` or `reopened`. Closed `reasonCode` required (`recorded_in_error`, `plan_changed`). History is a new transition plus audit, never a deletion. Refused if any release exists for that student on that school date (409 `INVALID_STATE` + `details.blockers`, not `ALREADY_CONSUMED`). Never grants pickup authority; never revives a cancelled visit. |
 | **Q3** | **Approved** | A method that differs from the live plan, or no plan, is 409 `METHOD_MISMATCH`. The fix is the existing plan-change flow. A row bound to a car visit is also `METHOD_MISMATCH`. Absent is not plan-checked. |
 
-**Still OPEN (fail-closed defaults stand):** Q4 / PRD-009.1 (R4; whether spec 08:19 counts as approved method-specific confirmation — Not met / OPEN), Q-VC1, Q-VC2 (= Q-A1), Q-LBL1, Q-A2/Q-C4, Q-A3, **Q-A15** (breadth of "any release"; contract ships the fail-closed default in §13), **Q-C10** (extra revert safeguards; asked of Chandra separately — Q2 stays approved with none added). Untouched: audit retention, custody, offline, old Q1/Q2/Q4, QR bypass, delegate-without-QR, SEC-004, edge parity (Q-A9).
+**Still OPEN (fail-closed defaults stand):** Q4 / PRD-009.1 (R4; whether spec 08:19 counts as approved method-specific confirmation — Not met / OPEN), Q-VC1, Q-VC2 (= Q-A1), Q-LBL1, Q-A2/Q-C4, Q-A3, **Q-A15** (breadth of "any release"; contract ships the fail-closed default in §13), **Q-C10** (extra revert safeguards; asked of Chandra separately — Q2 stays approved with none added). Untouched: audit retention, custody, offline, old P2-076-Q1/Q2/Q4, QR bypass, delegate-without-QR, SEC-004, edge parity (Q-A9).
 
 **Q2 remains exactly as approved** (table above). This wave adds no extra safeguards (no second actor, no notification, no time window, no visible "reverted-from" mark). Q-C10 is pending and is not added here.
 
@@ -349,7 +349,7 @@ Answers for Coordinator. Policy questions are OPEN with a fail-closed default; I
 | ID | Kind | Ruling or OPEN default |
 |---|---|---|
 | **Q-A1** | OPEN (policy; overlaps **Q-VC2**) | A `pickup_resolved` visit in a `held` batch, a batch mixing cancelled and live visits, or a visit with a **held** student still has no new terminal path. Fail-closed default (P2-131a5 tightens the contract to match this): session stays unclosable; `RECONCILIATION_INCOMPLETE.details` names the visit and batch with `hold_resolution_required`; discard of a `held` batch is 409 `INVALID_TRANSITION`; cancel of a visit in a `held` batch is 409 `INVALID_STATE` / `batch_held`; cancel of a held-student visit stays `student_held`; exit keeps refusing a held or unresolved batch. RCC `NOT_OFFERED` for discard and for cancel/exit inside a held batch is **correct**. Existing hold/retain / return-to-class must be used first where they already apply. No force-close, no cancel-from-held, no discard-from-held, and no held-batch exit until Chandra answers Q-VC2. Question for Chandra: what is the sanctioned route (retain, a defined hold-resolution workflow, or school_admin force-close with a closed reason)? |
-| **Q-A2** | Technical mitigation + OPEN (policy = **Q-C4**) | After Q1, `school_admin` can record a disposition for any student of the school, including a row with no assigned or a reassigned classroom — so "can never be recorded" is no longer true for the unstaffed-classroom case. Fail-closed for deactivated / withdrawn students: the provisioned row **stays** and still blocks close until a disposition is recorded (`school_admin` can record one). No close override, no auto-exclude, no new "excused" disposition until Chandra answers Q-C4. Question for Chandra: (a) admin must record a disposition [default]; (b) inactive students auto-excluded at close with audit; (c) an "excused" disposition? |
+| **Q-A2** | Technical mitigation + OPEN (policy = **Q-C4**) | After P2-131-Q1, `school_admin` can record a disposition for any student of the school, including a row with no assigned or a reassigned classroom — so "can never be recorded" is no longer true for the unstaffed-classroom case. Fail-closed for deactivated / withdrawn students: the provisioned row **stays** and still blocks close until a disposition is recorded (`school_admin` can record one). No close override, no auto-exclude, no new "excused" disposition until Chandra answers Q-C4. Question for Chandra: (a) admin must record a disposition [default]; (b) inactive students auto-excluded at close with audit; (c) an "excused" disposition? |
 | **Q-A3** | OPEN (policy) with a contract fail-closed default | Should driver-verification, QR validate, presentation mint (and renew), and guardian-arrival also refuse 409 `STUDENT_UNAVAILABLE`? Fail-closed default, written as (b) NEW in OpenAPI: **yes**. They are steps toward a car pickup; nothing is written. No override. Question for Chandra: confirm this widening of decision 15, or keep the block on reserve/commit/handoff/confirm only? |
 | **Q-A4** | Technical + interaction with Q2 | A disposition recorded while a reservation or commit already exists **does not touch** `release_reservation` (INV-DISP-1: recording never clears a grant). The pass stays committed-but-unusable; every use point refuses `STUDENT_UNAVAILABLE` (and Q-A3 default). **Interaction with revert:** Q2 revert is refused with 409 `INVALID_STATE` (`release_committed` / `release_reservation_exists` / `already_released_on_date` (Q-A15 also expired, invalidated, and QR-validate rows)) — staff cannot revert in order to make that pass usable again. Auto-invalidation like return-to-class is not added (that would be a new clear of a grant). OPEN only if Chandra wants invalidation; default is leave the pass unusable and refuse revert. |
 | **Q-A5** | Technical | Yes: add `CHECK (other_method IS NULL OR visit_id IS NULL)` to 0020 (INV-DISP-4). This still allows an **absent** row to keep `visit_id` (ruling 2). Mutual exclusion with `hold_disposition` is already implied by the state CHECK (`other_method` only when `dismissed_other_method`). Specified, not written. |
@@ -373,7 +373,7 @@ The contract path is `POST /dismissals/{dismissalId}/revert` (`operationId: reve
 
 `MarkAbsentRequest` and `DismissOtherMethodRequest` are one shared schema per route for `classroom_staff` and `school_admin`. `reasonCode` is the same closed `DispositionReasonCode` enum (`parent_contacted_school`, `school_record`, `classroom_report`, `other_documented`). It is optional in the schema so existing classroom fixtures and as-built `1902b424` `{expectedVersion}` bodies stay valid. The service requires it for `school_admin` (422 `VALIDATION` if omitted or not in the enum). `classroom_staff` may omit it; if they send one, it must be in the same enum. There is no second body type.
 
-This is a technical confirmation of the Q1-approved contract, not a new product policy.
+This is a technical confirmation of the P2-131-Q1-approved contract, not a new product policy.
 
 ### Q-A13 — revert of an absent row still bound to a visit: **refuse while the visit is live**
 
