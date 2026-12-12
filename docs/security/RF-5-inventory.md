@@ -294,7 +294,7 @@ Flagged where spec and decision disagree, are silent, or code and decision diver
 | **Q-RF5-D** | Return-to-class (item 15): should outstanding **presentations** and **claim links** also become unusable immediately, or only reservation/release permission? | E11 breadth |
 | **Q-RF5-E** | O2 takeover (item 16): required terminal state of the delegate grant (`revoked` vs leave `active` but unusable via eligibility) — item 4 forbids auto-void of **history**; does flipping grant state count as voiding history or as a normal revoke? | E12 implementation shape |
 | **Q-C1-impl** | Decision 2 APPROVED Standard eligibility checks; code still authorizes Standard handoff without them. Confirm no further contract change before Backend implements. | E9 |
-| **Still UNAPPROVED (batch header):** | Q1, Q2, Q4, custody policy, QR bypass, delegate-without-QR | Do not implement; inventory only |
+| **Still UNAPPROVED (batch header):** | P2-076-Q1, Q2, Q4, custody policy, QR bypass, delegate-without-QR | Do not implement; inventory only |
 
 ---
 
