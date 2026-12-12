@@ -68,3 +68,10 @@ Branch `task/P2-131q-qa-c4`, QA test commit `ab4134f7`. Evidence: `evidence/test
 `7908990b` contains `0eadea62`; non-evidence diff is services/cloud-api only.
 Before fix: **99/2/14/22** exit 1 — Backend figure confirmed. The 2 failures (NF-30 revert upper/mixed, pg) are a QA fixture defect: stale expectedVersion after setup mark-absent. Confirmed independently; fixture fixed, assertions unchanged.
 After fix: **101/0/14/25** exit 0 (3 sql.js NF-30 rows added not-run, ruling-pending: Architect §15.5.4 vs §15.4.2). Closed-port failed loud. canonical **123/0/0/0**. contracts **317/0**. official3 **138/0/5/0**.
+
+## Architect a9 follow-up — 2026-12-12 (CST), target `1a69e114`
+
+Branch `task/P2-131q-qa-a9`, QA commit `88709778`. Evidence: `evidence/test-runs/2026-12-12-P2-131q-a9/SUMMARY.md`.
+`1a69e114` contains `d9ec4c6e`. contracts **320/0** confirmed.
+sql.js NF-30 cells encoded with a9 parity oracle; run in a separate explicit sql.js pass (`CLOUD_DB_DRIVER=sqljs`, refuses unset/pg): **3/0/0/0**. pg pass **101/0/14/25** exit 0. Closed-port failed loud. canonical **123/0/0/0**. official3 **138/0/5/0**. No failures.
+Q1 labels relabelled (labels only) in docs/acceptance/P2-131q-PLAN.md and cases.ts.

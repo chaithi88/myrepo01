@@ -1,0 +1,243 @@
+diff --git a/docs/acceptance/P2-131q-PLAN.md b/docs/acceptance/P2-131q-PLAN.md
+index 04bb0bff..00630fb0 100644
+--- a/docs/acceptance/P2-131q-PLAN.md
++++ b/docs/acceptance/P2-131q-PLAN.md
+@@ -1,8 +1,8 @@
+ # P2-131q acceptance plan (Phase 1 + P2-131a5 + P2-131a6 NF-33)
+ 
+-**Task:** P2-131q Phase 1 (8:04 PM CT) plus P2-131a5 (8:24 PM CT) plus P2-131a6 / NF-33 fold-in (Coordinator, 2026-12-03 9:35 PM CT). Do **not** execute the wave against Backend's unmerged tip (`211b90bc` is held on a Security ruling; a cancel/discard + Q1/Q2 follow-up is coming).
++**Task:** P2-131q Phase 1 (8:04 PM CT) plus P2-131a5 (8:24 PM CT) plus P2-131a6 / NF-33 fold-in (Coordinator, 2026-12-03 9:35 PM CT). Do **not** execute the wave against Backend's unmerged tip (`211b90bc` is held on a Security ruling; a cancel/discard + P2-131-Q1/Q2 follow-up is coming).
+ 
+-**Contract baseline:** local main `b759c2ba` (P2-131a6 NF-33; includes `09e297d4` and Phase-1/a5 merge `19f80dd8`). Earlier a5 baseline was `09e297d4` (Merge P2-131a5 contracts: held batch is not a discard or cancel path), which includes Phase 1 merge `52874dce` and earlier `d3c97391` (P2-131a4b). Authority: Chandra **t529u** (Thu 2026-12-03 6:49 PM CT, as reported by Coordinator) plus later Q1/Q2/Q3 approval (t529s2288, 7:47 PM CT) and P2-131a4b revert rulings (7:58 PM CT). Oracles are the contract (file:line), never implementation. Disposable synthetic fixtures only. Product routes only — no manual DB edits to force a close.
++**Contract baseline:** local main `b759c2ba` (P2-131a6 NF-33; includes `09e297d4` and Phase-1/a5 merge `19f80dd8`). Earlier a5 baseline was `09e297d4` (Merge P2-131a5 contracts: held batch is not a discard or cancel path), which includes Phase 1 merge `52874dce` and earlier `d3c97391` (P2-131a4b). Authority: Chandra **t529u** (Thu 2026-12-03 6:49 PM CT, as reported by Coordinator) plus later P2-131-Q1/Q2/Q3 approval (t529s2288, 7:47 PM CT) and P2-131a4b revert rulings (7:58 PM CT). Oracles are the contract (file:line), never implementation. Disposable synthetic fixtures only. Product routes only — no manual DB edits to force a close.
+ 
+ **Sources:** `evidence/handoffs/TASK-P2-131a-architect.md` §10.5, §11.2, and **§12 (P2-131a5)**; `docs/architecture/P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md`; `docs/architecture/P2-131a3_RECONCILIATION_GAPS.md`; ADR-014 (`docs/architecture/DECISIONS.md`:240); `packages/contracts/openapi/openapi.yaml` (mark-absent ~5348, dismiss-other-method ~5450, revert ~5566, exitVisit ~5727, cancelVisit ~5808, discardBatch ~5944, begin-clearing ~6025, closeBatch ~6091).
+ 
+@@ -128,10 +128,10 @@ These cases are skipped. Fail-closed defaults that the contract already ships ar
+ - Oracle: P2-131a_…md:11,299; Coordinator brief
+ - Question (verbatim): Offline policy is untouched / undecided in this wave. Do not encode offline behaviour.
+ 
+-### Q131q-BLK-OLDQ — old Q1/Q2/Q4
++### Q131q-BLK-OLDQ — old P2-076-Q1/Q2/Q4
+ 
+ - Oracle: P2-131a_…md:11,299; Coordinator brief
+-- Question (verbatim): Old Q1/Q2/Q4 remain listed as untouched in the contract out-of-scope line (Q1/Q2/Q3 were later approved in §9; Q4 / PRD-009.1 stays OPEN as Q131q-BLK-Q4). Do not re-litigate or invent answers beyond the approved §9 table and the still-OPEN Q4.
++- Question (verbatim): Old P2-076-Q1/Q2/Q4 remain listed as untouched in the contract out-of-scope line (P2-131-Q1/Q2/Q3 were later approved in §9; Q4 / PRD-009.1 stays OPEN as Q131q-BLK-Q4). Do not re-litigate or invent answers beyond the approved §9 table and the still-OPEN Q4.
+ 
+ ### Q131q-BLK-QRBYPASS — QR bypass
+ 
+@@ -177,7 +177,7 @@ These cases are skipped. Fail-closed defaults that the contract already ships ar
+ | `Q131q-10.5.2a` | §10.5.2 mark-absent on expected bound to a queued visit succeeds and keeps visitId | api-tcp-pg | handoff :233; P2-131a_…md:320-328 §10.2 (ruling 2) | 200 state=absent; visitId unchanged (kept); version+1. | queued visit with expected student | P2-131b/c | NOT-RUN (awaiting P2-131b/c merge) |
+ | `Q131q-10.5.2b` | §10.5.2 sibling stays expected; visit continues; absent student STUDENT_UNAVAILABLE on reserve, both commits, handoff, confirm; exit/batch does not mark them handed_over | api-tcp-pg | handoff :233; P2-131a_…md:320-328, §8.5 L224 | Sibling remains expected; visit not cancelled. Absent student: 409 STUDENT_UNAVAILABLE on reserve, both commits, handoff, confirm-physical (also after close). Exit/batch close do not write handed_over for the absent student. | two-student queued visit (one marked absent) | P2-131b/c | NOT-RUN (awaiting P2-131b/c merge) |
+ | `Q131q-10.5.2c` | §10.5.2 after sibling also non-car, all_students_non_car cancel succeeds | api-tcp-pg | handoff :233; OpenAPI cancelVisit ~5808; P2-131a3 cancel reasons | Once every bound student is absent or dismissed_other_method, cancel with all_students_non_car → 200; visit cancelled; no always-blocker. | continuation of 10.5.2b | P2-131c | NOT-RUN (awaiting P2-131b/c merge) |
+-| `Q131q-10.5.3a` | §10.5.3 school_admin records at school scope with required reasonCode | api-tcp-pg | handoff :234; P2-131a_…md:289-294 Q1; OpenAPI mark-absent ~5348-5363 | school_admin + valid reasonCode → 200, school-scoped (unassigned classroom allowed). Audit actorRole + staffReasonCode. | unassigned-to-classroom student row; admin actor | P2-131b/c | NOT-RUN (awaiting P2-131b/c merge) |
++| `Q131q-10.5.3a` | §10.5.3 school_admin records at school scope with required reasonCode | api-tcp-pg | handoff :234; P2-131a_…md:289-294 P2-131-Q1; OpenAPI mark-absent ~5348-5363 | school_admin + valid reasonCode → 200, school-scoped (unassigned classroom allowed). Audit actorRole + staffReasonCode. | unassigned-to-classroom student row; admin actor | P2-131b/c | NOT-RUN (awaiting P2-131b/c merge) |
+ | `Q131q-10.5.3b` | §10.5.3 classroom_staff may omit reasonCode | api-tcp-pg | handoff :234; P2-131a_…md:370-372 Q-A12 | assigned classroom_staff, body {expectedVersion} only → 200. If reasonCode present, must be in the enum else 422. | assigned teacher + expected row | P2-131b/c | NOT-RUN (awaiting P2-131b/c merge) |
+ | `Q131q-10.5.3c` | §10.5.3 rcc_operator is 403 ROLE_DENIED | api-tcp-pg | handoff :234; P2-131a_…md:213,294; §8.2 L218 | 403 ROLE_DENIED, nothing written, on mark-absent and dismiss-other-method. | RCC actor, valid body | P2-131b/c | NOT-RUN (awaiting P2-131b/c merge) |
+ | `Q131q-10.5.3d` | §10.5.3 unassigned teacher is 403 CLASSROOM_DENIED | api-tcp-pg | handoff :234; P2-131a_…md:218 §3.8 | 403 CLASSROOM_DENIED, nothing written (classroom_staff whose classroom is not the student's). | teacher assigned to a different classroom | P2-131b/c | NOT-RUN (awaiting P2-131b/c merge) |
+@@ -223,7 +223,7 @@ These cases are skipped. Fail-closed defaults that the contract already ships ar
+ | `Q131q-BLK-AUDIT` | audit retention — no guessed expected behaviour | unit | P2-131a_…md:11,299; Coordinator brief | NOT SPECIFIED (beyond any fail-closed default already tested under the matching 10.5/11.2 case). This case must not pass by inventing an answer. | none | Chandra via Coordinator | SKIP / BLOCKED |
+ | `Q131q-BLK-CUSTODY` | custody — no guessed expected behaviour | unit | P2-131a_…md:11,299; Coordinator brief | NOT SPECIFIED (beyond any fail-closed default already tested under the matching 10.5/11.2 case). This case must not pass by inventing an answer. | none | Chandra via Coordinator | SKIP / BLOCKED |
+ | `Q131q-BLK-OFFLINE` | offline policy — no guessed expected behaviour | unit | P2-131a_…md:11,299; Coordinator brief | NOT SPECIFIED (beyond any fail-closed default already tested under the matching 10.5/11.2 case). This case must not pass by inventing an answer. | none | Chandra via Coordinator | SKIP / BLOCKED |
+-| `Q131q-BLK-OLDQ` | old Q1/Q2/Q4 — no guessed expected behaviour | unit | P2-131a_…md:11,299; Coordinator brief | NOT SPECIFIED (beyond any fail-closed default already tested under the matching 10.5/11.2 case). This case must not pass by inventing an answer. | none | Chandra via Coordinator | SKIP / BLOCKED |
++| `Q131q-BLK-OLDQ` | old P2-076-Q1/Q2/Q4 — no guessed expected behaviour | unit | P2-131a_…md:11,299; Coordinator brief | NOT SPECIFIED (beyond any fail-closed default already tested under the matching 10.5/11.2 case). This case must not pass by inventing an answer. | none | Chandra via Coordinator | SKIP / BLOCKED |
+ | `Q131q-BLK-QRBYPASS` | QR bypass — no guessed expected behaviour | unit | P2-131a_…md:11,299; Coordinator brief | NOT SPECIFIED (beyond any fail-closed default already tested under the matching 10.5/11.2 case). This case must not pass by inventing an answer. | none | Chandra via Coordinator | SKIP / BLOCKED |
+ | `Q131q-BLK-DELEGQR` | delegate-without-QR — no guessed expected behaviour | unit | P2-131a_…md:11,299; Coordinator brief | NOT SPECIFIED (beyond any fail-closed default already tested under the matching 10.5/11.2 case). This case must not pass by inventing an answer. | none | Chandra via Coordinator | SKIP / BLOCKED |
+ 
+diff --git a/tests/acceptance/p2-131q/cases.ts b/tests/acceptance/p2-131q/cases.ts
+index 4dc2aaea..d24becce 100644
+--- a/tests/acceptance/p2-131q/cases.ts
++++ b/tests/acceptance/p2-131q/cases.ts
+@@ -49,7 +49,7 @@ export const CASES: CaseDef[] = [
+   { id: "Q131q-10.5.2a", area: "§10.5", criterion: "§10.5.2 mark-absent on expected bound to a queued visit succeeds and keeps visitId", layer: "api-tcp-pg", oracle: "handoff :233; P2-131a_…md:320-328 §10.2 (ruling 2)", expected: "200 state=absent; visitId unchanged (kept); version+1.", fixtures: "queued visit with expected student", dependency: "P2-131b/c", status: "run", awaiting: "awaiting P2-131b/c merge" },
+   { id: "Q131q-10.5.2b", area: "§10.5", criterion: "§10.5.2 sibling stays expected; visit continues; absent student STUDENT_UNAVAILABLE on reserve, both commits, handoff, confirm; exit/batch does not mark them handed_over", layer: "api-tcp-pg", oracle: "handoff :233; P2-131a_…md:320-328, §8.5 L224", expected: "Sibling remains expected; visit not cancelled. Absent student: 409 STUDENT_UNAVAILABLE on reserve, both commits, handoff, confirm-physical (also after close). Exit/batch close do not write handed_over for the absent student.", fixtures: "two-student queued visit (one marked absent)", dependency: "P2-131b/c", status: "run", awaiting: "awaiting P2-131b/c merge" },
+   { id: "Q131q-10.5.2c", area: "§10.5", criterion: "§10.5.2 after sibling also non-car, all_students_non_car cancel succeeds", layer: "api-tcp-pg", oracle: "handoff :233; OpenAPI cancelVisit ~5808; P2-131a3 cancel reasons", expected: "Once every bound student is absent or dismissed_other_method, cancel with all_students_non_car → 200; visit cancelled; no always-blocker.", fixtures: "continuation of 10.5.2b", dependency: "P2-131c", status: "run", awaiting: "awaiting P2-131b/c merge" },
+-  { id: "Q131q-10.5.3a", area: "§10.5", criterion: "§10.5.3 school_admin records at school scope with required reasonCode", layer: "api-tcp-pg", oracle: "handoff :234; P2-131a_…md:289-294 Q1; OpenAPI mark-absent ~5348-5363", expected: "school_admin + valid reasonCode → 200, school-scoped (unassigned classroom allowed). Audit actorRole + staffReasonCode.", fixtures: "unassigned-to-classroom student row; admin actor", dependency: "P2-131b/c", status: "run", awaiting: "awaiting P2-131b/c merge" },
++  { id: "Q131q-10.5.3a", area: "§10.5", criterion: "§10.5.3 school_admin records at school scope with required reasonCode", layer: "api-tcp-pg", oracle: "handoff :234; P2-131a_…md:289-294 P2-131-Q1; OpenAPI mark-absent ~5348-5363", expected: "school_admin + valid reasonCode → 200, school-scoped (unassigned classroom allowed). Audit actorRole + staffReasonCode.", fixtures: "unassigned-to-classroom student row; admin actor", dependency: "P2-131b/c", status: "run", awaiting: "awaiting P2-131b/c merge" },
+   { id: "Q131q-10.5.3b", area: "§10.5", criterion: "§10.5.3 classroom_staff may omit reasonCode", layer: "api-tcp-pg", oracle: "handoff :234; P2-131a_…md:370-372 Q-A12", expected: "assigned classroom_staff, body {expectedVersion} only → 200. If reasonCode present, must be in the enum else 422.", fixtures: "assigned teacher + expected row", dependency: "P2-131b/c", status: "run", awaiting: "awaiting P2-131b/c merge" },
+   { id: "Q131q-10.5.3c", area: "§10.5", criterion: "§10.5.3 rcc_operator is 403 ROLE_DENIED", layer: "api-tcp-pg", oracle: "handoff :234; P2-131a_…md:213,294; §8.2 L218", expected: "403 ROLE_DENIED, nothing written, on mark-absent and dismiss-other-method.", fixtures: "RCC actor, valid body", dependency: "P2-131b/c", status: "run", awaiting: "awaiting P2-131b/c merge" },
+   { id: "Q131q-10.5.3d", area: "§10.5", criterion: "§10.5.3 unassigned teacher is 403 CLASSROOM_DENIED", layer: "api-tcp-pg", oracle: "handoff :234; P2-131a_…md:218 §3.8", expected: "403 CLASSROOM_DENIED, nothing written (classroom_staff whose classroom is not the student's).", fixtures: "teacher assigned to a different classroom", dependency: "P2-131b/c", status: "run", awaiting: "awaiting P2-131b/c merge" },
+@@ -154,13 +154,13 @@ export const CASES: CaseDef[] = [
+   { id: "Q131q-15.5.4-nf30-revert-upper-pglite", area: "§15.5 P2-131a8", criterion: "NF-30 revert with upper-case dismissalId on PGlite, then lower-case replay", layer: "api-tcp-pg", oracle: "OpenAPI :5540 (mark-absent), :5654 (dismiss-other-method), :5826 (revert) P2-131a8 / NF-30 canonical ids; handoff §15.2 :476, §15.5 item 4 :527", expected: "same as pg", fixtures: "product routes, synthetic Oakridge", dependency: "Backend c4", status: "awaiting", awaiting: "not executed in this sweep: PGlite pass not-run — the P2-131q harness is pg-only by design" },
+   { id: "Q131q-15.5.4-nf30-revert-mixed-pg", area: "§15.5 P2-131a8", criterion: "NF-30 revert with mixed-case dismissalId on pg, then lower-case replay", layer: "api-tcp-pg", oracle: "OpenAPI :5540 (mark-absent), :5654 (dismiss-other-method), :5826 (revert) P2-131a8 / NF-30 canonical ids; handoff §15.2 :476, §15.5 item 4 :527", expected: "same 200 as lower-case; idempotency_record.target lower-case; lower-case repeat with same key+body replays; one record, one audit row", fixtures: "product routes, synthetic Oakridge", dependency: "Backend c4", status: "run" },
+   { id: "Q131q-15.5.4-nf30-revert-mixed-pglite", area: "§15.5 P2-131a8", criterion: "NF-30 revert with mixed-case dismissalId on PGlite, then lower-case replay", layer: "api-tcp-pg", oracle: "OpenAPI :5540 (mark-absent), :5654 (dismiss-other-method), :5826 (revert) P2-131a8 / NF-30 canonical ids; handoff §15.2 :476, §15.5 item 4 :527", expected: "same as pg", fixtures: "product routes, synthetic Oakridge", dependency: "Backend c4", status: "awaiting", awaiting: "not executed in this sweep: PGlite pass not-run — the P2-131q harness is pg-only by design" },
+-  { id: "Q131q-15.5.4-nf30-mark-absent-sqljs", area: "§15.5 P2-131a8", criterion: "NF-30 mark-absent with an upper-case dismissalId on sql.js", layer: "unit", oracle: "handoff §15.5 item 4 :527 vs §15.4 item 2 :519 (ruling pending); OpenAPI NF-30 paragraph", expected: "ruling-pending: neither reading encoded", fixtures: "n/a", dependency: "Architect ruling", status: "awaiting", awaiting: "not executed in this sweep: ruling-pending: Architect §15.5.4 vs §15.4.2" },
+-  { id: "Q131q-15.5.4-nf30-dismiss-other-method-sqljs", area: "§15.5 P2-131a8", criterion: "NF-30 dismiss-other-method with an upper-case dismissalId on sql.js", layer: "unit", oracle: "handoff §15.5 item 4 :527 vs §15.4 item 2 :519 (ruling pending); OpenAPI NF-30 paragraph", expected: "ruling-pending: neither reading encoded", fixtures: "n/a", dependency: "Architect ruling", status: "awaiting", awaiting: "not executed in this sweep: ruling-pending: Architect §15.5.4 vs §15.4.2" },
+-  { id: "Q131q-15.5.4-nf30-revert-sqljs", area: "§15.5 P2-131a8", criterion: "NF-30 revert with an upper-case dismissalId on sql.js", layer: "unit", oracle: "handoff §15.5 item 4 :527 vs §15.4 item 2 :519 (ruling pending); OpenAPI NF-30 paragraph", expected: "ruling-pending: neither reading encoded", fixtures: "n/a", dependency: "Architect ruling", status: "awaiting", awaiting: "not executed in this sweep: ruling-pending: Architect §15.5.4 vs §15.4.2" },
++  { id: "Q131q-15.5.4-nf30-mark-absent-sqljs", area: "§15.5 P2-131a8 / §16 P2-131a9", criterion: "NF-30 mark-absent with an upper- or mixed-case dismissalId on sql.js (explicit separate sql.js pass)", layer: "unit", oracle: "handoff §15.5 item 4 :527 (P2-131a9 correction); §15.4 item 2 :519; §16.1 :548, :552; §16.4 QA delta :573; OpenAPI NF-30 P2-131a9 correction", expected: "same status as the lower-case id (200 for a successful write); idempotency_record.target lower-case; lower-case repeat with same key+body replays; one record, one audit row (revert: 2 incl. setup). Executed only by tests/acceptance/p2-131q/sqljs-nf30.ts with CLOUD_DB_DRIVER=sqljs set explicitly", fixtures: "product routes, synthetic Oakridge, sql.js in-memory", dependency: "none", status: "awaiting", awaiting: "not executed in this sweep: executed as a separate explicit sql.js pass (tests/acceptance/p2-131q/sqljs-nf30.ts, CLOUD_DB_DRIVER=sqljs); the pg runner does not run sql.js and never falls back" },
++  { id: "Q131q-15.5.4-nf30-dismiss-other-method-sqljs", area: "§15.5 P2-131a8 / §16 P2-131a9", criterion: "NF-30 dismiss-other-method with an upper- or mixed-case dismissalId on sql.js (explicit separate sql.js pass)", layer: "unit", oracle: "handoff §15.5 item 4 :527 (P2-131a9 correction); §15.4 item 2 :519; §16.1 :548, :552; §16.4 QA delta :573; OpenAPI NF-30 P2-131a9 correction", expected: "same status as the lower-case id (200 for a successful write); idempotency_record.target lower-case; lower-case repeat with same key+body replays; one record, one audit row (revert: 2 incl. setup). Executed only by tests/acceptance/p2-131q/sqljs-nf30.ts with CLOUD_DB_DRIVER=sqljs set explicitly", fixtures: "product routes, synthetic Oakridge, sql.js in-memory", dependency: "none", status: "awaiting", awaiting: "not executed in this sweep: executed as a separate explicit sql.js pass (tests/acceptance/p2-131q/sqljs-nf30.ts, CLOUD_DB_DRIVER=sqljs); the pg runner does not run sql.js and never falls back" },
++  { id: "Q131q-15.5.4-nf30-revert-sqljs", area: "§15.5 P2-131a8 / §16 P2-131a9", criterion: "NF-30 revert with an upper- or mixed-case dismissalId on sql.js (explicit separate sql.js pass)", layer: "unit", oracle: "handoff §15.5 item 4 :527 (P2-131a9 correction); §15.4 item 2 :519; §16.1 :548, :552; §16.4 QA delta :573; OpenAPI NF-30 P2-131a9 correction", expected: "same status as the lower-case id (200 for a successful write); idempotency_record.target lower-case; lower-case repeat with same key+body replays; one record, one audit row (revert: 2 incl. setup). Executed only by tests/acceptance/p2-131q/sqljs-nf30.ts with CLOUD_DB_DRIVER=sqljs set explicitly", fixtures: "product routes, synthetic Oakridge, sql.js in-memory", dependency: "none", status: "awaiting", awaiting: "not executed in this sweep: executed as a separate explicit sql.js pass (tests/acceptance/p2-131q/sqljs-nf30.ts, CLOUD_DB_DRIVER=sqljs); the pg runner does not run sql.js and never falls back" },
+   { id: "Q131q-BLK-AUDIT", area: "BLOCKED-ON-CONTRACT", criterion: "audit retention — no guessed expected behaviour", layer: "unit", oracle: "P2-131a_…md:11,299; Coordinator brief", expected: "NOT SPECIFIED (beyond any fail-closed default already tested under the matching 10.5/11.2 case). This case must not pass by inventing an answer.", fixtures: "none", dependency: "Chandra via Coordinator", status: "blocked", blockedId: "audit retention", blockedQuestion: "Audit retention is untouched / undecided in this wave. Do not encode a retention period or purge rule." },
+   { id: "Q131q-BLK-CUSTODY", area: "BLOCKED-ON-CONTRACT", criterion: "custody — no guessed expected behaviour", layer: "unit", oracle: "P2-131a_…md:11,299; Coordinator brief", expected: "NOT SPECIFIED (beyond any fail-closed default already tested under the matching 10.5/11.2 case). This case must not pass by inventing an answer.", fixtures: "none", dependency: "Chandra via Coordinator", status: "blocked", blockedId: "custody", blockedQuestion: "Custody policy is untouched / out of scope (P2-131a out-of-scope includes new custody authority). Do not encode a custody rule." },
+   { id: "Q131q-BLK-OFFLINE", area: "BLOCKED-ON-CONTRACT", criterion: "offline policy — no guessed expected behaviour", layer: "unit", oracle: "P2-131a_…md:11,299; Coordinator brief", expected: "NOT SPECIFIED (beyond any fail-closed default already tested under the matching 10.5/11.2 case). This case must not pass by inventing an answer.", fixtures: "none", dependency: "Chandra via Coordinator", status: "blocked", blockedId: "offline policy", blockedQuestion: "Offline policy is untouched / undecided in this wave. Do not encode offline behaviour." },
+-  { id: "Q131q-BLK-OLDQ", area: "BLOCKED-ON-CONTRACT", criterion: "old Q1/Q2/Q4 — no guessed expected behaviour", layer: "unit", oracle: "P2-131a_…md:11,299; Coordinator brief", expected: "NOT SPECIFIED (beyond any fail-closed default already tested under the matching 10.5/11.2 case). This case must not pass by inventing an answer.", fixtures: "none", dependency: "Chandra via Coordinator", status: "blocked", blockedId: "old Q1/Q2/Q4", blockedQuestion: "Old Q1/Q2/Q4 remain listed as untouched in the contract out-of-scope line (Q1/Q2/Q3 were later approved in §9; Q4 / PRD-009.1 stays OPEN as Q131q-BLK-Q4). Do not re-litigate or invent answers beyond the approved §9 table and the still-OPEN Q4." },
++  { id: "Q131q-BLK-OLDQ", area: "BLOCKED-ON-CONTRACT", criterion: "old P2-076-Q1/Q2/Q4 — no guessed expected behaviour", layer: "unit", oracle: "P2-131a_…md:11,299; Coordinator brief", expected: "NOT SPECIFIED (beyond any fail-closed default already tested under the matching 10.5/11.2 case). This case must not pass by inventing an answer.", fixtures: "none", dependency: "Chandra via Coordinator", status: "blocked", blockedId: "old P2-076-Q1/Q2/Q4", blockedQuestion: "Old P2-076-Q1/Q2/Q4 remain listed as untouched in the contract out-of-scope line (P2-131-Q1/Q2/Q3 were later approved in §9; Q4 / PRD-009.1 stays OPEN as Q131q-BLK-Q4). Do not re-litigate or invent answers beyond the approved §9 table and the still-OPEN Q4." },
+   { id: "Q131q-BLK-QRBYPASS", area: "BLOCKED-ON-CONTRACT", criterion: "QR bypass — no guessed expected behaviour", layer: "unit", oracle: "P2-131a_…md:11,299; Coordinator brief", expected: "NOT SPECIFIED (beyond any fail-closed default already tested under the matching 10.5/11.2 case). This case must not pass by inventing an answer.", fixtures: "none", dependency: "Chandra via Coordinator", status: "blocked", blockedId: "QR bypass", blockedQuestion: "QR bypass is untouched / undecided in this wave. Do not encode a bypass rule." },
+   { id: "Q131q-BLK-DELEGQR", area: "BLOCKED-ON-CONTRACT", criterion: "delegate-without-QR — no guessed expected behaviour", layer: "unit", oracle: "P2-131a_…md:11,299; Coordinator brief", expected: "NOT SPECIFIED (beyond any fail-closed default already tested under the matching 10.5/11.2 case). This case must not pass by inventing an answer.", fixtures: "none", dependency: "Chandra via Coordinator", status: "blocked", blockedId: "delegate-without-QR", blockedQuestion: "Delegate-without-QR is untouched / undecided in this wave. Do not encode a delegate-without-QR rule." },
+ ];
+diff --git a/tests/acceptance/p2-131q/sqljs-nf30.ts b/tests/acceptance/p2-131q/sqljs-nf30.ts
+new file mode 100644
+index 00000000..30a78c05
+--- /dev/null
++++ b/tests/acceptance/p2-131q/sqljs-nf30.ts
+@@ -0,0 +1,160 @@
++/**
++ * P2-131q / Architect a9 — explicit, separately labelled sql.js pass for the three NF-30 sql.js cells.
++ *   CLOUD_DB_DRIVER=sqljs node --import tsx tests/acceptance/p2-131q/sqljs-nf30.ts
++ *
++ * Selection is explicit only: CLOUD_DB_DRIVER must be exactly `sqljs` (unset is refused, because the
++ * shared helper treats unset as sql.js by default). pg / pglite / anything else is refused. There is no
++ * fallback in either direction: this pass never opens pg, and the pg runner (run.ts) never calls this file.
++ * Oracle: handoff §15.5 item 4 :527 (P2-131a9 correction) and §16.1 :548, :552; §16.4 QA delta :573.
++ */
++import { randomUUID } from 'node:crypto';
++import { openHarness, closeHarness, inject, IDS, type Harness } from '../helpers.ts';
++import { startOakStandardSession, getDismissalRow, OAK } from './fixtures.ts';
++
++type R = { statusCode: number; body: string; json: () => any };
++type Outcome = 'passed' | 'failed';
++interface CellResult { id: string; outcome: Outcome; detail: string }
++
++const TEACH = IDS.userOakTeacher;
++const ADM = IDS.userOakAdmin;
++const J = IDS.studentJordan;
++const mix = (s: string) => s.split('').map((c, i) => (i % 2 ? c.toUpperCase() : c)).join('');
++
++function cm(r: { statusCode: number; body: string }): string {
++  try { const j = JSON.parse(r.body) as { code?: string }; return `${r.statusCode}/${j.code ?? 'ok'}`; } catch { return `${r.statusCode}/non-json`; }
++}
++async function post(h: Harness, url: string, actor: string, body?: unknown, idem?: string): Promise<R> {
++  return inject(h.app, 'POST', url, { actorId: actor, schoolId: OAK.school, idem: idem ?? randomUUID(), body }) as unknown as R;
++}
++function must(r: R, ok: number[], what: string) {
++  if (!ok.includes(r.statusCode)) throw new Error(`${what} failed: ${cm(r)} ${r.body.slice(0, 200)}`);
++}
++async function count(h: Harness, sql: string, params: unknown[] = []): Promise<number> {
++  const row = await h.db.get<{ n: string | number }>(sql, params as never);
++  return Number(row?.n ?? 0);
++}
++async function dRow(h: Harness, sessionId: string, student: string) {
++  const row = await getDismissalRow(h, student, sessionId);
++  if (!row) throw new Error('dismissal missing');
++  return { id: String(row.id), state: String(row.state), version: Number(row.version) };
++}
++
++type Route = 'mark-absent' | 'dismiss-other-method' | 'revert';
++
++async function runCell(h: Harness, route: Route): Promise<CellResult> {
++  const id = `Q131q-15.5.4-nf30-${route}-sqljs`;
++  const notes: string[] = ['driver=sqljs (explicit pass)'];
++  try {
++    const { sessionId, schoolDate } = await startOakStandardSession(h, `a9-sqljs-${randomUUID().slice(0, 8)}`);
++    const student = route === 'dismiss-other-method' ? OAK.alice : J;
++    if (route === 'dismiss-other-method') {
++      const pc = await post(h, `/v1/pickup-plans/${student}/change-requests`, IDS.userOakGuardianAverySynth, { schoolDate, toMethod: 'bus' });
++      must(pc, [200, 201], 'plan change request');
++      const cr = pc.json().changeRequest ?? pc.json();
++      if (cr.disposition === 'pending_school_review') must(await post(h, `/v1/pickup-plan-change-requests/${cr.changeRequestId}/decide`, ADM, { decision: 'approve', expectedVersion: cr.version ?? 1 }), [200], 'plan approve');
++      notes.push('plan=bus (product change request)');
++    }
++    let d = await dRow(h, sessionId, student);
++    if (route === 'revert') {
++      const abs = await post(h, `/v1/dismissals/${d.id}/mark-absent`, TEACH, { expectedVersion: d.version });
++      must(abs, [200], 'fixture mark-absent'); notes.push(`fixture mark-absent=${cm(abs)}`);
++      const v = abs.json()?.version;
++      if (typeof v !== 'number') throw new Error('fixture mark-absent response has no version');
++      d = { ...d, version: v };
++    }
++    const actor = route === 'revert' ? ADM : TEACH;
++
++    // Reference status: a lower-case write on a separate fresh row ("same status as the lower-case id").
++    const ctl = await lowerControl(route);
++    notes.push(`lower-case control=${ctl}`);
++
++    const problems: string[] = [];
++    for (const casing of ['upper', 'mixed'] as const) {
++      // fresh row per casing
++      const s2 = casing === 'upper' ? { sessionId, d } : await freshRow(route);
++      const sid = s2.sessionId; const row = s2.d;
++      const cased = casing === 'upper' ? row.id.toUpperCase() : mix(row.id);
++      const key = `a9-sqljs-${randomUUID()}`;
++      const b = route === 'revert' ? { expectedVersion: row.version, reasonCode: 'recorded_in_error' }
++        : route === 'dismiss-other-method' ? { expectedVersion: row.version, method: 'bus' } : { expectedVersion: row.version };
++      const first = await post(h, `/v1/dismissals/${cased}/${route}`, actor, b, key);
++      const recs = async () => h.db.all<{ target: string }>(`SELECT target FROM idempotency_record WHERE key = ?`, [key]);
++      const auditN = async () => count(h, `SELECT COUNT(*) AS n FROM audit_event WHERE entity_id = ?`, [row.id]);
++      const r1 = await recs();
++      const targets = r1.map((x) => String(x.target));
++      const lower = await post(h, `/v1/dismissals/${row.id}/${route}`, actor, b, key);
++      const r2 = await recs();
++      const a = await auditN();
++      notes.push(`${casing}-case=${cm(first)} idem_targets=[${targets.join('|')}] lower-case replay=${cm(lower)} idem_records=${r2.length} audit_rows=${a}`);
++      if (cm(first) !== ctl) problems.push(`${casing}-case ${cm(first)} differs from lower-case control ${ctl}`);
++      if (targets.length !== 1 || targets[0] !== row.id) problems.push(`${casing}-case idempotency_record.target not canonical lower-case`);
++      if (lower.statusCode !== first.statusCode || (lower.statusCode === 200 && JSON.stringify(lower.json()?.state) !== JSON.stringify(first.json()?.state))) problems.push(`${casing}-case lower-case repeat did not replay`);
++      if (r2.length !== 1) problems.push(`${casing}-case idempotency records=${r2.length}, expected 1`);
++      const expectedAudit = route === 'revert' ? 2 : 1;
++      if (a !== expectedAudit) problems.push(`${casing}-case audit rows=${a}, expected ${expectedAudit}`);
++    }
++    if (problems.length) return { id, outcome: 'failed', detail: `${problems.join('; ')}. ${notes.join('; ')}` };
++    return { id, outcome: 'passed', detail: notes.join('; ') };
++  } catch (e) {
++    return { id, outcome: 'failed', detail: `${(e as Error).message} (${notes.join('; ')})` };
++  }
++}
++
++async function freshRow(route: Route): Promise<{ sessionId: string; d: { id: string; state: string; version: number } }> {
++  const h = H!;
++  const { sessionId, schoolDate } = await startOakStandardSession(h, `a9-sqljs-${randomUUID().slice(0, 8)}`);
++  const student = route === 'dismiss-other-method' ? OAK.alice : J;
++  if (route === 'dismiss-other-method') {
++    const pc = await post(h, `/v1/pickup-plans/${student}/change-requests`, IDS.userOakGuardianAverySynth, { schoolDate, toMethod: 'bus' });
++    must(pc, [200, 201], 'plan change request');
++    const cr = pc.json().changeRequest ?? pc.json();
++    if (cr.disposition === 'pending_school_review') must(await post(h, `/v1/pickup-plan-change-requests/${cr.changeRequestId}/decide`, ADM, { decision: 'approve', expectedVersion: cr.version ?? 1 }), [200], 'plan approve');
++  }
++  let d = await dRow(h, sessionId, student);
++  if (route === 'revert') {
++    const abs = await post(h, `/v1/dismissals/${d.id}/mark-absent`, TEACH, { expectedVersion: d.version });
++    must(abs, [200], 'fixture mark-absent');
++    d = { ...d, version: Number(abs.json().version) };
++  }
++  return { sessionId, d };
++}
++
++/** Lower-case write on a separate fresh row: the reference status for "same status as the lower-case id". */
++async function lowerControl(route: Route): Promise<string> {
++  const { d } = await freshRow(route);
++  const actor = route === 'revert' ? ADM : TEACH;
++  const b = route === 'revert' ? { expectedVersion: d.version, reasonCode: 'recorded_in_error' }
++    : route === 'dismiss-other-method' ? { expectedVersion: d.version, method: 'bus' } : { expectedVersion: d.version };
++  return cm(await post(H!, `/v1/dismissals/${d.id}/${route}`, actor, b));
++}
++
++let H: Harness | undefined;
++
++async function main() {
++  const raw = (process.env.CLOUD_DB_DRIVER ?? '').trim().toLowerCase();
++  if (raw !== 'sqljs') {
++    console.error(`P2-131q sql.js pass: CLOUD_DB_DRIVER=sqljs must be set explicitly (got ${JSON.stringify(process.env.CLOUD_DB_DRIVER ?? '')}). Refused; no default, no fallback.`);
++    process.exit(2);
++  }
++  const ct = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', timeZoneName: 'short' }).format(new Date());
++  console.log(`P2-131q sql.js NF-30 pass (explicit, separately labelled; not the pg pass) | start ${ct}`);
++  H = await openHarness();
++  if (H.driver !== 'sqljs' || H.db.driver !== 'sqljs') {
++    console.error(`P2-131q sql.js pass: opened driver=${H.driver}/${H.db.driver}; sql.js required. Refused.`);
++    await closeHarness(H);
++    process.exit(2);
++  }
++  console.log(`[sql.js pass driver check] harness.driver=${H.driver} db.driver=${H.db.driver}`);
++  const results: CellResult[] = [];
++  try {
++    for (const r of ['mark-absent', 'dismiss-other-method', 'revert'] as Route[]) results.push(await runCell(H, r));
++  } finally {
++    await closeHarness(H);
++  }
++  for (const r of results) console.log(`  [${r.outcome}] ${r.id} — ${r.detail}`);
++  const passed = results.filter((r) => r.outcome === 'passed').length;
++  const failed = results.filter((r) => r.outcome === 'failed').length;
++  console.log(`SQLJS-PASS SUMMARY passed=${passed} failed=${failed} skipped=0 not-run=0 total=${results.length}`);
++  process.exit(failed ? 1 : 0);
++}
++main();
