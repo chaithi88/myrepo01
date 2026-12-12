@@ -94,7 +94,18 @@ paths:
         reports `0`; it is not the active roster size).
         A later car visit **binds** the provisioned row; an `absent` /
         `dismissed_other_method` row makes visit creation 409
-        `STUDENT_UNAVAILABLE`. Decision 15: one active session per school
+        `STUDENT_UNAVAILABLE`.
+        **P2-131a7 (version pin; QA P2-131q a6 ruling):** the bind is
+        `UPDATE student_dismissal SET visit_id = ?, version = version + 1`, so
+        a provisioned row that a car visit binds goes from `version` 1 to 2
+        (ADR-014 R2, design doc R2 "Car visit creation then binds"); only a row
+        with no provisioned row (inactive or later-enrolled student) is
+        inserted at `version` 1. Every later dismissal transition therefore
+        takes `expectedVersion` from the latest response or read of that row
+        (`DismissalRow.version`), never from a literal. Start provisioning
+        itself writes **no** `dismissal_session.version` change beyond the one
+        guarded start increment (draft or ready `version` n to n + 1);
+        provisioning bumps neither the session nor any other aggregate. Decision 15: one active session per school
         date, so provisioning happens at most once per date; reopen never
         re-provisions.
 
@@ -207,6 +218,35 @@ paths:
           `reasonForRemainingOpen`, and `nextFollowUp`. Otherwise 409
           `ACKNOWLEDGEMENT_INCOMPLETE`.
 
+        **P2-131a7 close error precedence (pinned; fail closed; as built in
+        cloud-api `closeSessionInTransaction`).** The first failing step wins;
+        a refused close writes nothing. The four preconditions above are
+        evaluated in exactly the order listed:
+        1. Role (`ROLE_DENIED`), then request-body validation (`VALIDATION`
+           422, `VERSION_REQUIRED` 409), as built before the session lookup.
+        2. `SESSION_NOT_FOUND` 404, `STALE_VERSION`, `ALREADY_CLOSED`,
+           `INVALID_STATE` (session status).
+        3. `DISPOSITION_INCOMPLETE`: every `student_dismissal` row of the
+           session must be terminal. The whole remaining list is returned in
+           `details` (RG-016 PRD-009.2). Because session start provisions one
+           `expected` row per active student (ADR-014 R2), every student
+           active at start is a row, so a close attempted before each row has a
+           disposition **always** returns this code first; it cannot be
+           bypassed by having no case or no visit.
+        4. `HELD_STAFF_REQUIRED`: only after step 3 passes.
+        5. `RECONCILIATION_INCOMPLETE`: only after step 4 passes.
+        6. `ACKNOWLEDGEMENT_INCOMPLETE` (case owner, then one acknowledgement
+           per unresolved case): only after step 5 passes, last.
+        Justification: dispositions are the roster and must be complete before
+        any narrower check is meaningful (a named-staff or visit check on an
+        undecided roster would hide who is still unaccounted for);
+        acknowledgement is a human step about cases that remain open after
+        everything else is settled. Clients and test fixtures that need to
+        reach step 4, 5 or 6 must first record a disposition for every
+        provisioned row (for example `mark-absent`, `dismiss-other-method`,
+        `hold`, `retain`, or a completed handoff). This precedence is a pin of
+        the as-built order, not a change to any code, role or precondition.
+
         **Acknowledgement effects (always):** recording an acknowledgement
         does **not** clear a hold, resolve the case, or mark a student
         collected. The server stamps `acknowledgingActorId` and
@@ -277,6 +317,9 @@ paths:
             listing every remaining student). Every other 409 code uses the plain
             `ErrorBody`, unchanged. `HELD_STAFF_REQUIRED` is unchanged and is
             evaluated only after completeness passes (no non-terminal dismissal left).
+            **P2-131a7:** the full order is `DISPOSITION_INCOMPLETE`, then
+            `HELD_STAFF_REQUIRED`, then `RECONCILIATION_INCOMPLETE`, then
+            `ACKNOWLEDGEMENT_INCOMPLETE` (see the route description).
 
             **P2-131a3 (additive):** `RECONCILIATION_INCOMPLETE` may carry optional
             `details` (`ReconciliationIncompleteError`): every remaining visit and
@@ -8173,6 +8216,17 @@ components:
           format: uuid
           nullable: true
           description: P2-041b. Named responsible staff, or null when not named.
+        otherMethod:
+          type: string
+          enum: [null]
+          nullable: true
+          description: |
+            P2-131a7 (additive; QA P2-131q a6 ruling 2b). cloud-api serializes
+            every dismissal response through one DTO that always carries
+            `otherMethod` (the `DismissalRow` key added by P2-131a). A held row
+            is never `dismissed_other_method`, so the value here is always
+            null (or the key is absent). `bus` / `walker` is invalid on a held
+            row. Read-only; grants nothing.
     RetainDismissalRequest:
       type: object
       additionalProperties: false

@@ -374,6 +374,7 @@ Exact guard changes:
 ### 13.2 QA / Security delta
 
 1. Each route in the table in design §15: a visit in `cancelled`, `exited` or `pickup_resolved` returns 409 `INVALID_TRANSITION` and writes nothing (no reservation, commit, verification, `visit_party`, audit). Check order: after not-found/scope, before student-level refusals (`VISIT_MISMATCH`, `STUDENT_UNAVAILABLE`, party eligibility).
+1a. **Explicit route list (P2-131a7 amendment; includes `confirmGuardianArrival`, which an earlier QA message omitted):** `reserveVisitRelease`, `commitReservation`, `reserveDelegationRelease`, `commitDelegationConsumption`, `recordDriverVerification`, `validateQrPresentation`, **`confirmGuardianArrival`**, `guardianTakeover`, `authorizeHandoff`, `confirmPhysicalHandoff` — each × `cancelled` / `exited` / `pickup_resolved` (30 cells). Design §15 table :449 already contracts `confirmGuardianArrival`.
 2. QR validate: 409 `ErrorBody` `INVALID_TRANSITION`, not 200 `valid:false` `WRONG_SCOPE`; no idempotency record.
 3. Revert with a `checkpoint_confirm` (or any) `visit_party` on a cancelled visit for that student and school date: 409 `INVALID_STATE` / `visit_party_on_cancelled_visit`. A live-visit QR party still yields `qr_presentation_validated` only. Both codes when a QR party is on a cancelled visit.
 4. Probe **C2W-STALE-PARTY** (test V) must flip to **PASS**. Do not treat a 409 on reserve after this sequence as a client defect. Keep C-VC1 dynamic checks (test S). Architect did not edit the Security probe or plan.
@@ -382,3 +383,78 @@ Exact guard changes:
 ### OPEN remaining after this wave
 
 Q4 / PRD-009.1, Q-VC1, Q-VC2 / Q-A1, Q-LBL1, Q-A2/Q-C4, Q-A3, **Q-A15** (unchanged breadth; `visit_party_on_cancelled_visit` is additive), Q-C10. Untouched: audit retention, custody, offline, old Q1/Q2/Q4, QR bypass, delegate-without-QR, SEC-004, RG-016, edge parity (Q-A9).
+
+## 14. P2-131a7 — QA P2-131q a6 regressions (official3 133/1/5/4, canonical 109/12) (Sat 2026-12-12, 12:10 AM CST)
+
+**Authority:** Coordinator. Evidence read only: `evidence/test-runs/2026-12-03-P2-131q-a6/` (QA run on `b759c2ba`). Branch `task/P2-131a7-qa-a6-rulings` from main `730f537c`; not merged; not pushed. Contracts, ADR notes and this handoff only. Services, apps, domain, migrations, tests and docs/security were read, not edited. Times are America/Chicago (CST).
+
+**Range check.** `b759c2ba` **is an ancestor** of `730f537c` (3 commits: `2ea355a4`, `9eb0e053`, `730f537c`). `git diff b759c2ba 730f537c -- services packages apps database` is **empty**: the range adds only QA cases (`tests/acceptance/p2-131q/`) and evidence. The runtime that QA ran is the runtime on main today, so the failures below reproduce on `730f537c`. Backend `task/P2-131c3-nf33-nf30-nf31` sits at `730f537c` (no commits yet); its NF-33 guard is not on main.
+
+### 14.1 Ruling 1 — close error precedence: `DISPOSITION_INCOMPLETE` first is **correct and intended**
+
+Cited text (file:line at `730f537c`; line numbers shift in this branch by the new OpenAPI text):
+- ADR-014 R2: `docs/architecture/DECISIONS.md:255` (roster provisioning at session start, one `expected` row per active student).
+- Design R2 consequence (a) and **(d)**: `P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md:63` — "Close now sees the whole roster … intended"; "(d) Existing tests that close a session with unvisited seeded students will see `DISPOSITION_INCOMPLETE` once provisioning lands; **Backend updates fixtures, not the rule**."
+- Design §0 (verified at `ba009a1a`), close row: `…BATCH_CLOSE.md:28` (disposition → held staff → reconciliation → case owner + ack, in that order).
+- OpenAPI `closeSession` preconditions (`openapi.yaml:184-208`) listed in the order disposition, held staff, reconciliation, acknowledgement; `:187` "Otherwise 409 `DISPOSITION_INCOMPLETE`"; `:279` "`HELD_STAFF_REQUIRED` … evaluated only after completeness passes".
+- Spec: `RG016_SESSION_CLOSE_AND_RESOLUTIONS.md:31-34` (same four preconditions, same order).
+- As built: `services/cloud-api/src/services/sessionService.ts:473-640` (disposition :543, held staff :553-570, reconciliation :579, cases/ack :589-640) (`closeSessionInTransaction`).
+
+**The contract had not pinned the order between the four preconditions** beyond "held staff only after completeness". **Pinned now (fail closed, no behaviour change)** in the `closeSession` description (`P2-131a7 close error precedence`) and the 409 description. Full close order, first failing step wins, a refusal writes nothing:
+1. `ROLE_DENIED` 403 (school_admin only), then body validation (`VALIDATION` 422; `VERSION_REQUIRED` 409) — as built before the session lookup.
+2. `SESSION_NOT_FOUND` 404, `STALE_VERSION` 409, `ALREADY_CLOSED` 409, `INVALID_STATE` 409.
+3. `DISPOSITION_INCOMPLETE` 409 (any non-terminal `student_dismissal`; full `details.remainingStudents`).
+4. `HELD_STAFF_REQUIRED` 409.
+5. `RECONCILIATION_INCOMPLETE` 409.
+6. `ACKNOWLEDGEMENT_INCOMPLETE` 409 (case owner, then one acknowledgement per unresolved case); a duplicate acknowledgement is `VALIDATION` 422 as built.
+
+Justification: the roster must be accounted for before any narrower check means anything; acknowledgement is a human step about cases left open after the board is settled. This is the as-built order, so **no Backend change**.
+
+**Verdict: QA fixture moves. Contract pinned (docs only). Code does not move.**
+
+Failure map (QA run): closure-matrix 1a-1f, 2/3, the two P2-045 PG cases, p2048b B-close "unowned open case" and official3 J4.11 all reach step 3 first because the provisioned rows are still `expected`. Each oracle was written for a roster of only the visited students.
+
+### 14.2 Ruling 2a — canonical T01 `VERSION_CONFLICT` (expectedVersion 2, aggregate 3): **stale fixture**
+
+- Start provisioning does **not** bump the session version beyond the one guarded start increment: `startSession` writes `version = n + 1` once (`sessionService.ts:118-190`); `provisionExpectedDismissals` only INSERTs dismissal rows (`rosterProvisioning.ts`). `session.started` `afterState.version` is that single value; `rosterRowsProvisioned` is the count of rows inserted by this invocation (OpenAPI start description, Q-A7). Contract and code agree.
+- The 409 is on the **dismissal** aggregate (`t01-standard-single-child.test.ts:119-121`, `acknowledge-staging` with `expectedVersion: 2`). With provisioning, the row is `version 1` at start; the car visit **binds** it (`visitService.ts:584` `version = version + 1` → 2, ADR-014 R2, design :60, design §8 acceptance 1 :279); stage → `staging_requested` = 3. Before ADR-014 the visit INSERT made the row `version 1`, stage made 2. The test hardcodes the old chain (`expectedVersion: 2` for ack, 3 for ready).
+- The contract described the bind but not its version effect. **Pinned now** in the `startSession` description: bind is `version + 1` (1 → 2); later transitions take `expectedVersion` from the latest response or read.
+
+**Verdict: stale fixture (QA). Contract text clarified (docs only). No code change.**
+
+### 14.3 Ruling 2b — p2048b `data must NOT have additional properties` (e1, line 1078): **contract gap, contract moves**
+
+- Closed schema: `HoldDismissalResponse` (`additionalProperties: false`), checked at `p2048b-api.test.ts:1078` (`schemaErrors('HoldDismissalResponse', holdResp.body)`).
+- Extra field: **`otherMethod`**. cloud-api `dismissalService.toDto` (:186-209) is the single DTO for every dismissal response (hold, mark-absent, dismiss-other-method, revert, list) and always emits `otherMethod` (`null` unless `dismissed_other_method` with `bus|walker`). P2-131a added `otherMethod` to `DismissalRow` ("null or absent on every other row"), whose `allOf` already forbids a method on a non-`dismissed_other_method` row, but I did not add it to the older closed `HoldDismissalResponse`. That is my omission, not a Backend defect: emitting `null` is within the `DismissalRow` contract.
+- **Amended:** `HoldDismissalResponse.otherMethod` optional, `null` only (`enum: [null]`, nullable); `bus` / `walker` stays invalid on a held row. Fixtures: `hold-dismissal.other-method-null.response.json` (valid), `hold-dismissal.other-method-bus.invalid.json` (rejected). Existing hold fixtures without the key still validate.
+- Other closed dismissal-shaped responses were checked: `ReturnToClassResponse` does not carry the row; the other row-bearing routes use `DismissalRow`. No other schema is affected.
+
+**Verdict: contract moves (additive). No Backend change. QA: no fixture change; p2048b e1 passes once the branch merges and QA re-reads the contract.**
+
+### 14.4 Ruling 3 — `confirmGuardianArrival` is in scope for NF-33 (INV-TERMINAL-VISIT-NO-AUTH)
+
+Design §15 table (`…BATCH_CLOSE.md:449`): `POST /visits/{visitId}/guardian-arrival` / `confirmGuardianArrival` → 409 `INVALID_TRANSITION`, "already contracted (as-built `TERMINAL_VISIT_STATES`); P2-131a6 pins the check-order position and the invariant". My a6 message to QA omitted it by mistake; QA correctly followed design §15 and its three cells passed. Handoff §13.2 now lists the ten routes explicitly (below).
+
+### 14.5 Backend delta
+
+**None.** No contract change here requires a code change: close order is as built, start provisioning does not bump the session, the dismissal bind bump is as built, and `toDto` emitting `otherMethod: null` is now contract-legal. Do not drop `otherMethod` from the DTO and do not reorder the close checks. (Separate, unchanged: the NF-33 guard on `task/P2-131c3-nf33-nf30-nf31` is still owed per handoff §13.1; that is the real cause of the NF-33 failures in the same QA run, not a regression.)
+
+### 14.6 QA delta (tests are QA-owned; not edited here)
+
+1. **Close order (J4.11, closure-matrix 1a-1f and 2/3, P2-045 PG named-held cases, p2048b B-close).** Before the case under test, **settle the provisioned roster** so close can reach step 4-6: record a disposition on every `expected` row (`mark-absent` or `dismiss-other-method` by classroom_staff / school_admin; `hold` with named staff for a held case; a handed-over row where a handoff is part of the case). Rows bound to a queued visit: `mark-absent` keeps the binding (design §10.2); step 5 needs each visit `exited`/`cancelled` and each batch `closed` (existing routes). Then the original oracles run unchanged: `HELD_STAFF_REQUIRED` (a held row without staff, every other row terminal), `RECONCILIATION_INCOMPLETE` (queued visit, all rows terminal), `ACKNOWLEDGEMENT_INCOMPLETE` (unresolved case, no ack or no owner, rows terminal and visits reconciled). Do not weaken any expected code.
+2. **Add a separate case** `DISPOSITION_INCOMPLETE`: freshly started session with provisioned `expected` rows and a valid ack list → 409 `DISPOSITION_INCOMPLETE` with `details.remainingCount` equal to the `expected` rows and `remainingStudents[].state = expected`; session status and version unchanged; no closure report. Add one **precedence** case: one held row without staff plus one still `expected` row → `DISPOSITION_INCOMPLETE` (not `HELD_STAFF_REQUIRED`) — this is the old 1a oracle, now on the pinned order. J4.12-J4.15 become runnable again once J4.11's roster is settled (they need a real 200 close).
+3. **T01 and any test hardcoding dismissal versions:** read `expectedVersion` from the latest response (`stage.json().dismissals[0].version`, then each transition response), not literals 2 and 3. The earlier `premature confirm-physical-handoff` call with `expectedVersion: 2` is now vacuous (it fails on version, not on state); use the real version so INV-06 still tests the state refusal.
+4. **p2048b e1:** no change.
+5. Handoff §13.2 NF-33 list: `confirmGuardianArrival` in scope (see below). Counts: after items 1-3, official3 and canonical should recover to the pre-a6 baselines (138/0/5/0 and 121/0/0/0) apart from the NF-33 cells that wait on the Backend guard.
+
+### 14.7 Handoff §13.2 amendment: explicit NF-33 route list (QA / Security)
+
+Terminal-visit refusal (409 `INVALID_TRANSITION`, zero writes) applies to **all ten**: `reserveVisitRelease`, `commitReservation`, `reserveDelegationRelease`, `commitDelegationConsumption`, `recordDriverVerification`, `validateQrPresentation` (409, not 200 `WRONG_SCOPE`), **`confirmGuardianArrival`**, `guardianTakeover`, `authorizeHandoff`, `confirmPhysicalHandoff`, each × `cancelled`, `exited`, `pickup_resolved` (30 cells).
+
+### 14.8 Files (this branch)
+
+`packages/contracts/openapi/openapi.yaml` (close precedence, start bind-version pin, `HoldDismissalResponse.otherMethod`), two `fixtures/responses/hold-dismissal.other-method-*`, `scripts/validate-schemas.mjs` (block "P2-131a7"), `docs/architecture/DECISIONS.md` (P2-131a7 notes), this section and the explicit route list added to §13.2 (item 1a).
+
+### OPEN remaining after this wave
+
+No new product-policy question. Unchanged: Q4 / PRD-009.1, Q-VC1, Q-VC2 / Q-A1 (a held batch still cannot close the session), Q-LBL1, Q-A2/Q-C4, Q-A3, Q-A15, Q-C10.
