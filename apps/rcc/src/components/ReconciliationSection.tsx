@@ -10,6 +10,7 @@ import {
   planBatchBeginClearing,
   planBatchClose,
   planVisitExit,
+  orderedCloseBlockers,
   summarizeReconciliation,
 } from '../lib/reconciliation.js';
 import {
@@ -92,6 +93,8 @@ export function ReconciliationSection(props: {
   onDiscardBatch?: (request: BatchDiscardRequest) => void;
   /** Structured RECONCILIATION_INCOMPLETE details from the last refused close (session or batch). */
   reconDetails?: ReconDetails | null;
+  /** Unresolved exception cases (each needs an owner and one acknowledgement at close; checked last). */
+  unresolvedCaseCount?: number;
 }) {
   const { visits, batches, dismissals } = props.snapshot;
   const summary = summarizeReconciliation({ visits, batches, dismissals });
@@ -107,6 +110,7 @@ export function ReconciliationSection(props: {
   const [revertReason, setRevertReason] = useState<Record<string, string>>({});
   const [cancelReason, setCancelReason] = useState<Record<string, string>>({});
   const d = summary.dispositions;
+  const closeOrder = orderedCloseBlockers(summary, props.unresolvedCaseCount ?? 0);
 
   function recordControls(row: DismissalDto) {
     const reason = recordReason[row.dismissalId] ?? '';
@@ -210,7 +214,7 @@ export function ReconciliationSection(props: {
   }
 
   function cancelControls(v: VisitDto) {
-    const reason = cancelReason[v.visitId] ?? suggestCancelReason(v, dismissals) ?? '';
+    const reason = cancelReason[v.visitId] ?? suggestCancelReason(v, dismissals, batches) ?? '';
     const p = planVisitCancel({ roles: props.roles, sessionStatus: props.sessionStatus, visit: v, batches, dismissals, reasonCode: reason || null, offline: props.offline });
     return (
       <span data-testid={`visit-cancel-controls-${v.visitId}`}>
@@ -305,6 +309,15 @@ export function ReconciliationSection(props: {
           ? 'Nothing in the loaded snapshot blocks session close. The school admin closes the session; the server decides.'
           : 'Session close would be refused until the items below are done.'}
       </p>
+
+      <h5>What stops close, in the server's order</h5>
+      <ol data-testid="recon-close-order">
+        {closeOrder.map((b) => (
+          <li key={b.code} data-close-step={b.code} data-close-blocking={b.blocking ? 'yes' : 'no'}>
+            {b.code}: {b.words}
+          </li>
+        ))}
+      </ol>
 
       <h5>Students</h5>
       <ul data-testid="recon-students">
@@ -461,7 +474,13 @@ export function ReconciliationSection(props: {
                   ) : null}
                 </span>
               ) : null}
-              {showDiscard && b.state !== 'exit_authorized' && b.state !== 'clearing' ? discardControls(b) : null}
+              {showDiscard && b.state === 'held' ? (
+                <span className="prereq" data-testid={`batch-held-block-${b.batchId}`}>
+                  {' '}
+                  hold_resolution_required: {RECON_BLOCKING_WORDS.hold_resolution_required}.
+                </span>
+              ) : null}
+              {showDiscard && b.state !== 'exit_authorized' && b.state !== 'clearing' && b.state !== 'held' ? discardControls(b) : null}
             </li>
           );
         })}

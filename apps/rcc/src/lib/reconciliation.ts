@@ -241,6 +241,50 @@ export type ReconciliationSummary = {
   looksReconciled: boolean;
 };
 
+/**
+ * Session close error precedence (P2-131a7 pin at d07af09b; cloud-api closeSessionInTransaction).
+ * The first failing step wins; a refused close writes nothing. Order, after role / body validation and
+ * the session lookup (SESSION_NOT_FOUND, STALE_VERSION, ALREADY_CLOSED, INVALID_STATE):
+ *   1 DISPOSITION_INCOMPLETE  2 HELD_STAFF_REQUIRED  3 RECONCILIATION_INCOMPLETE  4 ACKNOWLEDGEMENT_INCOMPLETE
+ * Acknowledgement is last; it never hides an earlier step.
+ */
+export const CLOSE_PRECEDENCE = [
+  'DISPOSITION_INCOMPLETE',
+  'HELD_STAFF_REQUIRED',
+  'RECONCILIATION_INCOMPLETE',
+  'ACKNOWLEDGEMENT_INCOMPLETE',
+] as const;
+export type CloseStep = (typeof CLOSE_PRECEDENCE)[number];
+
+const CLOSE_STEP_WORDS: Record<CloseStep, string> = {
+  DISPOSITION_INCOMPLETE: 'every student row needs a terminal disposition (handed over, absent, bus, walker, retained, or held)',
+  HELD_STAFF_REQUIRED: 'every held student needs named responsible staff (checked only after dispositions are complete)',
+  RECONCILIATION_INCOMPLETE: 'every visit must be exited or cancelled and every batch closed (checked only after the steps above)',
+  ACKNOWLEDGEMENT_INCOMPLETE:
+    'every unresolved case needs a named owner and one acknowledgement (checked last, only after the steps above)',
+};
+
+export type CloseOrderItem = { code: CloseStep; words: string; blocking: boolean; count: number };
+
+/** The four close checks in the server's order, each marked from the loaded snapshot (server decides). */
+export function orderedCloseBlockers(
+  summary: Pick<ReconciliationSummary, 'needingDisposition' | 'heldWithoutStaff' | 'openVisits' | 'openBatches'>,
+  unresolvedCaseCount = 0,
+): CloseOrderItem[] {
+  const counts: Record<CloseStep, number> = {
+    DISPOSITION_INCOMPLETE: summary.needingDisposition.length,
+    HELD_STAFF_REQUIRED: summary.heldWithoutStaff.length,
+    RECONCILIATION_INCOMPLETE: summary.openVisits.length + summary.openBatches.length,
+    ACKNOWLEDGEMENT_INCOMPLETE: unresolvedCaseCount,
+  };
+  return CLOSE_PRECEDENCE.map((code) => ({ code, words: CLOSE_STEP_WORDS[code], blocking: counts[code] > 0, count: counts[code] }));
+}
+
+/** The earliest step the loaded snapshot says would fail, or null. Later steps never mask it. */
+export function firstCloseBlocker(items: readonly CloseOrderItem[]): CloseOrderItem | null {
+  return items.find((i) => i.blocking) ?? null;
+}
+
 export function summarizeReconciliation(input: {
   visits: readonly VisitDto[];
   batches: readonly BatchDto[];

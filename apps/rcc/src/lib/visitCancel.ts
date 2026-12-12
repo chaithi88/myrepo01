@@ -6,8 +6,9 @@
  * pickup authority. These plans explain the control and pre-list the blockers visible in the session
  * snapshot; reservations are not visible to the RCC, so the server's details.blockers are authoritative.
  *
- * Architect §10.3 item 4 (Q-A1 / Q-VC2 fail closed): the RCC does not offer cancel or discard as a way
- * out of a held batch, and never offers cancel for a visit with a held student.
+ * Held batch (P2-131a5, contract at d07af09b; Q-A1 / Q-VC2 fail closed): a held batch is NOT a discard
+ * source (409 INVALID_TRANSITION), and cancel of a member visit is refused with 409 INVALID_STATE and the
+ * batch-level blocker `batch_held`. The RCC mirrors both and offers neither as a way out of a held batch.
  */
 import type { BatchDiscardBody, BatchDto, DismissalDto, VisitCancelBody, VisitCancelReasonCode, VisitDto } from '../api/types.js';
 import { hasAnyRole } from './rccRoles.js';
@@ -21,7 +22,7 @@ export const VISIT_CANCEL_PATH = '/v1/visits/{visitId}/cancel';
 export const BATCH_DISCARD_PATH = '/v1/batches/{batchId}/discard';
 
 export const VISIT_CANCEL_SOURCE_STATES: readonly string[] = ['detected', 'needs_resolution', 'queued', 'assigned_to_batch', 'loading'];
-export const BATCH_DISCARD_SOURCE_STATES: readonly string[] = ['forming', 'locked', 'staging', 'loading', 'release_ready', 'held'];
+export const BATCH_DISCARD_SOURCE_STATES: readonly string[] = ['forming', 'locked', 'staging', 'loading', 'release_ready'];
 
 export const VISIT_CANCEL_REASON_CODES: readonly VisitCancelReasonCode[] = ['all_students_non_car', 'false_detection'];
 export const VISIT_CANCEL_REASON_WORDS: Record<VisitCancelReasonCode, string> = {
@@ -66,6 +67,13 @@ export function cancelBoundDismissals(visit: VisitDto, dismissals: readonly Dism
   return dismissals.filter((d) => d.visitId === visit.visitId || ids.has(d.studentId));
 }
 
+const REASON_INDEPENDENT_BLOCKERS: readonly string[] = [
+  'student_held',
+  'batch_held',
+  'physical_handoff_recorded',
+  'release_committed',
+  'staging_in_progress',
+];
 const STAGING_STATES = ['staging_requested', 'staging_acknowledged', 'ready_for_pickup'];
 const NON_CAR_STATES = ['absent', 'dismissed_other_method'];
 
@@ -74,6 +82,7 @@ export function snapshotCancelBlockers(
   visit: VisitDto,
   dismissals: readonly DismissalDto[],
   reasonCode: VisitCancelReasonCode,
+  batches: readonly BatchDto[] = [],
 ): Blocker[] {
   const bound = cancelBoundDismissals(visit, dismissals);
   const out: Blocker[] = [];
@@ -86,14 +95,19 @@ export function snapshotCancelBlockers(
     if (reasonCode === 'all_students_non_car' && !NON_CAR_STATES.includes(d.state)) add('student_not_non_car', d);
     if (reasonCode === 'false_detection' && d.state !== 'expected') add('student_not_expected', d);
   }
+  if (batchOfVisit(visit.visitId, batches)?.state === 'held') add('batch_held');
   if (reasonCode === 'false_detection' && visit.disassociated !== true) add('not_disassociated');
   const order = (c: string) => (VISIT_CANCEL_BLOCKER_CODES as readonly string[]).indexOf(c);
   return out.sort((a, b) => order(a.code) - order(b.code) || (a.studentId ?? '').localeCompare(b.studentId ?? ''));
 }
 
 /** Reason the server would accept given the snapshot, or null when neither applies (Q-VC1: fail closed). */
-export function suggestCancelReason(visit: VisitDto, dismissals: readonly DismissalDto[]): VisitCancelReasonCode | null {
-  for (const r of VISIT_CANCEL_REASON_CODES) if (snapshotCancelBlockers(visit, dismissals, r).length === 0 && (r !== 'all_students_non_car' || cancelBoundDismissals(visit, dismissals).length > 0)) return r;
+export function suggestCancelReason(
+  visit: VisitDto,
+  dismissals: readonly DismissalDto[],
+  batches: readonly BatchDto[] = [],
+): VisitCancelReasonCode | null {
+  for (const r of VISIT_CANCEL_REASON_CODES) if (snapshotCancelBlockers(visit, dismissals, r, batches).length === 0 && (r !== 'all_students_non_car' || cancelBoundDismissals(visit, dismissals).length > 0)) return r;
   return null;
 }
 
@@ -115,15 +129,18 @@ export function planVisitCancel(input: {
   const v = input.visit;
   if (v.state === 'pickup_resolved') return block('INVALID_TRANSITION', 'A pickup-resolved visit is not cancellable; exit it instead.');
   if (!VISIT_CANCEL_SOURCE_STATES.includes(v.state)) return block('INVALID_TRANSITION', `The visit is ${v.state}; it cannot be cancelled.`);
-  const batch = batchOfVisit(v.visitId, input.batches);
-  if (batch?.state === 'held') {
-    return block('NOT_OFFERED', 'The visit is in a held batch. Cancel is not offered as a way out of a held batch (Q-A1, fail closed); the hold must be resolved.');
+  if (!isVisitCancelReasonCode(input.reasonCode)) {
+    // Reason-independent blockers (held student / batch, handoff, release, staging) are shown first.
+    const always = snapshotCancelBlockers(v, input.dismissals, 'all_students_non_car', input.batches).filter((b) =>
+      REASON_INDEPENDENT_BLOCKERS.includes(b.code),
+    );
+    if (always.length > 0) return block('INVALID_STATE', 'The visit cannot be cancelled.', always);
+    return block('VALIDATION', 'Pick a cancel reason from the list.');
   }
-  if (!isVisitCancelReasonCode(input.reasonCode)) return block('VALIDATION', 'Pick a cancel reason from the list.');
   if (input.reasonCode === 'all_students_non_car' && cancelBoundDismissals(v, input.dismissals).length === 0) {
     return block('INVALID_STATE', 'student_not_non_car: the visit has no bound student (all_students_non_car needs at least one).');
   }
-  const blockers = snapshotCancelBlockers(v, input.dismissals, input.reasonCode);
+  const blockers = snapshotCancelBlockers(v, input.dismissals, input.reasonCode, input.batches);
   if (blockers.length > 0) return block('INVALID_STATE', 'The visit cannot be cancelled.', blockers);
   if (!versionOk(v.version)) return block('VERSION_REQUIRED', 'The visit has no server version. Refresh.');
   return {
@@ -148,11 +165,14 @@ export function planBatchDiscard(input: {
   const s = sessionBlock(input.sessionStatus);
   if (s) return s;
   const b = input.batch;
-  if (b.state === 'held') {
-    return block('NOT_OFFERED', 'The batch is held. Discard is not offered as a way out of a held batch (Q-A1, fail closed); the hold must be resolved.');
-  }
   if (!BATCH_DISCARD_SOURCE_STATES.includes(b.state)) {
-    return block('INVALID_TRANSITION', `The batch is ${b.state}; ${b.state === 'closed' ? 'it is already closed' : 'use begin clearing and close instead'}.`);
+    const why =
+      b.state === 'held'
+        ? 'it is held; a held batch has no terminal path (Q-A1) and the hold must be resolved first'
+        : b.state === 'closed'
+          ? 'it is already closed'
+          : 'use begin clearing and close instead';
+    return block('INVALID_TRANSITION', `The batch is ${b.state}; ${why}.`);
   }
   const live = (b.visitIds ?? []).filter((id) => input.visits.find((v) => v.visitId === id)?.state !== 'cancelled');
   if (live.length > 0) {

@@ -31,6 +31,7 @@ import {
   type VisitExitRequest,
 } from './ReconciliationSection.js';
 import type { ReconDetails } from '../lib/reconBlockers.js';
+import { firstCloseBlocker, orderedCloseBlockers, summarizeReconciliation } from '../lib/reconciliation.js';
 
 export interface SessionCloseRequest {
   sessionId: string;
@@ -96,7 +97,16 @@ export function SessionClosePanel(props: {
   const [reopenOther, setReopenOther] = useState('');
   const isAdmin = props.roles.includes('school_admin');
 
+  const closeSteps = props.recon
+    ? orderedCloseBlockers(summarizeReconciliation(props.recon), unresolved.length)
+    : [];
+  const earliest = firstCloseBlocker(closeSteps);
+  const earlierBlocker =
+    earliest && earliest.code !== 'ACKNOWLEDGEMENT_INCOMPLETE'
+      ? { code: earliest.code, words: `${earliest.count} item(s): ${earliest.words}` }
+      : null;
   const closePlan = planSessionClose({
+    earlierBlocker,
     roles: props.roles,
     sessionId: session?.sessionId ?? null,
     sessionStatus: session?.status ?? null,
@@ -187,6 +197,7 @@ export function SessionClosePanel(props: {
       ) : null}
       {props.recon ? (
         <ReconciliationSection
+          unresolvedCaseCount={unresolved.length}
           roles={props.roles}
           sessionStatus={session?.status ?? null}
           snapshot={props.recon}

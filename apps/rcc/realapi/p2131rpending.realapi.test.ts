@@ -552,12 +552,17 @@ describe('P2-131r (C) provisioning, absent / bus / walker rows, STUDENT_UNAVAILA
     const bob = await rowOf(sid, IDS.studentBob);
     const riley = await rowOf(sid, IDS.studentRiley);
 
-    // rcc_operator and school_admin may not record (Q1 fail-closed default): the RCC renders no control.
-    for (const [who, c] of [['rcc_operator', rcc], ['school_admin', admin]] as const) {
-      const denied = await apiError(c.markDismissalAbsent(alice.dismissalId, { expectedVersion: alice.version }, key('ma')));
-      expect([denied.status, denied.code], who).toEqual([403, 'ROLE_DENIED']);
-      const denied2 = await apiError(c.dismissOtherMethod(bob.dismissalId, { expectedVersion: bob.version, method: 'bus' }, key('dm')));
-      expect([denied2.status, denied2.code], who).toEqual([403, 'ROLE_DENIED']);
+    // rcc_operator may not record (contract: 403 ROLE_DENIED). Q1 (approved; P2-131a4, main d3c97391) lets
+    // school_admin record, but only with a closed reasonCode: without one the server answers 422 VALIDATION.
+    {
+      const denied = await apiError(rcc.markDismissalAbsent(alice.dismissalId, { expectedVersion: alice.version }, key('ma')));
+      expect([denied.status, denied.code], 'rcc_operator').toEqual([403, 'ROLE_DENIED']);
+      const denied2 = await apiError(rcc.dismissOtherMethod(bob.dismissalId, { expectedVersion: bob.version, method: 'bus' }, key('dm')));
+      expect([denied2.status, denied2.code], 'rcc_operator').toEqual([403, 'ROLE_DENIED']);
+      const noReason = await apiError(admin.markDismissalAbsent(alice.dismissalId, { expectedVersion: alice.version }, key('ma')));
+      expect([noReason.status, noReason.code], 'school_admin without reasonCode').toEqual([422, 'VALIDATION']);
+      const noReason2 = await apiError(admin.dismissOtherMethod(bob.dismissalId, { expectedVersion: bob.version, method: 'bus' }, key('dm')));
+      expect([noReason2.status, noReason2.code], 'school_admin without reasonCode').toEqual([422, 'VALIDATION']);
     }
 
     const ka = key('mark-absent');

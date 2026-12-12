@@ -38,7 +38,7 @@ import {
   reconDetailsFromError,
 } from '../src/lib/reconBlockers.js';
 import { unusedSchoolDate } from './unusedSchoolDate.js';
-import { replaceDismissalRow } from './rosterSetup.js';
+import { replaceDismissalRow, settleProvisionedRoster } from './rosterSetup.js';
 
 const db = await openCloudDb({ filePath: null, seed: seedSyntheticFixture });
 const app = await buildApp(db);
@@ -410,5 +410,37 @@ describe('P2-131r (BD) batch discard — hard assertions against the live server
     const b3 = await insertBatch(sid, 'exit_authorized', []);
     const it3 = await apiError(rcc.discardBatch(b3, { expectedVersion: 1 }, key('discard')));
     expect([it3.status, it3.code]).toEqual([409, 'INVALID_TRANSITION']);
+  });
+  it('held batch (P2-131a5): discard is INVALID_TRANSITION; member cancel is INVALID_STATE with batch_held; session close lists hold_resolution_required; the RCC plans agree', async () => {
+    const sid = await startedSession();
+    const vid = await insertVisit(sid, 'loading', [IDS.studentAlice]);
+    await setDismissal(sid, IDS.studentAlice, 'absent', vid);
+    const bid = await insertBatch(sid, 'held', [vid]);
+    const snap = await snapshot(sid);
+    const batch = snap.batches.find((b) => b.batchId === bid)!;
+    // RCC plans refuse locally with the same codes the server returns.
+    expect(planBatchDiscard({ roles: RCC_ROLES, sessionStatus: snap.session.status, batch, visits: snap.visits }).code).toBe('INVALID_TRANSITION');
+    const visit = snap.visits.find((v) => v.visitId === vid)!;
+    const plan = planVisitCancel({ roles: RCC_ROLES, sessionStatus: snap.session.status, visit, batches: snap.batches, dismissals: snap.dismissals, reasonCode: 'all_students_non_car' });
+    expect(plan.send).toBe(false);
+    expect(!plan.send && plan.blockers?.map((b) => b.code)).toContain('batch_held');
+
+    const d = await apiError(rcc.discardBatch(bid, { expectedVersion: batch.version }, key('discard')));
+    expect([d.status, d.code]).toEqual([409, 'INVALID_TRANSITION']);
+    expect(classifyReconError(d)).toBe('refusal');
+    const c = await apiError(rcc.cancelVisit(vid, { expectedVersion: visit.version, reasonCode: 'all_students_non_car' }, key('cancel')));
+    expect([c.status, c.code]).toEqual([409, 'INVALID_STATE']);
+    const codes = blockersFromError(c.code, c.details, VISIT_CANCEL_BLOCKER_CODES)?.map((b) => b.code);
+    expect(codes).toContain('batch_held');
+    expect(explainReconError(c, 'visit-cancel')).toContain('batch_held: ');
+    // Session close: settle the roster, then the held batch has no terminal path.
+    await settleProvisionedRoster(db, sid);
+    const close = await apiError(admin.closeSession(sid, { expectedVersion: snap.session.version, reconciliationReportId: randomUUID(), unresolvedCaseAcknowledgements: [] }));
+    expect([close.status, close.code]).toEqual([409, 'RECONCILIATION_INCOMPLETE']);
+    const details = reconDetailsFromError(close.code, close.details);
+    expect(details).not.toBeNull();
+    expect(details!.remainingBatches.find((b) => b.batchId === bid)?.blockingCode).toBe('hold_resolution_required');
+    expect(details!.remainingVisits.find((v) => v.visitId === vid)?.blockingCode).toBe('hold_resolution_required');
+    expect(explainReconError(close, 'session-close')).toContain('hold_resolution_required');
   });
 });

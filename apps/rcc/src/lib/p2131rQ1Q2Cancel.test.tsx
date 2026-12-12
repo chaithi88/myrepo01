@@ -289,10 +289,14 @@ describe('visit cancel (rcc_operator only)', () => {
     expect(suggestCancelReason(visit(V1, 'queued', { studentIds: [S31] }), [row('d', 'expected', { visitId: V1 })])).toBeNull();
   });
 
-  it('pickup_resolved -> exit instead; held batch not offered (Q-A1); non-rcc roles ROLE_DENIED', () => {
+  it('pickup_resolved -> exit instead; a held batch blocks with batch_held (P2-131a5); non-rcc roles ROLE_DENIED', () => {
     expect(planVisitCancel({ roles: OAK_RCC, sessionStatus: 'active', visit: visit(V1, 'pickup_resolved'), batches, dismissals: [], reasonCode: 'all_students_non_car' }).code).toBe('INVALID_TRANSITION');
     expect(planVisitCancel({ roles: OAK_RCC, sessionStatus: 'active', visit: visit(V1, 'cancelled'), batches, dismissals: [], reasonCode: 'all_students_non_car' }).code).toBe('INVALID_TRANSITION');
-    expect(planVisitCancel({ roles: OAK_RCC, sessionStatus: 'active', visit: visit(V1, 'loading'), batches: [batch(B1, 'held', [V1])], dismissals: [], reasonCode: 'all_students_non_car' }).code).toBe('NOT_OFFERED');
+    const heldBatch = planVisitCancel({ roles: OAK_RCC, sessionStatus: 'active', visit: visit(V1, 'loading'), batches: [batch(B1, 'held', [V1])], dismissals: [row('d', 'absent', { visitId: V1 })], reasonCode: 'all_students_non_car' });
+    expect(heldBatch.send).toBe(false);
+    expect(heldBatch.code).toBe('INVALID_STATE');
+    expect(!heldBatch.send && heldBatch.blockers).toEqual([{ code: 'batch_held' }]);
+    expect(suggestCancelReason(visit(V1, 'loading', { studentIds: [S31] }), [row('d', 'absent', { visitId: V1 })], [batch(B1, 'held', [V1])])).toBeNull();
     for (const r of ALL_ROLES.filter((x) => x !== 'rcc_operator')) {
       expect(planVisitCancel({ roles: [r], sessionStatus: 'active', visit: visit(V1, 'queued'), batches, dismissals: [], reasonCode: 'all_students_non_car' }).code).toBe('ROLE_DENIED');
     }
@@ -324,7 +328,10 @@ describe('batch discard (rcc_operator only)', () => {
     for (const s of ['exit_authorized', 'clearing', 'closed']) {
       expect(planBatchDiscard({ roles: OAK_RCC, sessionStatus: 'active', batch: batch(B1, s, []), visits: [] }).code).toBe('INVALID_TRANSITION');
     }
-    expect(planBatchDiscard({ roles: OAK_RCC, sessionStatus: 'active', batch: batch(B1, 'held', []), visits: [] }).code).toBe('NOT_OFFERED');
+    // P2-131a5: held is not a discard source (409 INVALID_TRANSITION); same code as every other non-source state.
+    const held = planBatchDiscard({ roles: OAK_RCC, sessionStatus: 'active', batch: batch(B1, 'held', []), visits: [] });
+    expect(held.code).toBe('INVALID_TRANSITION');
+    expect(held.message).toMatch(/held/);
     expect(planBatchDiscard({ roles: ADMIN, sessionStatus: 'active', batch: batch(B1, 'forming', []), visits: [] }).code).toBe('ROLE_DENIED');
   });
 });
@@ -450,6 +457,118 @@ describe('SessionClosePanel controls per role', () => {
     expect(b.disabled).toBe(false);
     act(() => b.click());
     expect(onCancelVisit).toHaveBeenCalledWith({ visitId: V1, body: { expectedVersion: 3, reasonCode: 'all_students_non_car' } });
+    ui.unmount();
+  });
+});
+
+// ---- contract at d07af09b: P2-131a5 held batch, P2-131a6 NF-33, P2-131a7 close precedence ----
+import { CLOSE_PRECEDENCE, firstCloseBlocker, orderedCloseBlockers, summarizeReconciliation } from './reconciliation.js';
+import { planSessionClose } from './sessionClose.js';
+
+describe('P2-131a5 held batch / P2-131a6 blockers (fixtures at d07af09b)', () => {
+  it('batch_held (batch-level, no studentId) and student_held render in plain words', () => {
+    for (const [n, expectCodes] of [
+      ['visit-cancel-blocked.batch-held.error.json', ['batch_held']],
+      ['visit-cancel-blocked.batch-held-and-student-held.error.json', ['student_held', 'batch_held']],
+    ] as const) {
+      const e = err(409, fixture(n));
+      expect(blockersFromError(e.code, e.details, VISIT_CANCEL_BLOCKER_CODES)?.map((b) => b.code)).toEqual(expectCodes);
+      const text = explainReconError(e, 'visit-cancel');
+      expect(text).toContain('batch_held: the visit is in a held batch');
+      expect(classifyReconError(e)).toBe('refusal');
+    }
+  });
+
+  it('visit_party_on_cancelled_visit renders in plain words on revert', () => {
+    const e = err(409, fixture('revert-blocked.visit-party-on-cancelled-visit.error.json'));
+    expect(blockersFromError(e.code, e.details, REVERT_BLOCKER_CODES)?.map((b) => b.code)).toEqual(['visit_party_on_cancelled_visit']);
+    expect(explainReconError(e, 'dismissal-revert')).toContain('visit_party_on_cancelled_visit: a visit party record');
+  });
+
+  it('held-batch RECONCILIATION_INCOMPLETE details parse; hold_resolution_required has plain words; held discard is INVALID_TRANSITION', () => {
+    const b = fixture<{ code: string; details: unknown }>('reconciliation-incomplete.held-batch.error.json');
+    const d = reconDetailsFromError(b.code, b.details);
+    expect(d?.remainingVisits[0]?.blockingCode).toBe('hold_resolution_required');
+    expect(d?.remainingBatches[0]?.blockingCode).toBe('hold_resolution_required');
+    expect(explainReconError(err(409, b as never), 'session-close')).toContain('hold_resolution_required — in a held batch');
+    const disc = err(409, fixture('batch-discard-held.invalid-transition.error.json'));
+    expect(classifyReconError(disc)).toBe('refusal');
+    expect(explainReconError(disc, 'batch-discard')).toMatch(/^INVALID_TRANSITION: /);
+  });
+
+  it('a held batch shows hold_resolution_required with no discard button; cancel of its visit is blocked by batch_held', () => {
+    const ui = mount(
+      createElement(SessionClosePanel, {
+        roles: OAK_RCC,
+        session: session(),
+        recon: { visits: [visit(V1, 'loading', { studentIds: [S31] })], batches: [batch(B1, 'held', [V1])], dismissals: [row('d', 'absent', { visitId: V1 })] },
+      }),
+    );
+    expect(ui.q(`batch-held-block-${B1}`)?.textContent).toMatch(/hold_resolution_required/);
+    expect(ui.q(`batch-discard-${B1}`)).toBeNull();
+    expect((ui.q(`visit-cancel-${V1}`) as HTMLButtonElement).disabled).toBe(true);
+    expect(ui.q(`visit-cancel-block-${V1}`)?.textContent).toMatch(/batch_held/);
+    ui.unmount();
+  });
+});
+
+describe('P2-131a7 close error order: DISPOSITION_INCOMPLETE before ACKNOWLEDGEMENT_INCOMPLETE', () => {
+  const base = { sessionId: SID, sessionStatus: 'active', serverVersion: 3, reconciliationReportId: '0f0f0f0f-0000-4000-8000-000000131a07' };
+  const ackOpen = { unresolvedCaseIds: ['case-1'], acknowledgements: [] };
+
+  it('order constant matches the contract text', () => {
+    expect([...CLOSE_PRECEDENCE]).toEqual(['DISPOSITION_INCOMPLETE', 'HELD_STAFF_REQUIRED', 'RECONCILIATION_INCOMPLETE', 'ACKNOWLEDGEMENT_INCOMPLETE']);
+    expect(OPENAPI).toMatch(/the full order is `DISPOSITION_INCOMPLETE`, then\s+`HELD_STAFF_REQUIRED`, then `RECONCILIATION_INCOMPLETE`, then\s+`ACKNOWLEDGEMENT_INCOMPLETE`/);
+  });
+
+  it('planner names the earlier step before an incomplete acknowledgement; acknowledgement only when nothing earlier', () => {
+    for (const code of ['DISPOSITION_INCOMPLETE', 'HELD_STAFF_REQUIRED', 'RECONCILIATION_INCOMPLETE'] as const) {
+      const p = planSessionClose({ roles: ADMIN, ...base, ...ackOpen, earlierBlocker: { code, words: '1 item(s): x' } });
+      expect(p.send).toBe(false);
+      expect(p.code).toBe(code);
+      expect(p.message).toMatch(new RegExp(`^${code}: .*before ACKNOWLEDGEMENT_INCOMPLETE`));
+    }
+    const last = planSessionClose({ roles: ADMIN, ...base, ...ackOpen, earlierBlocker: null });
+    expect(last.code).toBe('ACKNOWLEDGEMENT_INCOMPLETE');
+    // Without any open case the earlier blocker does not stop a send (the server decides).
+    expect(planSessionClose({ roles: ADMIN, ...base, unresolvedCaseIds: [], acknowledgements: [], earlierBlocker: { code: 'DISPOSITION_INCOMPLETE', words: 'x' } }).send).toBe(true);
+  });
+
+  it('summary lists the four steps in the server order, with the earliest blocking one first', () => {
+    const s = summarizeReconciliation({
+      visits: [visit(V1, 'queued')],
+      batches: [],
+      dismissals: [row('d1', 'expected'), row('d2', 'held')],
+    });
+    const items = orderedCloseBlockers(s, 2);
+    expect(items.map((i) => i.code)).toEqual([...CLOSE_PRECEDENCE]);
+    expect(items.map((i) => i.blocking)).toEqual([true, true, true, true]);
+    expect(firstCloseBlocker(items)?.code).toBe('DISPOSITION_INCOMPLETE');
+    const settled = orderedCloseBlockers(summarizeReconciliation({ visits: [], batches: [], dismissals: [row('d1', 'absent')] }), 1);
+    expect(firstCloseBlocker(settled)?.code).toBe('ACKNOWLEDGEMENT_INCOMPLETE');
+  });
+
+  it('SessionClosePanel: ordered list renders in order; with an open case, the close block names DISPOSITION_INCOMPLETE, not acknowledgement; one close button', () => {
+    const ui = mount(
+      createElement(SessionClosePanel, {
+        roles: ADMIN,
+        session: session(),
+        recon: { visits: [], batches: [], dismissals: [row('d1', 'expected')] },
+        cases: [{ exceptionId: 'case-1', status: 'open', source: 'exception_api', type: 'custody_restriction', severity: 'high' } as never],
+      }),
+    );
+    act(() => {
+      const input = ui.q('recon-id') as HTMLInputElement;
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+      set.call(input, '0f0f0f0f-0000-4000-8000-000000131a07');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const steps = Array.from(ui.host.querySelectorAll('[data-close-step]')).map((n) => (n as HTMLElement).dataset.closeStep);
+    expect(steps).toEqual([...CLOSE_PRECEDENCE]);
+    const block = ui.q('session-close-block')?.textContent ?? '';
+    expect(block).toMatch(/^DISPOSITION_INCOMPLETE: /);
+    expect(block).not.toMatch(/^ACKNOWLEDGEMENT_INCOMPLETE/);
+    expect(ui.host.querySelectorAll('[data-testid="close-session"]').length).toBe(1);
     ui.unmount();
   });
 });

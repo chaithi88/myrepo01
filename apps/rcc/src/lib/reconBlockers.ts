@@ -5,9 +5,10 @@
  * so an unknown code is never guessed at.
  */
 
-/** VisitCancelBlockerCode, enum order (P2-131a3 / a4). */
+/** VisitCancelBlockerCode, enum order (P2-131a3 / a4 / a5: batch_held is batch-level, no studentId). */
 export const VISIT_CANCEL_BLOCKER_CODES = [
   'student_held',
+  'batch_held',
   'physical_handoff_recorded',
   'release_committed',
   'release_reservation_live',
@@ -18,13 +19,14 @@ export const VISIT_CANCEL_BLOCKER_CODES = [
 ] as const;
 export type VisitCancelBlockerCode = (typeof VISIT_CANCEL_BLOCKER_CODES)[number];
 
-/** DismissalRevertBlockerCode, enum order (P2-131a4b, Q-A13 / Q-A15). */
+/** DismissalRevertBlockerCode, enum order (P2-131a4b, Q-A13 / Q-A15; P2-131a6 adds visit_party_on_cancelled_visit). */
 export const REVERT_BLOCKER_CODES = [
   'student_held',
   'physical_handoff_recorded',
   'release_committed',
   'release_reservation_exists',
   'qr_presentation_validated',
+  'visit_party_on_cancelled_visit',
   'already_released_on_date',
   'visit_binding_live',
 ] as const;
@@ -33,6 +35,7 @@ export type RevertBlockerCode = (typeof REVERT_BLOCKER_CODES)[number];
 /** Plain words per blocker code. None says a release happened by this action, or offers an override. */
 export const BLOCKER_WORDS: Record<string, string> = {
   student_held: 'a student is held (the hold stays; retain is the only way out of held)',
+  batch_held: 'the visit is in a held batch (a held batch has no terminal path; the hold must be resolved first)',
   physical_handoff_recorded: 'a physical handoff is already recorded for a student',
   release_committed: 'a release commit exists for a student',
   release_reservation_live: 'a student has a live release reservation',
@@ -42,6 +45,8 @@ export const BLOCKER_WORDS: Record<string, string> = {
   student_not_expected: 'a student on the visit is no longer expected (false detection needs every student still expected; no partial unbind)',
   not_disassociated: 'the visit has no recorded disassociation (false detection needs one)',
   qr_presentation_validated: 'a QR presentation was validated for the student on this school date',
+  visit_party_on_cancelled_visit:
+    'a visit party record (for example a guardian-arrival confirmation) remains on a cancelled visit for this student on this school date',
   already_released_on_date: 'the student already has a release on this school date',
   visit_binding_live: 'the student is still bound to a live visit (cancel that visit first, or it must have exited)',
 };
@@ -79,12 +84,13 @@ export function blockerWords(blockers: readonly Blocker[], label: (studentId: st
 
 // ---- RECONCILIATION_INCOMPLETE details (ReconciliationIncompleteError, optional) ----
 
-export const RECON_VISIT_BLOCKING_CODES = ['exit_required', 'cancel_or_complete_required'] as const;
-export const RECON_BATCH_BLOCKING_CODES = ['begin_clearing_required', 'close_required', 'discard_or_complete_required'] as const;
+export const RECON_VISIT_BLOCKING_CODES = ['hold_resolution_required', 'exit_required', 'cancel_or_complete_required'] as const;
+export const RECON_BATCH_BLOCKING_CODES = ['begin_clearing_required', 'close_required', 'discard_or_complete_required', 'hold_resolution_required'] as const;
 const RECON_VISIT_STATES = ['detected', 'needs_resolution', 'queued', 'assigned_to_batch', 'loading', 'pickup_resolved'];
 const RECON_BATCH_STATES = ['forming', 'locked', 'staging', 'loading', 'release_ready', 'exit_authorized', 'clearing', 'held'];
 
 export const RECON_BLOCKING_WORDS: Record<string, string> = {
+  hold_resolution_required: 'in a held batch; the hold must be resolved (cancel, exit and discard are refused; no force-close)',
   exit_required: 'pickup resolved; exit the visit',
   cancel_or_complete_required: 'not resolved; complete the pickup flow, or cancel the visit when it is cancellable',
   begin_clearing_required: 'exit authorized; begin clearing',

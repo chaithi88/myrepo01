@@ -139,6 +139,9 @@ export type SessionClosePlan =
         | 'VERSION_REQUIRED'
         | 'ALREADY_CLOSED'
         | 'RECONCILIATION_REFERENCE_REQUIRED'
+        | 'DISPOSITION_INCOMPLETE'
+        | 'HELD_STAFF_REQUIRED'
+        | 'RECONCILIATION_INCOMPLETE'
         | 'ACKNOWLEDGEMENT_INCOMPLETE'
         | 'ACKNOWLEDGEMENT_TOO_LONG'
         | 'OFFLINE';
@@ -159,6 +162,13 @@ export function planSessionClose(input: {
   unresolvedCaseIds: readonly string[];
   acknowledgements: readonly SessionCloseAck[];
   offline?: boolean;
+  /**
+   * Earliest close step the loaded snapshot says would fail (P2-131a7 order: DISPOSITION_INCOMPLETE,
+   * HELD_STAFF_REQUIRED, RECONCILIATION_INCOMPLETE, then ACKNOWLEDGEMENT_INCOMPLETE). When the
+   * acknowledgement form is also incomplete, the earlier step is named first and acknowledgement is
+   * never reported ahead of it.
+   */
+  earlierBlocker?: { code: 'DISPOSITION_INCOMPLETE' | 'HELD_STAFF_REQUIRED' | 'RECONCILIATION_INCOMPLETE'; words: string } | null;
 }): SessionClosePlan {
   if (!input.roles.includes(SESSION_CLOSE_ROLE)) {
     return { send: false, code: 'ROLE_DENIED', message: ROLE_BLOCK };
@@ -198,6 +208,13 @@ export function planSessionClose(input: {
   for (const caseId of input.unresolvedCaseIds) {
     const ack = input.acknowledgements.find((row) => row.caseId === caseId);
     if (!ack || !ack.reasonForRemainingOpen.trim() || !ack.nextFollowUp.trim()) {
+      if (input.earlierBlocker) {
+        return {
+          send: false,
+          code: input.earlierBlocker.code,
+          message: `${input.earlierBlocker.code}: ${input.earlierBlocker.words}. This comes before ACKNOWLEDGEMENT_INCOMPLETE, which is checked last. No request will be sent.`,
+        };
+      }
       return {
         send: false,
         code: 'ACKNOWLEDGEMENT_INCOMPLETE',
