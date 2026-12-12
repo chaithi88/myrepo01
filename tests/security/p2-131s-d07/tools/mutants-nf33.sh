@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# P2-131s-d07 NF-33 guard mutants + NF-33-STD fix candidate. Temp detached worktree at d07af09b; one mutant at a time; restored after each; never committed.
+set -u; W=/workspace/rideguard-wt-security-p131s-d07; M=/workspace/rideguard-wt-security-p131s-d07-mutant; T=$W/tests/security/p2-131s-d07/tools
+E=$W/evidence/test-runs/2026-12-12-p2-131s-security-recheck-d07af09b/mutants; mkdir -p $E; SUM=$E/SUMMARY.txt
+S=services/cloud-api/src/services; P=tests/security/p2-131s-d07/p2-131s-d07-nf33.test.mts
+DRV=$1; shift
+mut(){ python3 - "$M" "$@" <<'PY' || return 9
+import sys
+root=sys.argv[1]; args=sys.argv[2:]
+for i in range(0,len(args),3):
+    p,old,new=root+'/'+args[i],args[i+1],args[i+2]; s=open(p).read()
+    assert s.count(old)>=1, "anchor not found in %s: %s" % (p, old[:80])
+    s=s.replace(old,new) if new.startswith('ALL:') is False else s
+    open(p,'w').write(s)
+PY
+}
+run(){ local id=$1 exp=$2; $T/run-leg.sh $P $DRV $E/$id-$DRV.log fixed $M > /dev/null; local rc=$?
+  local bad=$(grep -aoE 'BAD\([0-9]+\)' $E/$id-$DRV.log | tail -1); local fails=$(grep -a '=> FAIL' $E/$id-$DRV.log | cut -c1-160 | head -3 | tr '\n' ' '); local std=$(grep -aoE 'NF-33-STD-EXITED .{0,40}=> (PASS|FINDING)' $E/$id-$DRV.log | grep -oE '(PASS|FINDING)$'); local stdc=$(grep -aoE 'STD-MATRIX-CODE .*=> (PASS|FINDING)' $E/$id-$DRV.log | grep -oE '(PASS|FINDING)$')
+  local v; case $exp in DETECT) [ "$bad" != "BAD(0)" ] && v="DETECTED" || v="MISSED <== probe gap";; CLEAN) [ "$bad" = "BAD(0)" ] && v="CLEAN" || v="UNEXPECTED FAIL";; FIX) [ "$bad" = "BAD(0)" ] && [ "$std" = PASS ] && v="FIX VALIDATED (NF-33-STD-EXITED PASS, STD-MATRIX-CODE $stdc, BAD(0))" || v="FIX NOT SUFFICIENT ($bad std=$std)";; EQUIV) [ "$bad" = "BAD(0)" ] && v="CLEAN (equivalent: another layer holds)" || v="DETECTED";; esac
+  echo "$id [$DRV] exp=$exp -> $v | exit=$rc $bad | $fails" | tee -a $SUM; git -C $M checkout -q -- .; }
+echo "# mutants $(date '+%F %T %Z') target=$(git -C $M rev-parse --short HEAD) probe-from=$(git -C $W rev-parse --short HEAD) driver=$DRV" | tee -a $SUM
+SCOPE_OLD="  // VISIT_DISASSOCIATED / VISIT_MISMATCH and any student-level check. Also re-run in the write tx.
+  assertVisitStateNotTerminal(visit.state);"
+SCOPE_NEW="  // VISIT_DISASSOCIATED / VISIT_MISMATCH and any student-level check. Also re-run in the write tx."
+EARLY_RSV="  await refuseTerminalVisitInScope(db, actor.schoolId, visitId, { sessionId, requireEnhanced: true });"
+LINK="  if (linkVisit) assertVisitStateNotTerminal(linkVisit.state);"; PARTY="  if (partyVisit) assertVisitStateNotTerminal(partyVisit.state);"
+COMMIT_EARLY="      await refuseTerminalVisitInScope(db, actor.schoolId, String(reservation.visit_id), { sessionId: String(reservation.session_id) });"
+run CTL CLEAN
+mut $S/authorizationProtocolService.ts "$EARLY_RSV" "" && run MT1-reserve-early-only EQUIV
+mut $S/authorizationProtocolService.ts "$SCOPE_OLD" "$SCOPE_NEW" && run MT2-assertVisitScope-only EQUIV
+mut $S/authorizationProtocolService.ts "$EARLY_RSV" "" $S/authorizationProtocolService.ts "$SCOPE_OLD" "$SCOPE_NEW" && run MT3-reserve-early+scope EQUIV
+mut $S/authorizationProtocolService.ts "$EARLY_RSV" "" $S/authorizationProtocolService.ts "$SCOPE_OLD" "$SCOPE_NEW" $S/authorizationProtocolService.ts "$LINK" "" $S/authorizationProtocolService.ts "$PARTY" "" && run MT4-reserve-all-layers DETECT
+mut $S/authorizationProtocolService.ts "$COMMIT_EARLY" "" $S/authorizationProtocolService.ts "$SCOPE_OLD" "$SCOPE_NEW" $S/authorizationProtocolService.ts "$LINK" "" $S/authorizationProtocolService.ts "$PARTY" "" && run MT5-commit-all-layers DETECT
+mut $S/verificationService.ts "  assertVisitStateNotTerminal(visit.state);
+
+  if (body.expectedVersion" "
+  if (body.expectedVersion" $S/verificationService.ts "  if (visitNow) assertVisitStateNotTerminal(visitNow.state);" "" && run MT6-verification-both DETECT
+mut $S/authorizationProtocolService.ts "  assertVisitStateNotTerminal(visit.state);
+
+  const tokenHash" "
+  const tokenHash" && run MT7-qr-validate DETECT
+mut $S/guardianArrivalService.ts "  if (TERMINAL_VISIT_STATES.has(String(visit.state))) {
+    throw new ApiError(409, 'INVALID_TRANSITION', \`Visit is \${String(visit.state)}\`);
+  }" "" $S/guardianArrivalService.ts "      if (visitNow) assertVisitStateNotTerminal(visitNow.state);" "" && run MT8-arrival-takeover DETECT
+mut $S/dismissalService.ts "  if (cancelledParties.length > 0) blockers.push({ code: 'visit_party_on_cancelled_visit', studentId });" "" && run MT9-revert-blocker DETECT
+mut $S/dismissalService.ts "  await refuseTerminalVisitInScope(db, actor.schoolId, body.visitId, { sessionId: String(row.session_id), requireEnhanced: true });" "" $S/dismissalService.ts "        if (v) assertVisitStateNotTerminal(v.state);" "" && run MT10-handoff-enh DETECT
+mut $S/dismissalService.ts "    await refuseTerminalVisitInScope(db, actor.schoolId, String(row.visit_id), { sessionId: String(row.session_id), requireEnhanced: true });" "" $S/dismissalService.ts "      if (vid) await refuseTerminalVisitInScope(db, actor.schoolId, vid, { sessionId: String(inTx.session_id), requireEnhanced: true });" "" && run MT11-confirm-enh DETECT
+mut $S/dismissalService.ts "requireEnhanced: true });" "requireEnhanced: false });" $S/dismissalService.ts "      if (mode === 'ENHANCED_SECURITY') {
+        const v = await db.get<{ state: string }>(\`SELECT state FROM vehicle_visit WHERE id = ? AND school_id = ?\`, [canonicalVisitId, actor.schoolId]);
+        if (v) assertVisitStateNotTerminal(v.state);
+      }" "      {
+        const v = await db.get<{ state: string }>(\`SELECT state FROM vehicle_visit WHERE id = ? AND school_id = ?\`, [canonicalVisitId, actor.schoolId]);
+        if (v) assertVisitStateNotTerminal(v.state);
+      }" && run FIX-nf33-std-mode-independent-handoff-confirm FIX
+echo "# done $(date '+%F %T %Z')" | tee -a $SUM
