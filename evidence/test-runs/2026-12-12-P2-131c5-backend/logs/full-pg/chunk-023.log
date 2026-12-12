@@ -1,0 +1,68 @@
+▶ P2-042g sql-prep SELECT alias rewrite (driver-independent unit)
+  ✔ rewrites: SELECT m.roles_json AS roles_json FROM membership m (0.92061ms)
+  ✔ rewrites: SELECT id, permissions AS permissions_json FROM r (0.184309ms)
+  ✔ rewrites: SELECT tenant_id, roles_json, version FROM membership (0.096139ms)
+  ✔ rewrites: SELECT r.permissions_json, r.note FROM r (0.077716ms)
+  ✔ rewrites: SELECT m.roles_json AS r FROM membership m (0.088886ms)
+  ✔ non-SELECT still maps to the PG column names (0.131782ms)
+✔ P2-042g sql-prep SELECT alias rewrite (driver-independent unit) (2.513062ms)
+▶ P2-042g PG-path regressions [sqljs]
+  ✔ GET /health reports this driver (10.667738ms)
+  ✔ hold with named staff, then school_admin close with that held student, succeeds (no 500) (21.589644ms)
+  ✔ CSV import validate + commit creates an active student (no 500) (8.997631ms)
+✔ P2-042g PG-path regressions [sqljs] (162.189223ms)
+▶ P2-042g PG-path regressions [pglite]
+  ✔ GET /health reports this driver (2.36225ms)
+  ✔ hold with named staff, then school_admin close with that held student, succeeds (no 500) (60.696314ms)
+  ✔ CSV import validate + commit creates an active student (no 500) (35.150315ms)
+✔ P2-042g PG-path regressions [pglite] (2038.456866ms)
+▶ W1-022 PGlite store
+  ✔ health reports pglite driver (10.866044ms)
+  ✔ seed: GET /v1/me returns Oak membership roles (5.908344ms)
+  ✔ school scope: cross-school denied (2.736588ms)
+  ✔ version conflict on stale expectedVersion (30.581825ms)
+  ✔ INV-01: UNIQUE (session_id, student_id) on student_dismissal (9.046833ms)
+  ✔ single-process parallel awaits on one PGlite connection (20.183638ms)
+✔ W1-022 PGlite store (1975.153164ms)
+▶ P2-123b pickup-person binding (sqljs)
+  ✔ no recorded party: arbitrary client identity refused before insert/audit/idempotency (18.370092ms)
+  ✔ guardian: server-recorded guardian accepted; another valid user, unknown uuid and placeholder refused (18.512382ms)
+  ✔ delegate: actual recorded grant identity accepted, creator guardian is never delegate identity (16.193854ms)
+  ✔ guardian: legacy unrelated person_ref cannot satisfy named or unnamed handoff (19.842172ms)
+  ✔ delegate: legacy unrelated person_ref cannot satisfy named or unnamed handoff (17.890638ms)
+  ✔ identity for a different child on the same visit cannot satisfy this child (14.936384ms)
+  ✔ old successful verification replay cannot relabel a replacement party (12.251365ms)
+  ✔ valid verification replay is one audited record; refused key can be corrected (10.086742ms)
+  ✔ real pg verification-versus-takeover race: old verification never authorizes new guardian (61.196803ms)
+✔ P2-123b pickup-person binding (sqljs) (310.84229ms)
+▶ P2-123b pickup-person binding (pglite)
+  ✔ no recorded party: arbitrary client identity refused before insert/audit/idempotency (29.473161ms)
+  ✔ guardian: server-recorded guardian accepted; another valid user, unknown uuid and placeholder refused (64.784108ms)
+  ✔ delegate: actual recorded grant identity accepted, creator guardian is never delegate identity (85.050473ms)
+  ✔ guardian: legacy unrelated person_ref cannot satisfy named or unnamed handoff (105.346992ms)
+  ✔ delegate: legacy unrelated person_ref cannot satisfy named or unnamed handoff (110.213506ms)
+  ✔ identity for a different child on the same visit cannot satisfy this child (117.837984ms)
+  ✔ old successful verification replay cannot relabel a replacement party (58.442215ms)
+  ✔ valid verification replay is one audited record; refused key can be corrected (49.877359ms)
+  ✔ real pg verification-versus-takeover race: old verification never authorizes new guardian (441.761382ms)
+✔ P2-123b pickup-person binding (pglite) (2949.101635ms)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-049","file":"/workspace/rideguard-wt-backend-P2-131c5/services/cloud-api/test/pickup-person-binding-p2-123b.test.ts","requestedDriver":"sqljs","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55965,"urlHost":"127.0.0.1","urlPort":55965,"url":"postgresql://rgbe:***@127.0.0.1:55965/rg_qa_p2049_a6bb46e2f61e44ed","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55965,"current_database":"rg_qa_p2049_a6bb46e2f61e44ed","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql","0020_p2_131_dismissal_other_method.sql"],"at":"2026-12-12T07:34:54.281Z"}
+▶ P2-123b pickup-person binding (pg)
+  ✔ no recorded party: arbitrary client identity refused before insert/audit/idempotency (15.188983ms)
+  ✔ guardian: server-recorded guardian accepted; another valid user, unknown uuid and placeholder refused (34.807262ms)
+  ✔ delegate: actual recorded grant identity accepted, creator guardian is never delegate identity (42.010844ms)
+  ✔ guardian: legacy unrelated person_ref cannot satisfy named or unnamed handoff (41.378347ms)
+  ✔ delegate: legacy unrelated person_ref cannot satisfy named or unnamed handoff (44.946407ms)
+  ✔ identity for a different child on the same visit cannot satisfy this child (38.627063ms)
+  ✔ old successful verification replay cannot relabel a replacement party (23.767958ms)
+  ✔ valid verification replay is one audited record; refused key can be corrected (23.189015ms)
+  ✔ real pg verification-versus-takeover race: old verification never authorizes new guardian (547.288681ms)
+✔ P2-123b pickup-person binding (pg) (1062.065329ms)
+ℹ tests 45
+ℹ suites 7
+ℹ pass 45
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9427.89974

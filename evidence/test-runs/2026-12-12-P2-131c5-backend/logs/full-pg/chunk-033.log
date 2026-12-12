@@ -1,0 +1,99 @@
+▶ P2-088 timestamp ISO format (sqljs)
+  ✔ party-neutral reserve + commit: ISO timestamps on first response, same-key replay and service-level replay (29.557308ms)
+  ✔ delegation reserve + commit: ISO timestamps on first response and same-key replay (12.859717ms)
+  ✔ stored idempotency bodies hold ISO timestamps (0.713307ms)
+✔ P2-088 timestamp ISO format (sqljs) (153.691344ms)
+▶ P2-088 timestamp ISO format (pglite)
+  ✔ party-neutral reserve + commit: ISO timestamps on first response, same-key replay and service-level replay (67.907098ms)
+  ✔ delegation reserve + commit: ISO timestamps on first response and same-key replay (74.048094ms)
+  ✔ stored idempotency bodies hold ISO timestamps (1.2514ms)
+✔ P2-088 timestamp ISO format (pglite) (2148.251435ms)
+▶ P2-112c uuid-case route audit (sqljs)
+  ✔ validate (lower) -> valid (17.248328ms)
+  ✔ reserve UPPER variants recorded; then lower reserve succeeds (22.541641ms)
+  ✔ commit UPPER reservationId recorded; then lower commit (7.220621ms)
+  ✔ verification (lower); handoff UPPER variants recorded; then lower handoff (20.659184ms)
+P2-112c-audit[sqljs] STATS {"validate/lower":{"status":200,"body":{"code":null,"message":"Presentation valid; not consumed","valid":true,"state":"active"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1}},"reserve/UPPER-path-visitId":{"status":200,"body":{"code":null,"message":null,"partyType":"delegate"},"deltas":{"release_reservation":1,"audit_event":1,"idempotency_record":1}},"reserve/UPPER-body-sessionId":{"status":404,"body":{"code":"NOT_FOUND","message":"Session not found"},"deltas":{}},"reserveDel/UPPER-path-delegationId":{"status":404,"body":{"code":"NOT_FOUND","message":"Delegation not found"},"deltas":{}},"reserveDel/UPPER-body-visitId":{"status":404,"body":{"code":"NOT_FOUND","message":"Visit not found"},"deltas":{}},"reserve/lower":{"status":200,"body":{"code":null,"message":null,"partyType":"delegate"},"deltas":{"release_reservation":1,"audit_event":1,"idempotency_record":1},"note":"upper 2xx: reserve/UPPER-path-visitId"},"commit/UPPER-path-reservationId":{"status":404,"body":{"code":"RESERVATION_UNKNOWN","message":"Unknown reservation"},"deltas":{}},"commit/lower":{"status":200,"body":{"code":null,"message":null,"partyType":"delegate","delegationState":"consumed"},"deltas":{"audit_event":1,"idempotency_record":1,"delegation":"active/v1->consumed/v2"}},"verify/lower":{"status":201,"body":{"code":null,"message":null},"deltas":{"audit_event":1,"driver_verification":1,"idempotency_record":1}},"handoff/UPPER-body-visitId":{"status":404,"body":{"code":"VISIT_NOT_FOUND","message":"Visit not found in school scope"},"deltas":{}},"handoff/UPPER-body-delegationId":{"status":403,"body":{"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit"},"deltas":{}},"handoff/UPPER-body-verificationId":{"status":403,"body":{"code":"DRIVER_VERIFICATION_REQUIRED","message":"Enhanced Security requires driver verification"},"deltas":{}},"handoff/UPPER-path-dismissalId":{"status":404,"body":{"code":"DISMISSAL_NOT_FOUND","message":"Dismissal not found in school scope"},"deltas":{}},"handoff/lower":{"status":200,"body":{"code":null,"message":null,"state":"release_authorized"},"deltas":{"audit_event":1,"idempotency_record":1,"dismissal":"ready_for_pickup/v1->release_authorized/v2"}},"physical/UPPER-body-releaseCommitId":{"status":409,"body":{"code":"RELEASE_COMMIT_MISMATCH","message":"releaseCommitId does not match authorized release"},"deltas":{}},"physical/UPPER-path-dismissalId":{"status":404,"body":{"code":"DISMISSAL_NOT_FOUND","message":"Dismissal not found in school scope"},"deltas":{}},"physical/lower":{"status":200,"body":{"code":null,"message":null,"state":"handed_over"},"deltas":{"audit_event":1,"idempotency_record":1,"dismissal":"release_authorized/v2->handed_over/v3"}}}
+  ✔ physical UPPER releaseCommitId recorded; then lower (6.478864ms)
+✔ P2-112c uuid-case route audit (sqljs) (202.566084ms)
+▶ P2-112c uuid-case route audit (pglite)
+  ✔ validate (lower) -> valid (30.937032ms)
+  ✔ reserve UPPER variants recorded; then lower reserve succeeds (117.127951ms)
+  ✔ commit UPPER reservationId recorded; then lower commit (36.828466ms)
+  ✔ verification (lower); handoff UPPER variants recorded; then lower handoff (122.315088ms)
+P2-112c-audit[pglite] STATS {"validate/lower":{"status":200,"body":{"code":null,"message":"Presentation valid; not consumed","valid":true,"state":"active"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1}},"reserve/UPPER-path-visitId":{"status":200,"body":{"code":null,"message":null,"partyType":"delegate"},"deltas":{"release_reservation":1,"audit_event":1,"idempotency_record":1}},"reserve/UPPER-body-sessionId":{"status":409,"body":{"code":"VISIT_SESSION_MISMATCH","message":"Visit does not belong to session"},"deltas":{}},"reserveDel/UPPER-path-delegationId":{"status":409,"body":{"code":"VISIT_MISMATCH","message":"Delegation is not the recorded arriving party for this visit and student"},"deltas":{}},"reserveDel/UPPER-body-visitId":{"status":409,"body":{"code":"VISIT_MISMATCH","message":"Student dismissal is associated with a different visit"},"deltas":{}},"reserve/lower":{"status":200,"body":{"code":null,"message":null,"partyType":"delegate"},"deltas":{"release_reservation":1,"audit_event":1,"idempotency_record":1},"note":"upper 2xx: reserve/UPPER-path-visitId"},"commit/UPPER-path-reservationId":{"status":200,"body":{"code":null,"message":null,"partyType":"delegate","delegationState":"consumed"},"deltas":{"audit_event":1,"idempotency_record":1,"delegation":"active/v1->consumed/v2"}},"commit/lower":{"status":409,"body":{"code":"ALREADY_CONSUMED","message":"Reservation already committed"},"deltas":{}},"verify/lower":{"status":201,"body":{"code":null,"message":null},"deltas":{"audit_event":1,"driver_verification":1,"idempotency_record":1}},"handoff/UPPER-body-visitId":{"status":409,"body":{"code":"NOT_ASSOCIATED","message":"Student is not associated with the active visit"},"deltas":{}},"handoff/UPPER-body-delegationId":{"status":403,"body":{"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit"},"deltas":{}},"handoff/UPPER-body-verificationId":{"status":200,"body":{"code":null,"message":null,"state":"release_authorized"},"deltas":{"audit_event":1,"idempotency_record":1,"dismissal":"ready_for_pickup/v1->release_authorized/v2"}},"handoff/UPPER-path-dismissalId":{"status":403,"body":{"code":"NOT_READY","message":"Student must be ready_for_pickup before release authorization"},"deltas":{}},"handoff/lower":{"status":403,"body":{"code":"NOT_READY","message":"Student must be ready_for_pickup before release authorization"},"deltas":{}},"physical/UPPER-body-releaseCommitId":{"status":409,"body":{"code":"RELEASE_COMMIT_MISMATCH","message":"releaseCommitId does not match authorized release"},"deltas":{}},"physical/UPPER-path-dismissalId":{"status":200,"body":{"code":null,"message":null,"state":"handed_over"},"deltas":{"audit_event":1,"idempotency_record":1,"dismissal":"release_authorized/v2->handed_over/v3"}},"physical/lower":{"status":403,"body":{"code":"NOT_AUTHORIZED","message":"Physical handoff requires prior release_authorized state (INV-06)"},"deltas":{}}}
+  ✔ physical UPPER releaseCommitId recorded; then lower (42.683998ms)
+✔ P2-112c uuid-case route audit (pglite) (2253.671421ms)
+[P2-049 TCP-PG GUARD OK] {"task":"P2-049","file":"/workspace/rideguard-wt-backend-P2-131c5/services/cloud-api/test/uuid-case-route-audit-p2-112c.test.ts","requestedDriver":"sqljs","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55965,"urlHost":"127.0.0.1","urlPort":55965,"url":"postgresql://rgbe:***@127.0.0.1:55965/rg_qa_p2049_929b62c8e9144744","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55965,"current_database":"rg_qa_p2049_929b62c8e9144744","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql","0020_p2_131_dismissal_other_method.sql"],"at":"2026-12-12T07:36:54.663Z"}
+▶ P2-112c uuid-case route audit (pg)
+  ✔ validate (lower) -> valid (12.76701ms)
+  ✔ reserve UPPER variants recorded; then lower reserve succeeds (31.732995ms)
+  ✔ commit UPPER reservationId recorded; then lower commit (12.580997ms)
+  ✔ verification (lower); handoff UPPER variants recorded; then lower handoff (33.01276ms)
+P2-112c-audit[pg] STATS {"validate/lower":{"status":200,"body":{"code":null,"message":"Presentation valid; not consumed","valid":true,"state":"active"},"deltas":{"visit_party":1,"audit_event":1,"idempotency_record":1}},"reserve/UPPER-path-visitId":{"status":200,"body":{"code":null,"message":null,"partyType":"delegate"},"deltas":{"release_reservation":1,"audit_event":1,"idempotency_record":1}},"reserve/UPPER-body-sessionId":{"status":409,"body":{"code":"VISIT_SESSION_MISMATCH","message":"Visit does not belong to session"},"deltas":{}},"reserveDel/UPPER-path-delegationId":{"status":409,"body":{"code":"VISIT_MISMATCH","message":"Delegation is not the recorded arriving party for this visit and student"},"deltas":{}},"reserveDel/UPPER-body-visitId":{"status":409,"body":{"code":"VISIT_MISMATCH","message":"Student dismissal is associated with a different visit"},"deltas":{}},"reserve/lower":{"status":200,"body":{"code":null,"message":null,"partyType":"delegate"},"deltas":{"release_reservation":1,"audit_event":1,"idempotency_record":1},"note":"upper 2xx: reserve/UPPER-path-visitId"},"commit/UPPER-path-reservationId":{"status":200,"body":{"code":null,"message":null,"partyType":"delegate","delegationState":"consumed"},"deltas":{"audit_event":1,"idempotency_record":1,"delegation":"active/v1->consumed/v2"}},"commit/lower":{"status":409,"body":{"code":"ALREADY_CONSUMED","message":"Reservation already committed"},"deltas":{}},"verify/lower":{"status":201,"body":{"code":null,"message":null},"deltas":{"audit_event":1,"driver_verification":1,"idempotency_record":1}},"handoff/UPPER-body-visitId":{"status":409,"body":{"code":"NOT_ASSOCIATED","message":"Student is not associated with the active visit"},"deltas":{}},"handoff/UPPER-body-delegationId":{"status":403,"body":{"code":"AUTHORIZATION_INVALID","message":"No committed release authorization for this dismissal and visit"},"deltas":{}},"handoff/UPPER-body-verificationId":{"status":200,"body":{"code":null,"message":null,"state":"release_authorized"},"deltas":{"audit_event":1,"idempotency_record":1,"dismissal":"ready_for_pickup/v1->release_authorized/v2"}},"handoff/UPPER-path-dismissalId":{"status":403,"body":{"code":"NOT_READY","message":"Student must be ready_for_pickup before release authorization"},"deltas":{}},"handoff/lower":{"status":403,"body":{"code":"NOT_READY","message":"Student must be ready_for_pickup before release authorization"},"deltas":{}},"physical/UPPER-body-releaseCommitId":{"status":409,"body":{"code":"RELEASE_COMMIT_MISMATCH","message":"releaseCommitId does not match authorized release"},"deltas":{}},"physical/UPPER-path-dismissalId":{"status":200,"body":{"code":null,"message":null,"state":"handed_over"},"deltas":{"audit_event":1,"idempotency_record":1,"dismissal":"release_authorized/v2->handed_over/v3"}},"physical/lower":{"status":403,"body":{"code":"NOT_AUTHORIZED","message":"Physical handoff requires prior release_authorized state (INV-06)"},"deltas":{}}}
+  ✔ physical UPPER releaseCommitId recorded; then lower (15.122896ms)
+✔ P2-112c uuid-case route audit (pg) (383.342787ms)
+▶ P2-042f (sqljs)
+  ▶ 1. rejected visit resolve changes nothing (Security P2-045s obs e)
+    ✔ P2-045s "rebind bypass": queued disassociated visit, correct version + selectedVehicleId → 409 INVALID_TRANSITION, nothing changes, batching stays blocked, no signal (110.155733ms)
+    ✔ P2-045s "re-bind attempt": stale expectedVersion + selectedVehicleId → 409 VERSION_CONFLICT, nothing changes (44.743336ms)
+    ✔ stale version on a needs_resolution visit with selectedVehicleId leaves vehicle/family unset (6.049182ms)
+    ✔ a forced failure inside the resolve transaction rolls back the vehicle re-link and version bump (6.523188ms)
+    ✔ a valid resolve with selectedVehicleId still links vehicle/family and bumps the version once (5.905951ms)
+  ✔ 1. rejected visit resolve changes nothing (Security P2-045s obs e) (174.495462ms)
+  ▶ 2. VISIT_DISASSOCIATED keyed on the disassociation record
+    ✔ a disassociated visit stays blocked even if vehicle/family are repopulated (49.385906ms)
+    ✔ a queued visit with no vehicle/family and no disassociation record is not misclassified (6.173849ms)
+  ✔ 2. VISIT_DISASSOCIATED keyed on the disassociation record (55.889705ms)
+  ▶ 3. B1 gate inside the resolve write transaction
+    ✔ the gate reads and the resolve writes run inside one transaction (16.606857ms)
+    ✔ an approval invalidation racing the resolve cannot land between gate check and write (12.296488ms)
+    ✔ after invalidation, resolve is rejected with SECONDARY_APPROVAL_STALE and nothing changes (13.577391ms)
+    ✔ a forced failure after the gate passes rolls back the gate-protected resolve entirely (19.192167ms)
+  ✔ 3. B1 gate inside the resolve write transaction (62.130339ms)
+  ▶ 4. visit already in a batch → 409 VISIT_ALREADY_BATCHED
+    ✔ second batch for the same visit, Security sequence (visit placed in a batch while queued), and duplicate ids (115.3248ms)
+  ✔ 4. visit already in a batch → 409 VISIT_ALREADY_BATCHED (115.538559ms)
+  ▶ 5. shared connection: other call chains do not see, join, or roll back with an open tx
+    ✔ outside reads/writes/transactions wait for the open transaction and are independent of its rollback (2.798381ms)
+    ✔ concurrent API requests during an open transaction complete correctly afterwards (4.858603ms)
+  ✔ 5. shared connection: other call chains do not see, join, or roll back with an open tx (7.887994ms)
+✔ P2-042f (sqljs) (534.246795ms)
+▶ P2-042f (pglite)
+  ▶ 1. rejected visit resolve changes nothing (Security P2-045s obs e)
+    ✔ P2-045s "rebind bypass": queued disassociated visit, correct version + selectedVehicleId → 409 INVALID_TRANSITION, nothing changes, batching stays blocked, no signal (146.786058ms)
+    ✔ P2-045s "re-bind attempt": stale expectedVersion + selectedVehicleId → 409 VERSION_CONFLICT, nothing changes (80.932981ms)
+    ✔ stale version on a needs_resolution visit with selectedVehicleId leaves vehicle/family unset (23.629789ms)
+    ✔ a forced failure inside the resolve transaction rolls back the vehicle re-link and version bump (30.018196ms)
+    ✔ a valid resolve with selectedVehicleId still links vehicle/family and bumps the version once (27.038645ms)
+  ✔ 1. rejected visit resolve changes nothing (Security P2-045s obs e) (309.084315ms)
+  ▶ 2. VISIT_DISASSOCIATED keyed on the disassociation record
+    ✔ a disassociated visit stays blocked even if vehicle/family are repopulated (75.255739ms)
+    ✔ a queued visit with no vehicle/family and no disassociation record is not misclassified (32.203955ms)
+  ✔ 2. VISIT_DISASSOCIATED keyed on the disassociation record (107.699768ms)
+  ▶ 3. B1 gate inside the resolve write transaction
+    ✔ the gate reads and the resolve writes run inside one transaction (71.051757ms)
+    ✔ an approval invalidation racing the resolve cannot land between gate check and write (81.43284ms)
+    ✔ after invalidation, resolve is rejected with SECONDARY_APPROVAL_STALE and nothing changes (61.762045ms)
+    ✔ a forced failure after the gate passes rolls back the gate-protected resolve entirely (87.894774ms)
+  ✔ 3. B1 gate inside the resolve write transaction (302.657178ms)
+  ▶ 4. visit already in a batch → 409 VISIT_ALREADY_BATCHED
+    ✔ second batch for the same visit, Security sequence (visit placed in a batch while queued), and duplicate ids (151.764453ms)
+  ✔ 4. visit already in a batch → 409 VISIT_ALREADY_BATCHED (152.008739ms)
+  ▶ 5. shared connection: other call chains do not see, join, or roll back with an open tx
+    ✔ outside reads/writes/transactions wait for the open transaction and are independent of its rollback (8.663728ms)
+    ✔ concurrent API requests during an open transaction complete correctly afterwards (22.927069ms)
+  ✔ 5. shared connection: other call chains do not see, join, or roll back with an open tx (31.867823ms)
+✔ P2-042f (pglite) (2767.877801ms)
+▶ P2-042f item 5 (pg adapter, fake pool)
+  ✔ outside queries use the pool, concurrent transactions get their own client, nested joins (0.743596ms)
+  ✔ error type sanity (0.12554ms)
+✔ P2-042f item 5 (pg adapter, fake pool) (0.989413ms)
+ℹ tests 51
+ℹ suites 18
+ℹ pass 51
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9281.002493

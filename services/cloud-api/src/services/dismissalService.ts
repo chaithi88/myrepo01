@@ -726,9 +726,10 @@ export async function confirmPhysicalHandoff(
   idempotencyKey: string,
 ) {
   const row = await getDismissalScoped(db, actor, dismissalId);
-  // P2-131a6 NF-33 / P2-131a8 (every mode): the commit matches and its visit is found and terminal -> 409
-  // INVALID_TRANSITION before STUDENT_UNAVAILABLE. Silent otherwise (existing order). Re-checked in tx.
-  if (row.release_commit_id && String(row.release_commit_id) === body.releaseCommitId && row.visit_id) {
+  // P2-131a6 NF-33 / P2-131a8 / P2-131a10 §17.3 (every mode): the visit the row is bound to is found and
+  // terminal -> 409 INVALID_TRANSITION before STUDENT_UNAVAILABLE, whether or not releaseCommitId matches and
+  // whether or not the row has a commit. Silent otherwise (existing order). Re-checked in tx.
+  if (row.visit_id) {
     await refuseTerminalVisitInScope(db, actor.schoolId, String(row.visit_id), { sessionId: String(row.session_id) });
   }
   await assertStudentAvailable(db,actor.schoolId,String(row.session_id),String(row.student_id));
