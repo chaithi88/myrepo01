@@ -54,8 +54,12 @@ Readiness: *implemented + simulated* (fixtures/mocks, real cloud-api for existin
 | Full suite, sql.js (`RUN_ALL_REALAPI=1 RCC_EXPECT_P2094=1 RCC_EXPECT_P2094B=1`) | **424** (44 files) | 0 | 0 | 0 | 01:19:26–01:19:33 |
 | Real-API, sql.js | **104** (15 files) | 0 | 0 | 0 | 01:19:33–01:19:37 |
 | Real-API, TCP pg (`rcc-realapi-pg.sh`, throwaway embedded pg 18.4, 127.0.0.1:**46635** OS-assigned, fresh DB per file, dropped, torn down) | **104** (15 files) | 0 | 0 | 0 | 01:19:41–01:20:19, rc 0 |
-| `run-pending-p2131r-realapi.sh d9ec4c6e HEAD` (forced) | **13** | 0 | 0 | 0 | ~01:20:19–01:20:35 |
-| `run-pending-p2131rq12-realapi.sh d9ec4c6e HEAD` (forced) | **9** | 0 | 0 | 0 | ~01:20:36–01:20:52 |
+| `run-pending-p2131r-realapi.sh d9ec4c6e HEAD` (forced; RCC HEAD `b0c4555c`) | **13** | 0 | 0 | 0 | 01:21:27–01:21:43 |
+| `run-pending-p2131rq12-realapi.sh d9ec4c6e HEAD` (forced; RCC HEAD `b0c4555c`) | **9** | 0 | 0 | 0 | 01:21:45–01:22:01 |
+
+The tsc / unit / full / real-API runs above were made on the same working tree before it was committed as `b0c4555c`. The first
+pending-script runs (01:20:19–01:20:52) merged RCC `HEAD` while it still pointed at `d9ec4c6e`, so they did not include this
+change; they are kept as `*-prechange-*` logs and were rerun against `b0c4555c` (rows above).
 
 Ports 4000 / 5173 / 5432 never used.
 
