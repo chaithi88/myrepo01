@@ -39,6 +39,7 @@ import { explainServerCode } from '../src/lib/serverCodes.js';
 import { REOPEN_REASONS, explainSessionError, planSessionClose, planSessionReopen } from '../src/lib/sessionClose.js';
 import { remainingStudentsFromError } from '../src/lib/remainingStudents.js';
 import { unusedSchoolDate } from './unusedSchoolDate.js';
+import { settleProvisionedRoster } from './rosterSetup.js';
 
 const OP_PROPOSER = '33333333-3333-4333-8333-333333339601'; // exception_operator (test-local)
 const OP_NAMED = '33333333-3333-4333-8333-333333339602'; // exception_operator, named reviewer (test-local)
@@ -297,6 +298,8 @@ describe('P2-096 area 2: session close and reopen (school_admin only)', () => {
     const admin = as(IDS.userOakAdmin);
     const roles = await rolesOf(admin);
     const sessionId = await newStandardSession();
+    // P2-131b R2 provisioning (setup only): settle the provisioned roster so this close is not stopped by DISPOSITION_INCOMPLETE.
+    await settleProvisionedRoster(db, sessionId);
     const s0 = await serverSession(admin, sessionId);
 
     const noVersion = planSessionClose({ roles, sessionId, sessionStatus: s0.status, serverVersion: null, reconciliationReportId: RECON, unresolvedCaseIds: [], acknowledgements: [] });
@@ -345,6 +348,8 @@ describe('P2-096 area 2: session close and reopen (school_admin only)', () => {
     const admin = as(IDS.userOakAdmin);
     const sessionId = await newStandardSession();
     await insertDismissal(sessionId, IDS.studentAlice, null, 'expected');
+    // P2-131b R2 provisioning (setup only): leave only Alice open so the remaining list is exactly her.
+    await settleProvisionedRoster(db, sessionId, [IDS.studentAlice]);
     const s = await serverSession(admin, sessionId);
     const plan = planSessionClose({ roles: await rolesOf(admin), sessionId, sessionStatus: s.status, serverVersion: s.version, reconciliationReportId: RECON, unresolvedCaseIds: [], acknowledgements: [] });
     if (!plan.send) throw new Error(plan.message);

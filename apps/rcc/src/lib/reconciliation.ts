@@ -22,6 +22,14 @@ import { CloudApiError } from '../api/client.js';
 import { hasAnyRole } from './rccRoles.js';
 import { explainNetworkFailure, explainServerCode, NON_CONFLICT_409 } from './serverCodes.js';
 import { countDispositions, type DispositionCounts } from './dispositions.js';
+import {
+  REVERT_BLOCKER_CODES,
+  VISIT_CANCEL_BLOCKER_CODES,
+  blockerWords,
+  blockersFromError,
+  reconDetailsFromError,
+  reconDetailsWords,
+} from './reconBlockers.js';
 import { countVehiclePickupReleases } from './releaseAccounting.js';
 
 export const VISIT_EXIT_ROLES: readonly string[] = ['rcc_operator'];
@@ -233,6 +241,50 @@ export type ReconciliationSummary = {
   looksReconciled: boolean;
 };
 
+/**
+ * Session close error precedence (P2-131a7 pin at d07af09b; cloud-api closeSessionInTransaction).
+ * The first failing step wins; a refused close writes nothing. Order, after role / body validation and
+ * the session lookup (SESSION_NOT_FOUND, STALE_VERSION, ALREADY_CLOSED, INVALID_STATE):
+ *   1 DISPOSITION_INCOMPLETE  2 HELD_STAFF_REQUIRED  3 RECONCILIATION_INCOMPLETE  4 ACKNOWLEDGEMENT_INCOMPLETE
+ * Acknowledgement is last; it never hides an earlier step.
+ */
+export const CLOSE_PRECEDENCE = [
+  'DISPOSITION_INCOMPLETE',
+  'HELD_STAFF_REQUIRED',
+  'RECONCILIATION_INCOMPLETE',
+  'ACKNOWLEDGEMENT_INCOMPLETE',
+] as const;
+export type CloseStep = (typeof CLOSE_PRECEDENCE)[number];
+
+const CLOSE_STEP_WORDS: Record<CloseStep, string> = {
+  DISPOSITION_INCOMPLETE: 'every student row needs a terminal disposition (handed over, absent, bus, walker, retained, or held)',
+  HELD_STAFF_REQUIRED: 'every held student needs named responsible staff (checked only after dispositions are complete)',
+  RECONCILIATION_INCOMPLETE: 'every visit must be exited or cancelled and every batch closed (checked only after the steps above)',
+  ACKNOWLEDGEMENT_INCOMPLETE:
+    'every unresolved case needs a named owner and one acknowledgement (checked last, only after the steps above)',
+};
+
+export type CloseOrderItem = { code: CloseStep; words: string; blocking: boolean; count: number };
+
+/** The four close checks in the server's order, each marked from the loaded snapshot (server decides). */
+export function orderedCloseBlockers(
+  summary: Pick<ReconciliationSummary, 'needingDisposition' | 'heldWithoutStaff' | 'openVisits' | 'openBatches'>,
+  unresolvedCaseCount = 0,
+): CloseOrderItem[] {
+  const counts: Record<CloseStep, number> = {
+    DISPOSITION_INCOMPLETE: summary.needingDisposition.length,
+    HELD_STAFF_REQUIRED: summary.heldWithoutStaff.length,
+    RECONCILIATION_INCOMPLETE: summary.openVisits.length + summary.openBatches.length,
+    ACKNOWLEDGEMENT_INCOMPLETE: unresolvedCaseCount,
+  };
+  return CLOSE_PRECEDENCE.map((code) => ({ code, words: CLOSE_STEP_WORDS[code], blocking: counts[code] > 0, count: counts[code] }));
+}
+
+/** The earliest step the loaded snapshot says would fail, or null. Later steps never mask it. */
+export function firstCloseBlocker(items: readonly CloseOrderItem[]): CloseOrderItem | null {
+  return items.find((i) => i.blocking) ?? null;
+}
+
 export function summarizeReconciliation(input: {
   visits: readonly VisitDto[];
   batches: readonly BatchDto[];
@@ -299,11 +351,45 @@ export function classifyReconError(err: unknown): ReconErrorClass {
   return 'other';
 }
 
-/** "CODE: plain words (server detail)". Network failure gets the P2-118r2 wording. */
-export function explainReconError(err: unknown): string {
+export type ReconRoute =
+  | 'visit-exit'
+  | 'batch-begin-clearing'
+  | 'batch-close'
+  | 'visit-cancel'
+  | 'batch-discard'
+  | 'mark-absent'
+  | 'dismiss-other-method'
+  | 'dismissal-revert'
+  | 'session-close';
+
+/** Route-specific plain words for 409 INVALID_STATE (the global copy is session-specific). */
+const INVALID_STATE_WORDS: Partial<Record<ReconRoute, string>> = {
+  'visit-cancel': 'The visit cannot be cancelled.',
+  'dismissal-revert': 'The disposition cannot be reverted.',
+};
+
+/**
+ * "CODE: plain words (server detail)". Network failure gets the P2-118r2 wording. Structured
+ * details (closed blocker codes on INVALID_STATE; RECONCILIATION_INCOMPLETE remaining items) are
+ * appended in plain words; an off-schema details body is ignored, never guessed at.
+ */
+export function explainReconError(
+  err: unknown,
+  route?: ReconRoute,
+  studentLabel: (studentId: string) => string = (id) => `student ${id.slice(0, 8)}`,
+): string {
   if (err instanceof CloudApiError) {
     if (err.code === 'OFFLINE' || err.status === 0) return explainNetworkFailure(err.message);
-    const text = explainServerCode(err.code, err.serverMessage);
+    let text = explainServerCode(err.code, err.serverMessage);
+    const words = route ? INVALID_STATE_WORDS[route] : undefined;
+    if (err.code === 'INVALID_STATE' && words) {
+      text = `INVALID_STATE: ${words}${err.serverMessage ? ` (${err.serverMessage})` : ''}`;
+      const allowed = route === 'visit-cancel' ? VISIT_CANCEL_BLOCKER_CODES : REVERT_BLOCKER_CODES;
+      const blockers = blockersFromError(err.code, err.details, allowed);
+      if (blockers) text += ` Blocked by: ${blockerWords(blockers, studentLabel)}.`;
+    }
+    const recon = reconDetailsFromError(err.code, err.details);
+    if (recon) text += ` ${reconDetailsWords(recon)}`;
     return classifyReconError(err) === 'conflict' ? `${text} Refresh before trying again.` : text;
   }
   return explainNetworkFailure(err instanceof Error ? err.message : undefined);
@@ -317,7 +403,7 @@ export type ReconAttempt = { key: string; fingerprint: string; open: boolean };
 
 export function nextReconAttempt(
   prev: ReconAttempt | null,
-  route: 'visit-exit' | 'batch-begin-clearing' | 'batch-close',
+  route: ReconRoute,
   targetId: string,
   body: unknown,
   newKey: () => string = () => `${route}-${crypto.randomUUID()}`,

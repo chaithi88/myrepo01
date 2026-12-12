@@ -35,6 +35,7 @@ import {
 } from '../src/lib/handoffBlock.js';
 import { explainServerCode, isRefusalNotConflict } from '../src/lib/serverCodes.js';
 import { unusedSchoolDate } from './unusedSchoolDate.js';
+import { replaceDismissalRow } from './rosterSetup.js';
 
 const OP_ONE = '33333333-3333-4333-8333-33333348c201'; // exception_operator (test-local)
 const OP_TWO = '33333333-3333-4333-8333-33333348c202'; // exception_operator (test-local)
@@ -417,6 +418,8 @@ describe('P2-048c real cloud-api: VISIT_DISASSOCIATED on the RCC handoff call', 
     const dis = await rcc.resolveVisitUnknown(visitId, 1);
     expect(dis.disassociated).toBe(true);
     const dismissalId = randomUUID();
+    // P2-131b R2 provisioning: replace the session-start `expected` row with the state this fixture needs (setup only).
+    await replaceDismissalRow(db, sessionId, IDS.studentAlice);
     await db.run(
       `INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, visit_id, state, version)
        VALUES (?, ?, ?, ?, ?, NULL, 'ready_for_pickup', 1)`,
@@ -463,6 +466,8 @@ describe('P2-048c real cloud-api: VISIT_DISASSOCIATED on the RCC handoff call', 
       [visitId, IDS.tenant, IDS.schoolOak, sessionId, IDS.vehicleOak, IDS.familyOak],
     );
     const dismissalId = randomUUID();
+    // P2-131b R2 provisioning: replace the session-start `expected` row with the state this fixture needs (setup only).
+    await replaceDismissalRow(db, sessionId, IDS.studentJordan);
     await db.run(
       `INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, visit_id, state, version)
        VALUES (?, ?, ?, ?, ?, NULL, 'ready_for_pickup', 1)`,
@@ -490,6 +495,8 @@ describe('P2-048c real cloud-api: VISIT_DISASSOCIATED on the RCC handoff call', 
     const dis = await rcc.resolveVisitUnknown(visitId, 1);
     expect(dis.disassociated).toBe(true);
     const dismissalId = randomUUID();
+    // P2-131b R2 provisioning: replace the session-start `expected` row with the state this fixture needs (setup only).
+    await replaceDismissalRow(db, sessionId, IDS.studentAlice);
     await db.run(
       `INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, visit_id, state, version)
        VALUES (?, ?, ?, ?, ?, NULL, 'ready_for_pickup', 1)`,

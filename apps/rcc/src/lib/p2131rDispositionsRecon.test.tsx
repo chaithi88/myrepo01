@@ -151,11 +151,11 @@ describe('P2-131r dispositions (contract fixtures)', () => {
     });
   });
 
-  it('no RCC recording control this wave: the gate is closed for every role, incl. classroom_staff', () => {
-    expect(RCC_RENDERS_DISPOSITION_RECORDING).toBe(false);
-    expect(DISPOSITION_RECORD_ROLES).toEqual(['classroom_staff']);
-    for (const r of ALL_ROLES) expect(canRecordDispositionInRcc([r])).toBe(false);
-    expect(canRecordDispositionInRcc(ALL_ROLES)).toBe(false);
+  it('Q1 (P2-131a4): RCC recording gate is school_admin only; contract roles are classroom_staff + school_admin', () => {
+    expect(RCC_RENDERS_DISPOSITION_RECORDING).toBe(true);
+    expect(DISPOSITION_RECORD_ROLES).toEqual(['classroom_staff', 'school_admin']);
+    for (const r of ALL_ROLES) expect(canRecordDispositionInRcc([r])).toBe(r === 'school_admin');
+    expect(canRecordDispositionInRcc(['rcc_operator', 'pickup_staff'])).toBe(false);
   });
 
   it('Live roster list shows bus / walker / absent as dispositions with no recording button', () => {

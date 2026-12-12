@@ -32,6 +32,7 @@ import { remainingStudentsFromError } from '../src/lib/remainingStudents.js';
 import { canOpenSession, resolveSchoolDate, schoolTimezoneFromServer } from '../src/lib/schoolDate.js';
 import { planSessionClose } from '../src/lib/sessionClose.js';
 import { unusedSchoolDate } from './unusedSchoolDate.js';
+import { replaceDismissalRow, settleProvisionedRoster } from './rosterSetup.js';
 
 const RECON = '0f0f0f0f-0000-4000-8000-000000009701';
 const NON_TERMINAL = ['expected', 'staging_requested', 'staging_acknowledged', 'ready_for_pickup', 'release_authorized'];
@@ -70,6 +71,7 @@ async function insertStudent(id: string, schoolId: string, name: string) {
 }
 
 async function insertDismissal(sessionId: string, schoolId: string, studentId: string, state: string): Promise<string> {
+  await replaceDismissalRow(db, sessionId, studentId);
   const id = randomUUID();
   await db.run(
     `INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, visit_id, state, version)
@@ -163,6 +165,9 @@ describe.runIf(RUN_A)('P2-096 (A) GET /v1/me memberships[].timezone (1dd6c52) �
 describe.runIf(RUN_B)('P2-096 (B) PRD-009.2 close 409 DISPOSITION_INCOMPLETE details (3e45faa) — Backend P2-094', () => {
   it('school_admin close with ≥2 non-terminal dismissals: closed details, complete sorted school-scoped list, RCC panel names everyone', async () => {
     const sessionId = await newSession();
+    // P2-131b R2 provisioning (setup only): the seeded Jordan row is provisioned `expected`; settle it so the
+    // non-terminal list is exactly the rows this test inserts. Rows inserted below replace provisioned ones.
+    await settleProvisionedRoster(db, sessionId);
     // Test-local synthetic students chosen to exercise the order: case-insensitive name, then studentId.
     const S = {
       zed: '44444444-4444-4444-8444-000000009721', // 'Zed Synthetic'

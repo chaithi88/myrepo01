@@ -429,7 +429,12 @@ async function c_10_5_2b(h: Harness): Promise<string> {
   const ho = await expectNoWrite(h, 'handoff on absent student', async () => post(h, `/v1/dismissals/${djNow.id}/handoff`, RCC, { expectedVersion: djNow.version, visitId: v }));
   expectCode(ho, 409, 'STUDENT_UNAVAILABLE', 'handoff on absent student');
   out.push(`handoff=${cm(ho)}`);
-  return `sibling=${sib.state}; visit=${vs.state}; ${out.join('; ')}; commit (both) and confirm-physical on the absent student need a reservation/commit created while the student was ready, which cannot exist for an absent student via product routes — those sub-probes not covered`;
+  // confirm-physical is addressed by dismissal id (OpenAPI confirmPhysicalHandoff); the absent row is the target.
+  const cp = await expectNoWrite(h, 'confirm-physical on absent student', async () =>
+    post(h, `/v1/dismissals/${djNow.id}/confirm-physical-handoff`, RCC, { expectedVersion: djNow.version, releaseCommitId: randomUUID() }));
+  expectCode(cp, 409, 'STUDENT_UNAVAILABLE', 'confirm-physical on absent student');
+  out.push(`confirm-physical=${cm(cp)}`);
+  return `sibling=${sib.state}; visit=${vs.state}; ${out.join('; ')}; commit (visit reservation and delegation) not covered: commit is addressed by reservationId, and an absent student cannot hold a reservation created through product routes (mark-absent is only allowed from expected/staging_requested, before any reservation), so there is no reservation of the absent student to commit`;
 }
 
 async function c_10_5_2c(h: Harness): Promise<string> {
@@ -676,14 +681,37 @@ async function c_10_5_8a(h: Harness): Promise<string> {
 }
 
 async function c_10_5_8b(h: Harness): Promise<string> {
+  // Oracle: handoff :239 item 8; design P2-131a_…md:351 (Q-A3 fail-closed default);
+  // OpenAPI validateQrPresentation :1898, mintClaimPresentation :2582-2584 (mint and renew).
+  const out: string[] = [];
   const s = await enh(h, '1058b');
   const v = await visit(h, s.sessionId, [J]);
   await absent(h, s.sessionId, J);
-  const out: string[] = [];
   const ga = await expectNoWrite(h, 'guardian-arrival absent', async () => post(h, `/v1/visits/${v}/guardian-arrival`, VER, { studentId: J, guardianUserId: GUARD }));
   expectCode(ga, 409, 'STUDENT_UNAVAILABLE', 'guardian-arrival on absent student');
   out.push(`guardian-arrival=${cm(ga)}`);
-  return `${out.join('; ')}; QR validate / presentation mint / renew not covered: a date-aligned presentation for Jordan on the session date is not available via product routes in this sweep (seed delegation is bound to the seed date), and an unknown token answers 200 valid:false QR_UNKNOWN before any student check, so it cannot probe Q-A3`;
+
+  const today = await seedEnhancedToday(h);
+  if (!today) {
+    notRun(`not reachable via product routes on this run: guardian-arrival=${cm(ga)}; QR validate / mint / renew: a live date-aligned presentation needs the seeded Enhanced session (${SEED_ENH_SESSION}) active on today's CT date (${ctToday()}), which is not the case on this run`);
+  }
+  const sid = today!.sessionId;
+  const dp = await delegatePresentation(h, BOB, SYNTH_GUARD, today!.date);
+  const va = await visit(h, sid, [BOB]);
+  const ctl = await post(h, '/v1/qr-presentations/validate', VER, { opaqueToken: dp.opaqueToken, visitId: va });
+  check(ctl.statusCode === 200 && ctl.json().valid === true, `control: presentation not valid before absent: ${cm(ctl)} ${ctl.body.slice(0, 160)}`);
+  out.push(`control qr-validate before absent=${cm(ctl)} valid=${ctl.json().valid}`);
+  await absent(h, sid, BOB);
+  const qr = await expectNoWrite(h, 'qr validate absent', async () => post(h, '/v1/qr-presentations/validate', VER, { opaqueToken: dp.opaqueToken, visitId: va }));
+  expectCode(qr, 409, 'STUDENT_UNAVAILABLE', 'QR validate on absent student');
+  out.push(`qr-validate=${cm(qr)}`);
+  const mint = await expectNoWrite(h, 'presentation mint absent', async () => pubPost(h, `/v1/claims/${encodeURIComponent(dp.claimToken)}/presentations`));
+  expectCode(mint, 409, 'STUDENT_UNAVAILABLE', 'presentation mint on absent student');
+  out.push(`mint=${cm(mint)}`);
+  const renew = await expectNoWrite(h, 'presentation renew absent', async () => pubPost(h, `/v1/claims/${encodeURIComponent(dp.claimToken)}/presentations/renew`));
+  expectCode(renew, 409, 'STUDENT_UNAVAILABLE', 'presentation renew on absent student');
+  out.push(`renew=${cm(renew)}`);
+  return `${out.join('; ')}; fixture: seeded Enhanced session on ${today!.date}, product delegation + approve-access + mint for Bob (synthetic guardian)`;
 }
 
 async function c_10_5_9(h: Harness): Promise<string> {
@@ -1631,6 +1659,44 @@ async function c_C_XSURF_01(h: Harness): Promise<string> {
 // ======================= dispatcher =======================
 
 type Impl = (h: Harness) => Promise<string>;
+// ---- c3 gap fixtures: date-aligned delegation + presentation via product routes ----
+const SEED_ENH_SESSION = 'bbbb2222-2222-4222-8222-222222222201';
+function ctToday(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date());
+}
+async function pubPost(h: Harness, url: string): Promise<R> {
+  const r = await h.app.inject({ method: 'POST', url, headers: { 'content-type': 'application/json' }, payload: {} });
+  return { statusCode: r.statusCode, body: r.body, json: () => JSON.parse(r.body || '{}') };
+}
+/**
+ * The seeded Oakridge Enhanced session is the only Enhanced session that can be active on today's CT date
+ * (a new session for today is 409 SESSION_DATE_ACTIVE). Presentation mint/renew only succeed inside the
+ * delegation window, so a date-aligned presentation needs that session's date to be today.
+ */
+async function seedEnhancedToday(h: Harness): Promise<{ sessionId: string; date: string } | null> {
+  const row = await h.db.get<{ d: unknown; status: string; mode: string }>(
+    `SELECT school_date AS d, status, mode FROM dismissal_session WHERE id = ?`, [SEED_ENH_SESSION]);
+  if (!row || row.status !== 'active') return null;
+  const d = row.d instanceof Date ? row.d.toISOString().slice(0, 10) : String(row.d).slice(0, 10);
+  if (d !== ctToday()) return null;
+  return { sessionId: SEED_ENH_SESSION, date: d };
+}
+async function delegatePresentation(h: Harness, student: string, guardian: string, date: string): Promise<{ delegationId: string; opaqueToken: string; claimToken: string }> {
+  const cr = await post(h, '/v1/delegations', guardian, {
+    studentId: student, schoolDate: date, windowStart: `${date}T00:00:00-06:00`, windowEnd: `${date}T23:59:00-06:00`,
+    delegateName: 'QA c3 Synthetic Delegate', delegateContact: 'qa-c3@example.invalid', consentAcknowledged: true,
+  });
+  if (cr.statusCode !== 201) throw new Error(`fixture delegation create: ${cm(cr)} ${cr.body.slice(0, 200)}`);
+  const tok = cr.json().claimToken as string;
+  if (!tok) throw new Error('fixture delegation create returned no claimToken');
+  const ap = await pubPost(h, `/v1/claims/${encodeURIComponent(tok)}/approve-access`);
+  if (ap.statusCode !== 200) throw new Error(`fixture approve-access: ${cm(ap)}`);
+  const m = await pubPost(h, `/v1/claims/${encodeURIComponent(tok)}/presentations`);
+  const opaque = m.json()?.presentation?.opaqueToken as string | undefined;
+  if (m.statusCode !== 200 || !opaque) throw new Error(`fixture presentation mint: ${m.statusCode} outcome=${m.json()?.outcome}`);
+  return { delegationId: cr.json().delegationId as string, opaqueToken: opaque, claimToken: tok };
+}
+
 const IMPL: Record<string, Impl> = {
   'Q131q-10.5.1a': c_10_5_1a,
   'Q131q-10.5.1b': c_10_5_1b,

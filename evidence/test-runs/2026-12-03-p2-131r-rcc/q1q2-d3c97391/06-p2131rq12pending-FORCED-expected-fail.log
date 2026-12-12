@@ -1,0 +1,173 @@
+start 2026-12-03 20:16:48 CST
+
+ RUN  v4.1.11 /workspace/rideguard-wt-rcc-p2131r/apps/rcc
+
+stdout | realapi/p2131rq12pending.realapi.test.ts
+[p2131rq12pending] probe port=43351 driver=sqljs adminRecord=absent revert=absent visitCancel=absent batchDiscard=absent FORCED
+
+ ✓ realapi/p2131rq12pending.realapi.test.ts > P2-131r round 3 harness (always runs) > ephemeral port; userOakRcc keeps rcc_operator + pickup_staff and gets no RCC record control 7ms
+ × realapi/p2131rq12pending.realapi.test.ts > P2-131r (Q1) school_admin records from RCC — hard assertions against the live server > absent with a reasonCode via the RCC plan; replay is stored; rcc_operator 403; missing / unknown reason 422; held INVALID_TRANSITION 13ms
+   → no dismissal row for 44444444-4444-4444-8444-444444444401
+ × realapi/p2131rq12pending.realapi.test.ts > P2-131r (Q1) school_admin records from RCC — hard assertions against the live server > bus with a matching plan records dismissed_other_method/bus; no plan -> METHOD_MISMATCH (Q3); classroom_staff still records without reasonCode 10ms
+   → no dismissal row for 44444444-4444-4444-8444-444444444405
+ × realapi/p2131rq12pending.realapi.test.ts > P2-131r (Q2) revert — hard assertions against the live server > absent -> expected with visitId null and otherMethod null; replay stored; ROLE_DENIED for rcc_operator and classroom_staff; reason required 14ms
+   → expected [ 404, 'UNKNOWN' ] to deeply equal [ 403, 'ROLE_DENIED' ]
+ × realapi/p2131rq12pending.realapi.test.ts > P2-131r (Q2) revert — hard assertions against the live server > absent row bound to a live visit -> INVALID_STATE visit_binding_live (parsed); held -> INVALID_TRANSITION; draft session -> SESSION_NOT_ACTIVE 7ms
+   → expected [ 404, 'UNKNOWN' ] to deeply equal [ 409, 'INVALID_STATE' ]
+ × realapi/p2131rq12pending.realapi.test.ts > P2-131r (VC) visit cancel — hard assertions against the live server > all_students_non_car via the RCC plan; replay stored; school_admin 403; afterwards a school_admin revert unbinds the student 13ms
+   → expected [ 404, 'UNKNOWN' ] to deeply equal [ 403, 'ROLE_DENIED' ]
+ × realapi/p2131rq12pending.realapi.test.ts > P2-131r (VC) visit cancel — hard assertions against the live server > blockers: student_not_non_car, not_disassociated, student_held (parsed); pickup_resolved INVALID_TRANSITION; nothing written 5ms
+   → expected [ 404, 'UNKNOWN' ] to deeply equal [ 409, 'INVALID_STATE' ]
+ × realapi/p2131rq12pending.realapi.test.ts > P2-131r (BD) batch discard — hard assertions against the live server > discards a batch whose only member is cancelled; replay stored; school_admin 403; a live member -> RECONCILIATION_INCOMPLETE; exit_authorized -> INVALID_TRANSITION 8ms
+   → expected [ 404, 'UNKNOWN' ] to deeply equal [ 403, 'ROLE_DENIED' ]
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  realapi/p2131rq12pending.realapi.test.ts > P2-131r (Q1) school_admin records from RCC — hard assertions against the live server > absent with a reasonCode via the RCC plan; replay is stored; rcc_operator 403; missing / unknown reason 422; held INVALID_TRANSITION
+Error: no dismissal row for 44444444-4444-4444-8444-444444444401
+ ❯ rowOf realapi/p2131rq12pending.realapi.test.ts:145:17
+    143| async function rowOf(sessionId: string, studentId: string): Promise<Di…
+    144|   const r = (await snapshot(sessionId)).dismissals.find((d) => d.stude…
+    145|   if (!r) throw new Error(`no dismissal row for ${studentId}`);
+       |                 ^
+    146|   return r;
+    147| }
+ ❯ realapi/p2131rq12pending.realapi.test.ts:218:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  realapi/p2131rq12pending.realapi.test.ts > P2-131r (Q1) school_admin records from RCC — hard assertions against the live server > bus with a matching plan records dismissed_other_method/bus; no plan -> METHOD_MISMATCH (Q3); classroom_staff still records without reasonCode
+Error: no dismissal row for 44444444-4444-4444-8444-444444444405
+ ❯ rowOf realapi/p2131rq12pending.realapi.test.ts:145:17
+    143| async function rowOf(sessionId: string, studentId: string): Promise<Di…
+    144|   const r = (await snapshot(sessionId)).dismissals.find((d) => d.stude…
+    145|   if (!r) throw new Error(`no dismissal row for ${studentId}`);
+       |                 ^
+    146|   return r;
+    147| }
+ ❯ realapi/p2131rq12pending.realapi.test.ts:250:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  realapi/p2131rq12pending.realapi.test.ts > P2-131r (Q2) revert — hard assertions against the live server > absent -> expected with visitId null and otherMethod null; replay stored; ROLE_DENIED for rcc_operator and classroom_staff; reason required
+AssertionError: expected [ 404, 'UNKNOWN' ] to deeply equal [ 403, 'ROLE_DENIED' ]
+
+- Expected
++ Received
+
+  [
+-   403,
+-   "ROLE_DENIED",
++   404,
++   "UNKNOWN",
+  ]
+
+ ❯ realapi/p2131rq12pending.realapi.test.ts:283:34
+    281|     for (const c of [rcc, teacher]) {
+    282|       const d = await apiError(c.revertDismissal(id, plan.body, key('r…
+    283|       expect([d.status, d.code]).toEqual([403, 'ROLE_DENIED']);
+       |                                  ^
+    284|     }
+    285|     const noReason = await apiError(admin.request('POST', `/v1/dismiss…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  realapi/p2131rq12pending.realapi.test.ts > P2-131r (Q2) revert — hard assertions against the live server > absent row bound to a live visit -> INVALID_STATE visit_binding_live (parsed); held -> INVALID_TRANSITION; draft session -> SESSION_NOT_ACTIVE
+AssertionError: expected [ 404, 'UNKNOWN' ] to deeply equal [ 409, 'INVALID_STATE' ]
+
+- Expected
++ Received
+
+  [
+-   409,
+-   "INVALID_STATE",
++   404,
++   "UNKNOWN",
+  ]
+
+ ❯ realapi/p2131rq12pending.realapi.test.ts:306:32
+    304|     const id = await setDismissal(sid, IDS.studentBob, 'absent', vid);…
+    305|     const e = await apiError(admin.revertDismissal(id, { expectedVersi…
+    306|     expect([e.status, e.code]).toEqual([409, 'INVALID_STATE']);
+       |                                ^
+    307|     const blockers = blockersFromError(e.code, e.details, REVERT_BLOCK…
+    308|     expect(blockers?.map((b) => b.code)).toContain('visit_binding_live…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  realapi/p2131rq12pending.realapi.test.ts > P2-131r (VC) visit cancel — hard assertions against the live server > all_students_non_car via the RCC plan; replay stored; school_admin 403; afterwards a school_admin revert unbinds the student
+AssertionError: expected [ 404, 'UNKNOWN' ] to deeply equal [ 403, 'ROLE_DENIED' ]
+
+- Expected
++ Received
+
+  [
+-   403,
+-   "ROLE_DENIED",
++   404,
++   "UNKNOWN",
+  ]
+
+ ❯ realapi/p2131rq12pending.realapi.test.ts:338:42
+    336|     if (!plan.send) throw new Error(plan.message);
+    337|     const denied = await apiError(admin.cancelVisit(vid, plan.body, ke…
+    338|     expect([denied.status, denied.code]).toEqual([403, 'ROLE_DENIED']);
+       |                                          ^
+    339|     const k = key('cancel');
+    340|     const res = await rcc.cancelVisit(vid, plan.body, k);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  realapi/p2131rq12pending.realapi.test.ts > P2-131r (VC) visit cancel — hard assertions against the live server > blockers: student_not_non_car, not_disassociated, student_held (parsed); pickup_resolved INVALID_TRANSITION; nothing written
+AssertionError: expected [ 404, 'UNKNOWN' ] to deeply equal [ 409, 'INVALID_STATE' ]
+
+- Expected
++ Received
+
+  [
+-   409,
+-   "INVALID_STATE",
++   404,
++   "UNKNOWN",
+  ]
+
+ ❯ realapi/p2131rq12pending.realapi.test.ts:358:34
+    356|     await setDismissal(sid, IDS.studentBob, 'expected', v1);
+    357|     const e1 = await apiError(rcc.cancelVisit(v1, { expectedVersion: 1…
+    358|     expect([e1.status, e1.code]).toEqual([409, 'INVALID_STATE']);
+       |                                  ^
+    359|     expect(blockersFromError(e1.code, e1.details, VISIT_CANCEL_BLOCKER…
+    360|     const e2 = await apiError(rcc.cancelVisit(v1, { expectedVersion: 1…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  realapi/p2131rq12pending.realapi.test.ts > P2-131r (BD) batch discard — hard assertions against the live server > discards a batch whose only member is cancelled; replay stored; school_admin 403; a live member -> RECONCILIATION_INCOMPLETE; exit_authorized -> INVALID_TRANSITION
+AssertionError: expected [ 404, 'UNKNOWN' ] to deeply equal [ 403, 'ROLE_DENIED' ]
+
+- Expected
++ Received
+
+  [
+-   403,
+-   "ROLE_DENIED",
++   404,
++   "UNKNOWN",
+  ]
+
+ ❯ realapi/p2131rq12pending.realapi.test.ts:394:42
+    392|     if (!plan.send) throw new Error(plan.message);
+    393|     const denied = await apiError(admin.discardBatch(b1, plan.body, ke…
+    394|     expect([denied.status, denied.code]).toEqual([403, 'ROLE_DENIED']);
+       |                                          ^
+    395|     const k = key('discard');
+    396|     const res = await rcc.discardBatch(b1, plan.body, k);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  7 failed | 1 passed (8)
+   Start at  20:16:48
+   Duration  912ms (transform 441ms, setup 0ms, import 729ms, tests 80ms, environment 0ms)
+
+rc=1 end 2026-12-03 20:16:49 CST (EXPECTED FAIL: routes absent on d3c97391 server)

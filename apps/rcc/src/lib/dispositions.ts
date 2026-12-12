@@ -11,9 +11,11 @@
  *   grants guardian authority. INV-DISP-2: absent / dismissed_other_method block car pickup for the
  *   school date (409 STUDENT_UNAVAILABLE); they are not vehicle pickup releases.
  *
- * Recording (P2-131r item 4): Q1 is OPEN, so the contract's fail-closed default is classroom_staff
- * only. The RCC renders NO recording control this wave. canRecordDispositionInRcc() is the single
- * gate a later control must go through; it is false while RCC_RENDERS_DISPOSITION_RECORDING is false.
+ * Recording (P2-131a4, Q1 approved by Chandra 2026-12-03 7:47 PM CT, as reported by RG Coordinator):
+ * the contract's recording roles are classroom_staff (assigned classroom only; reasonCode optional)
+ * and school_admin (own school; closed reasonCode required). rcc_operator stays 403 ROLE_DENIED.
+ * The RCC surface (Architect §10.3 item 1) records for school_admin only; classroom_staff record from
+ * Teacher. canRecordDispositionInRcc() is the single gate for the RCC control.
  */
 import type { DismissalDto } from '../api/types.js';
 import { hasAnyRole } from './rccRoles.js';
@@ -100,15 +102,29 @@ export function dispositionLabel(d: DispositionInput): string | null {
 export const DISPOSITION_NOT_RELEASE_NOTE =
   'Absent, bus and walker are dispositions, not releases. They are not counted as vehicle pickups, car pickup is not available for that student today, and they do not clear holds or give anyone pickup authority.';
 
-/** Q1 OPEN: the contract's fail-closed recording role set. */
-export const DISPOSITION_RECORD_ROLES: readonly string[] = ['classroom_staff'];
+/** Contract recording roles (MarkAbsentRequest / DismissOtherMethodRequest, Q1 approved). */
+export const DISPOSITION_RECORD_ROLES: readonly string[] = ['classroom_staff', 'school_admin'];
 
-/** P2-131r item 4: no RCC recording control this wave. Flip only after Chandra answers Q1. */
-export const RCC_RENDERS_DISPOSITION_RECORDING = false;
+/**
+ * Roles that get the RCC recording control: school_admin only (Architect P2-131a §10.3 item 1;
+ * classroom_staff record from Teacher; rcc_operator is denied by the contract, §10.3 item 5).
+ */
+export const RCC_DISPOSITION_RECORD_ROLES: readonly string[] = ['school_admin'];
 
-/** The one gate for a future RCC recording control. False this wave whatever the roles. */
+/** Contract revert role (POST /dismissals/{dismissalId}/revert, Q2 approved): school_admin only. */
+export const DISPOSITION_REVERT_ROLES: readonly string[] = ['school_admin'];
+
+/** Q1 is approved; the RCC renders the school_admin recording control from P2-131a4. */
+export const RCC_RENDERS_DISPOSITION_RECORDING = true;
+
+/** The one gate for the RCC recording control: school_admin (whatever other roles the user holds). */
 export function canRecordDispositionInRcc(roles: readonly string[]): boolean {
-  return RCC_RENDERS_DISPOSITION_RECORDING && hasAnyRole(roles, DISPOSITION_RECORD_ROLES);
+  return RCC_RENDERS_DISPOSITION_RECORDING && hasAnyRole(roles, RCC_DISPOSITION_RECORD_ROLES);
+}
+
+/** The one gate for the RCC revert control: school_admin only. */
+export function canRevertDispositionInRcc(roles: readonly string[]): boolean {
+  return hasAnyRole(roles, DISPOSITION_REVERT_ROLES);
 }
 
 export type DispositionCounts = {

@@ -1,0 +1,7 @@
+### 15.5 QA delta
+
+1. Standard mode, `authorizeHandoff` and `confirmPhysicalHandoff`, each × `cancelled`, `exited`, `pickup_resolved`: 409 `INVALID_TRANSITION`, zero writes (no dismissal change, audit, outbox or idempotency record). Include the NF-33 window: Standard cancel (`all_students_non_car`) or exit, Q2 revert, stage to `ready_for_pickup`, then handoff on the terminal visit. Cells that cannot be reached through product routes are declared not-run with the reason, as for the Enhanced matrix; use fixtures only where QA already does.
+2. Enhanced cells for the same two routes stay as they are (regression).
+3. Check order in Standard: terminal visit beats `STUDENT_UNAVAILABLE` and `NOT_ASSOCIATED`; not-found / scope still wins.
+4. NF-30: revert, mark-absent, dismiss-other-method with an upper- or mixed-case `dismissalId` on pg and PGlite: same status as lower-case; `idempotency_record.target` lower-case; lower then upper with the same key and body replays (one record, one audit row). sql.js: upper-case id stays 404.
+5. The uncovered routes in 15.3 are not QA failures of this wave; report them as inventory only.

@@ -1,0 +1,44 @@
+[2026-12-03 19:38:01 CST] P2-091 run: sha 1902b4247ce4c7ad98c9efe7ab112408e5cf3a1e -> /tmp/p2131t2/qa-be (harness from /workspace/rideguard-wt-teacher-p2131t2/tests/e2e-journeys/p2-091)
+[2026-12-03 19:38:03 CST] worktree /tmp/p2091-run-1902b42-303194 at 1902b4247ce4c7ad98c9efe7ab112408e5cf3a1e; harness copied
+[2026-12-03 19:38:12 CST] embedded postgres ok: postgres (PostgreSQL) 18.4
+[2026-12-03 19:38:14 CST] build @rideguard/domain ok
+[2026-12-03 19:38:15 CST] build @rideguard/api-client ok
+[2026-12-03 19:38:16 CST] build @rideguard/device-adapters ok
+[2026-12-03 19:38:17 CST] build @rideguard/ui ok
+[2026-12-03 19:38:19 CST] build @rideguard/edge ok
+[2026-12-03 19:38:20 CST] build @rideguard/cloud-api ok
+[2026-12-03 19:38:20 CST] throwaway PG up on 127.0.0.1:55480
+[2026-12-03 19:38:20 CST] self-tests: node --import tsx tests/e2e-journeys/p2-091/selftest.ts --out $EVID/selftest
+[2026-12-03 19:38:23 CST] self-tests exit 0
+[2026-12-03 19:38:23 CST] journeys: node --import tsx tests/e2e-journeys/p2-091/main.ts --sha 1902b4247ce4c7ad98c9efe7ab112408e5cf3a1e --out $EVID --journeys J1B,J2B,J6
+P2-091 e2e journeys | sha=1902b4247ce4c7ad98c9efe7ab112408e5cf3a1e | repo HEAD=1902b4247ce4c7ad98c9efe7ab112408e5cf3a1e | api=http://127.0.0.1:4185 | out=/tmp/p2131t2/qa-be | start 12/03/2026, 19:38:23 CST
+PG ok: PostgreSQL 18.4 on x86_64-pc-linux-gnu on 127.0.0.1:55480
+
+== J1B: Teacher UI (Playwright/Chrome): guardian list + arrival -> reserve -> commit -> split ready-card (physical gated; 2 refused-authorize negatives) -> authorize -> physical (db rg_qa_p2091_j1b_mx8bedm1)
+starting teacher-web on http://localhost:3185 (NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:4185)
+
+P2-091 BROWSER SETUP FAILED: Playwright Chrome launch failed (DISPLAY=:12): browserType.launch: Target page, context or browser has been closed
+
+
+== J2B: Teacher UI (Playwright/Chrome): delegate token typed by operator -> validate -> reserve/commit consumption -> split ready-card authorize -> physical (db rg_qa_p2091_j2b_mx8begl9)
+
+P2-091 BROWSER SETUP FAILED: Playwright Chrome launch failed (DISPLAY=:12): browserType.launch: Target page, context or browser has been closed
+
+
+== J6: Standard Mode regression (db rg_qa_p2091_j6_mx8behsa)
+  [passed] J6.01 school_admin creates + starts a STANDARD session (next CT day)
+  [passed] J6.02 Stage Jordan (visit -> batch lock/stage -> Teacher acknowledge -> ready_for_pickup)
+  [passed] J6.03 Stage Riley on a second visit (for association check)
+  [passed] J6.04 Handoff Jordan under Riley's visit -> 409 NOT_ASSOCIATED, nothing written
+  [passed] J6.05 HANDOFF (Standard, eligible recorded guardian, no verification/reservation) -> 200 release_authorized
+  [passed] J6.06 PHYSICAL HANDOFF -> 200 handed_over
+  [passed] J6.07 Consistent reads: Parent Today (schoolDate) handed_over; Teacher list/snapshot = RCC snapshot; Riley still ready
+  [passed] J6.08 Standard session exposes no Enhanced reservation: reserve-release on Standard -> 409 MODE_NOT_ENHANCED
+
+Totals: {"passed":8,"failed":0,"skipped":0,"not-run":22,"total":30}
+Results: /tmp/p2131t2/qa-be/results.json
+[2026-12-03 19:38:29 CST] journeys exit 0
+[2026-12-03 19:38:30 CST] throwaway PG stopped + removed (/tmp/p2131t2-qa-pg)
+[2026-12-03 19:38:32 CST] scratch worktree removed
+[2026-12-03 19:38:32 CST] demo PIDs unchanged
+[2026-12-03 19:38:32 CST] exit 0
