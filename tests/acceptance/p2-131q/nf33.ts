@@ -391,7 +391,7 @@ async function fire(h: Harness, op: AuthOp, ctx: TerminalCtx) {
         `/v1/dismissals/${ctx.dismissalId}/confirm-physical-handoff`,
         RCC,
         // cancelled bound row has no commit: "any releaseCommitId" (a10 §17.5 :618-619) -> a fresh synthetic uuid.
-        { expectedVersion: ctx.dismissalVersion, releaseCommitId: ctx.releaseCommitId ?? (state === 'cancelled' ? randomUUID() : undefined) },
+        { expectedVersion: ctx.dismissalVersion, releaseCommitId: ctx.releaseCommitId ?? (ctx.state === 'cancelled' ? randomUUID() : undefined) },
         idem,
       );
   }
