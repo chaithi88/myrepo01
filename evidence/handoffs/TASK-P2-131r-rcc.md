@@ -68,7 +68,7 @@ listed at the end. Assigned by RG Coordinator, Sat 2026-12-12 (12:37 AM CST).
 | Full suite, sql.js (`RUN_ALL_REALAPI=1 RCC_EXPECT_P2094=1 RCC_EXPECT_P2094B=1`) | **410** (42 files) | 0 | 0 | 0 | 00:42:04–00:42:11 |
 | Real-API, sql.js | **101** (14 files) | 0 | 0 | 0 | 00:42:11–00:42:14 |
 | Real-API, TCP pg (`rcc-realapi-pg.sh`, throwaway embedded pg 18.4, 127.0.0.1:**49215** OS-assigned, fresh DB per file, dropped, torn down) | **101** (14 files) | 0 | 0 | 0 | 00:42:19–00:42:58, rc 0 |
-| `run-pending-p2131r-realapi.sh d07af09b HEAD` (forced; logs `pending-p2131r-*`; rerun to restore logs overwritten by the q12 script) | **13** | 0 | 0 | 0 | 00:43:05–00:43:24 and rerun (see log) |
+| `run-pending-p2131r-realapi.sh d07af09b HEAD` (forced; logs `pending-p2131r-*`; first run 00:43:05–00:43:24 had its logs overwritten, rerun kept) | **13** | 0 | 0 | 0 | 00:44:21–00:44:40 |
 | `run-pending-p2131rq12-realapi.sh d07af09b HEAD` (forced; logs `pending-q12-*`) | **9** | 0 | 0 | 0 | 00:43:26–00:43:43 |
 
 Ports 4000 / 5173 / 5432 never used.
