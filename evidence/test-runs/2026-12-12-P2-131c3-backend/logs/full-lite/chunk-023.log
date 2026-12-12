@@ -1,0 +1,66 @@
+▶ P2-123b pickup-person binding (sqljs)
+  ✔ no recorded party: arbitrary client identity refused before insert/audit/idempotency (17.981691ms)
+  ✔ guardian: server-recorded guardian accepted; another valid user, unknown uuid and placeholder refused (17.590503ms)
+  ✔ delegate: actual recorded grant identity accepted, creator guardian is never delegate identity (16.313808ms)
+  ✔ guardian: legacy unrelated person_ref cannot satisfy named or unnamed handoff (22.19109ms)
+  ✔ delegate: legacy unrelated person_ref cannot satisfy named or unnamed handoff (15.912207ms)
+  ✔ identity for a different child on the same visit cannot satisfy this child (17.71556ms)
+  ✔ old successful verification replay cannot relabel a replacement party (9.761062ms)
+  ✔ valid verification replay is one audited record; refused key can be corrected (11.079772ms)
+  ✔ real pg verification-versus-takeover race: old verification never authorizes new guardian (58.58062ms)
+✔ P2-123b pickup-person binding (sqljs) (305.767777ms)
+▶ P2-123b pickup-person binding (pglite)
+  ✔ no recorded party: arbitrary client identity refused before insert/audit/idempotency (27.481356ms)
+  ✔ guardian: server-recorded guardian accepted; another valid user, unknown uuid and placeholder refused (58.699291ms)
+  ✔ delegate: actual recorded grant identity accepted, creator guardian is never delegate identity (74.848643ms)
+  ✔ guardian: legacy unrelated person_ref cannot satisfy named or unnamed handoff (94.725643ms)
+  ✔ delegate: legacy unrelated person_ref cannot satisfy named or unnamed handoff (103.781376ms)
+  ✔ identity for a different child on the same visit cannot satisfy this child (101.911237ms)
+  ✔ old successful verification replay cannot relabel a replacement party (48.559079ms)
+  ✔ valid verification replay is one audited record; refused key can be corrected (44.32155ms)
+  ✔ real pg verification-versus-takeover race: old verification never authorizes new guardian (415.330983ms)
+✔ P2-123b pickup-person binding (pglite) (2772.149567ms)
+▶ P2-029a cancel pending change request
+  ✔ guardian cancels own pending request; live plan unchanged; event emitted (25.802729ms)
+  ✔ school_admin cancels a pending request; rcc can read cancelled but not cancel (11.640441ms)
+  ✔ allows cancel after cutoff and does not change the live plan (5.84025ms)
+✔ P2-029a cancel pending change request (156.028275ms)
+▶ P2-029a scope denials
+  ✔ denies missing permission, other guardian, missing relationship, and cross-school (9.002184ms)
+  ✔ rejects bay fields (3.176177ms)
+✔ P2-029a scope denials (12.459415ms)
+▶ P2-029a terminal and concurrency
+  ✔ 409 ALREADY_DECIDED for applied, approved, rejected, and cancelled (26.585208ms)
+  ✔ 409 STALE_VERSION while still pending; missing expectedVersion is 422 (4.706608ms)
+  ✔ decide wins then cancel does not revert; cancel wins then decide does not apply (11.906348ms)
+✔ P2-029a terminal and concurrency (43.649235ms)
+▶ P2-111 QR validate binds the pass's student to the visit (sqljs)
+  ✔ C control: the pass on a visit carrying its student -> 200 valid, one party row + one audit, not consumed (18.23648ms)
+  ✔ V1 same school: A's pass (Jordan) on B's visit (Bob only) -> refused, nothing written, not consumed (4.402936ms)
+  ✔ V2 same school: pass on a visit with no shared students (Alice + Bob) -> refused, nothing written (4.327052ms)
+  ✔ V2b same school: pass on a visit with no students at all -> refused, nothing written (3.13364ms)
+  ✔ V3 multi-student visit, pass covers only some (Jordan + Bob) -> 200 valid for Jordan only; nothing recorded for Bob (7.745168ms)
+  ✔ V3b sibling-only visit (Riley, same guardians) with Jordan's pass -> refused, nothing written (3.302638ms)
+  ✔ X1 cross-school: Oak verifier, Oak pass, Pine visit -> refused, nothing written (2.679912ms)
+P2-111[sqljs] STATS {"C":{"status":200,"valid":true,"code":null,"consumedField":false,"visitPartyWritten":1,"partyRowsForPass":1,"reservationWritten":0,"auditWritten":1,"partyAuditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V1":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V2":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V2b":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V3":{"status":200,"valid":true,"code":null,"consumedField":false,"visitPartyWritten":1,"partyRowsForPass":1,"reservationWritten":0,"auditWritten":1,"partyAuditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V3b":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"X1":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"X2":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"}}
+  ✔ X2 cross-school: Pine staff on a Pine visit with an Oak pass -> refused, nothing written (2.775935ms)
+✔ P2-111 QR validate binds the pass's student to the visit (sqljs) (163.724731ms)
+▶ P2-111 QR validate binds the pass's student to the visit (pglite)
+  ✔ C control: the pass on a visit carrying its student -> 200 valid, one party row + one audit, not consumed (40.74705ms)
+  ✔ V1 same school: A's pass (Jordan) on B's visit (Bob only) -> refused, nothing written, not consumed (15.168203ms)
+  ✔ V2 same school: pass on a visit with no shared students (Alice + Bob) -> refused, nothing written (14.940143ms)
+  ✔ V2b same school: pass on a visit with no students at all -> refused, nothing written (14.688017ms)
+  ✔ V3 multi-student visit, pass covers only some (Jordan + Bob) -> 200 valid for Jordan only; nothing recorded for Bob (21.128231ms)
+  ✔ V3b sibling-only visit (Riley, same guardians) with Jordan's pass -> refused, nothing written (20.281579ms)
+  ✔ X1 cross-school: Oak verifier, Oak pass, Pine visit -> refused, nothing written (13.507754ms)
+P2-111[pglite] STATS {"C":{"status":200,"valid":true,"code":null,"consumedField":false,"visitPartyWritten":1,"partyRowsForPass":1,"reservationWritten":0,"auditWritten":1,"partyAuditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V1":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V2":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V2b":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V3":{"status":200,"valid":true,"code":null,"consumedField":false,"visitPartyWritten":1,"partyRowsForPass":1,"reservationWritten":0,"auditWritten":1,"partyAuditWritten":1,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"V3b":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"X1":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"},"X2":{"status":200,"valid":false,"code":"WRONG_SCOPE","consumedField":false,"visitPartyWritten":0,"partyRowsForPass":0,"reservationWritten":0,"auditWritten":0,"partyAuditWritten":0,"outboxWritten":0,"idemWritten":1,"delegation":"active/v1/unconsumed"}}
+  ✔ X2 cross-school: Pine staff on a Pine visit with an Oak pass -> refused, nothing written (13.009863ms)
+✔ P2-111 QR validate binds the pass's student to the visit (pglite) (2020.135363ms)
+ℹ tests 42
+ℹ suites 7
+ℹ pass 42
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6392.529115

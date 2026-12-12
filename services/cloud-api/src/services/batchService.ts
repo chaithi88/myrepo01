@@ -699,6 +699,11 @@ export async function holdBatch(
   };
 }
 
+/** P2-131c3 NF-30: lower-case a uuid-shaped path id; anything else is returned unchanged (existing 404s). */
+function canonicalUuidPathId(id: string): string {
+  return typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? id.toLowerCase() : id;
+}
+
 const BATCH_EFFECT_FLAGS = {
   releasesStudent: false,
   clearsHolds: false,
@@ -753,6 +758,9 @@ export async function beginBatchClearing(
   raw: unknown,
   idempotencyKey: string,
 ) {
+  // P2-131c3 NF-30: canonical lower-case id for the idempotency target, audit entityId, outbox aggregateId
+  // and payload (DB row ids are lower-case uuids; pg compares uuid case-insensitively).
+  batchId = canonicalUuidPathId(batchId);
   const route = 'POST /v1/batches/:batchId/begin-clearing';
   const idem = {
     actorId: actor.actorId,
@@ -912,6 +920,9 @@ export async function closeBatch(
   raw: unknown,
   idempotencyKey: string,
 ) {
+  // P2-131c3 NF-30: canonical lower-case id for the idempotency target, audit entityId, outbox aggregateId
+  // and payload (DB row ids are lower-case uuids; pg compares uuid case-insensitively).
+  batchId = canonicalUuidPathId(batchId);
   const route = 'POST /v1/batches/:batchId/close';
   const idem = {
     actorId: actor.actorId,
@@ -992,11 +1003,14 @@ export async function closeBatch(
       if (run.changes !== 1) {
         throw await batchRaceConflict(db, actor, batchId, String(row.state), 'close', expectedVersion, session.mode as OperatingMode, idempotencyKey);
       }
-      const visitCountRow = await db.get<{ n: number }>(
-        `SELECT COUNT(*) AS n FROM batch_visit WHERE batch_id = ?`,
+      // P2-131c3 NF-31: payload carries the sorted member visitIds (schema has no visitCount); the audit
+      // after_state keeps visitCount (R-RAW-2 key pin). Ids are canonical lower-case.
+      const memberRows = await db.all<{ visit_id: string }>(
+        `SELECT visit_id FROM batch_visit WHERE batch_id = ?`,
         [batchId],
       );
-      const visitCount = Number(visitCountRow?.n ?? 0);
+      const visitIds = memberRows.map((m) => String(m.visit_id).toLowerCase()).sort();
+      const visitCount = visitIds.length;
       const occurredAt = new Date().toISOString();
       const auditId = uuidv4();
       await insertRawAuditEvent(db, {
@@ -1007,7 +1021,7 @@ export async function closeBatch(
         action: 'batch.closed',
         entityType: 'batch',
         entityId: batchId,
-        reason: 'batch_closed',
+        reason: 'batch_closed_exit_confirmed',
         stateVersion: result.version,
         sessionId: String(row.session_id),
         recordedAt: occurredAt,
@@ -1039,11 +1053,11 @@ export async function closeBatch(
           version: result.version,
           occurredAt,
           batchId,
+          visitIds,
           fromState: 'clearing',
           toState: 'closed',
-          visitCount,
           physicalExitConfirmed: true,
-          reasonCode: 'batch_closed',
+          reasonCode: 'batch_closed_exit_confirmed',
           ...BATCH_EFFECT_FLAGS,
         },
       });
@@ -1100,6 +1114,9 @@ export async function discardBatch(
   raw: unknown,
   idempotencyKey: string,
 ) {
+  // P2-131c3 NF-30: canonical lower-case id for the idempotency target, audit entityId, outbox aggregateId
+  // and payload (DB row ids are lower-case uuids; pg compares uuid case-insensitively).
+  batchId = canonicalUuidPathId(batchId);
   const route = 'POST /v1/batches/:batchId/discard';
   const idem = {
     actorId: actor.actorId,
