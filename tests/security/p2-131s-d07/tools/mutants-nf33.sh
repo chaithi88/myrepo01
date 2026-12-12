@@ -14,8 +14,8 @@ for i in range(0,len(args),3):
     open(p,'w').write(s)
 PY
 }
-run(){ local id=$1 exp=$2; $T/run-leg.sh $P $DRV $E/$id-$DRV.log fixed $M > /dev/null; local rc=$?
-  local bad=$(grep -aoE 'BAD\([0-9]+\)' $E/$id-$DRV.log | tail -1); local fails=$(grep -a '=> FAIL' $E/$id-$DRV.log | cut -c1-160 | head -3 | tr '\n' ' '); local std=$(grep -aoE 'NF-33-STD-EXITED .{0,40}=> (PASS|FINDING)' $E/$id-$DRV.log | grep -oE '(PASS|FINDING)$'); local stdc=$(grep -aoE 'STD-MATRIX-CODE .*=> (PASS|FINDING)' $E/$id-$DRV.log | grep -oE '(PASS|FINDING)$')
+run(){ local id=$1 exp=$2; if [ -n "${ONLY:-}" ] && ! echo "$id" | grep -qE "$ONLY"; then git -C $M checkout -q -- .; return; fi; $T/run-leg.sh $P $DRV $E/$id-$DRV.log fixed $M > /dev/null; local rc=$?
+  local bad=$(grep -aoE 'BAD\([0-9]+\)' $E/$id-$DRV.log | tail -1); local fails=$(grep -a '=> FAIL' $E/$id-$DRV.log | cut -c1-160 | head -3 | tr '\n' ' '); local std=$(grep -aoE 'NF-33-STD-EXITED .*=> (PASS|FINDING)' $E/$id-$DRV.log | grep -oE '(PASS|FINDING)$'); local stdc=$(grep -aoE 'STD-MATRIX-CODE .*=> (PASS|FINDING)' $E/$id-$DRV.log | grep -oE '(PASS|FINDING)$')
   local v; case $exp in DETECT) [ "$bad" != "BAD(0)" ] && v="DETECTED" || v="MISSED <== probe gap";; CLEAN) [ "$bad" = "BAD(0)" ] && v="CLEAN" || v="UNEXPECTED FAIL";; FIX) [ "$bad" = "BAD(0)" ] && [ "$std" = PASS ] && v="FIX VALIDATED (NF-33-STD-EXITED PASS, STD-MATRIX-CODE $stdc, BAD(0))" || v="FIX NOT SUFFICIENT ($bad std=$std)";; EQUIV) [ "$bad" = "BAD(0)" ] && v="CLEAN (equivalent: another layer holds)" || v="DETECTED";; esac
   echo "$id [$DRV] exp=$exp -> $v | exit=$rc $bad | $fails" | tee -a $SUM; git -C $M checkout -q -- .; }
 echo "# mutants $(date '+%F %T %Z') target=$(git -C $M rev-parse --short HEAD) probe-from=$(git -C $W rev-parse --short HEAD) driver=$DRV" | tee -a $SUM
@@ -42,6 +42,13 @@ mut $S/authorizationProtocolService.ts "  assertVisitStateNotTerminal(visit.stat
 mut $S/guardianArrivalService.ts "  if (TERMINAL_VISIT_STATES.has(String(visit.state))) {
     throw new ApiError(409, 'INVALID_TRANSITION', \`Visit is \${String(visit.state)}\`);
   }" "" $S/guardianArrivalService.ts "      if (visitNow) assertVisitStateNotTerminal(visitNow.state);" "" && run MT8-arrival-takeover DETECT
+mut $S/authorizationProtocolService.ts "  assertVisitStateNotTerminal(visit.state);
+
+  const tokenHash" "
+  const tokenHash" $S/authorizationProtocolService.ts "$LINK" "" && run MT7b-qr-validate+visitStudentLink DETECT
+mut $S/guardianArrivalService.ts "  if (TERMINAL_VISIT_STATES.has(String(visit.state))) {
+    throw new ApiError(409, 'INVALID_TRANSITION', \`Visit is \${String(visit.state)}\`);
+  }" "" $S/guardianArrivalService.ts "      if (visitNow) assertVisitStateNotTerminal(visitNow.state);" "" $S/authorizationProtocolService.ts "$LINK" "" && run MT8b-arrival-takeover+visitStudentLink DETECT
 mut $S/dismissalService.ts "  if (cancelledParties.length > 0) blockers.push({ code: 'visit_party_on_cancelled_visit', studentId });" "" && run MT9-revert-blocker DETECT
 mut $S/dismissalService.ts "  await refuseTerminalVisitInScope(db, actor.schoolId, body.visitId, { sessionId: String(row.session_id), requireEnhanced: true });" "" $S/dismissalService.ts "        if (v) assertVisitStateNotTerminal(v.state);" "" && run MT10-handoff-enh DETECT
 mut $S/dismissalService.ts "    await refuseTerminalVisitInScope(db, actor.schoolId, String(row.visit_id), { sessionId: String(row.session_id), requireEnhanced: true });" "" $S/dismissalService.ts "      if (vid) await refuseTerminalVisitInScope(db, actor.schoolId, vid, { sessionId: String(inTx.session_id), requireEnhanced: true });" "" && run MT11-confirm-enh DETECT
