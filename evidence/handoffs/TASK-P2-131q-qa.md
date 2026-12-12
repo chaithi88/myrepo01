@@ -43,3 +43,9 @@ QA paths only (`tests/acceptance/p2-131q/`, `docs/acceptance/P2-131q-PLAN.md`, `
 **Phase 2 note:** Coordinator granted Backend a one-time exception to edit QA-owned `tests/state-machine/batch.test.ts` and `tests/state-machine/studentDismissal.test.ts` in the `3f1c8781` merge (edits actually in `1c4cf3c2`). `3f1c8781` is on main; reviewed read-only. Additions match P2-131a5 discard sources / held `INVALID_TRANSITION` and Q2 revert_disposition. No existing cases weakened. No edit made. Prior 10.5/11.2/a5 cases still marked awaiting merge were not executed here; Phase 2 should flip them now that `03b6c904` is on main.
 
 **Evidence:** `evidence/test-runs/2026-12-03-P2-131q-a6/`. Demo PIDs unchanged (5432/58104 and the usual app PIDs). Local `--no-ff` merge; never pushed.
+
+## Phase 2 sweep — 2026-12-12 (CST), target main `5a892535`
+
+Branch `task/P2-131q-qa-p2-1212`, test commit `7af092b3`. Evidence: `evidence/test-runs/2026-12-12-P2-131q-p2/SUMMARY.md`.
+Scaffold **63/19/14/19** exit 1 (all 19 failures = expected-fail: NF-33 awaiting Backend c3). Closed-port control failed loud (exit 1). official3 **138/0/5/0** exit 0. canonical **123/0/0/0** exit 0. contracts **313/0** exit 0.
+Architect a7 §14.6: items 1, 2, 3, 5 applied; item 4 differs from the Coordinator summary — handoff :447 says p2048b e1 no change, and e1 passed unchanged.
