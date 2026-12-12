@@ -49,3 +49,10 @@ QA paths only (`tests/acceptance/p2-131q/`, `docs/acceptance/P2-131q-PLAN.md`, `
 Branch `task/P2-131q-qa-p2-1212`, test commit `7af092b3`. Evidence: `evidence/test-runs/2026-12-12-P2-131q-p2/SUMMARY.md`.
 Scaffold **63/19/14/19** exit 1 (all 19 failures = expected-fail: NF-33 awaiting Backend c3). Closed-port control failed loud (exit 1). official3 **138/0/5/0** exit 0. canonical **123/0/0/0** exit 0. contracts **313/0** exit 0.
 Architect a7 §14.6: items 1, 2, 3, 5 applied; item 4 differs from the Coordinator summary — handoff :447 says p2048b e1 no change, and e1 passed unchanged.
+
+## Backend c3 verification — 2026-12-12 (CST), target `d07af09b`
+
+Branch `task/P2-131q-qa-c3`, QA test commit `f2cd85a3`. Evidence: `evidence/test-runs/2026-12-12-P2-131q-c3/SUMMARY.md`.
+`d07af09b` contains `b1c87b50`; non-evidence diff vs `b1c87b50` is services/cloud-api only (plus Backend evidence).
+Baseline on unmodified `d07af09b`: **82/0/14/19** exit 0 — Backend figure confirmed. With QA gap additions: **88/0/14/13** exit 0. Closed-port control failed loud (exit 1). official3 **138/0/5/0** exit 0. canonical **123/0/0/0** exit 0. contracts **313/0** exit 0.
+All 19 previously failing NF-33 cells pass with zero writes. 10.5.8b now covers QR validate/mint/renew; 10.5.2b now covers confirm-physical (commit not coverable via product routes). Delegation NF-33 cells run except commitDelegationConsumption-cancelled (not-run, reservationId addressing + live reservation blocks cancel). 13.2.3c passes.
