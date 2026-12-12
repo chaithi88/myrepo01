@@ -53,7 +53,7 @@ Record decisions with `docs/source-package/templates/DECISION.md`. Product-estab
 | Bus/walker dismissal | Build bus/walker dismissal flows (RG-016 PRD-009.1, T41 not met)? | RG-016 closure |
 | Visit-exited / batch-close / absent routes | Add product routes so a valid session close is reachable end-to-end? | RG-016 achievability |
 
-**UNAPPROVED:** Q1, Q2, Q4, custody policy (D08), QR bypass, delegate-without-QR. Q3 is decided by t461u below.
+**UNAPPROVED:** P2-076-Q1, Q2, Q4, custody policy (D08), QR bypass, delegate-without-QR. Q3 is decided by t461u below.
 
 ## P2-109 — historical questions (2026-10-30 2:00 PM CT; superseded by t461u below)
 
@@ -78,7 +78,7 @@ Historical snapshot: these 13 items were unanswered on Fri 2026-10-30 2:00 PM CT
 - **NF-16 severity:** Security rated it **Medium**; Chandra may raise it.
 - **NF-13 severity:** formal rating Medium; P2-106s's table proposed Low — not adopted without a Chandra/Coordinator call.
 - **OPEN-RETAIN-HELD** (P2-100 list) is not one of items 1–13; item 10 now governs preservation of existing approved permissions, not a permission expansion. Identify conflicts before changing behavior.
-- **UNAPPROVED:** Q1, Q2, Q4, custody policy (D08), QR bypass, delegate-without-QR. Q3 is decided by t461u below.
+- **UNAPPROVED:** P2-076-Q1, Q2, Q4, custody policy (D08), QR bypass, delegate-without-QR. Q3 is decided by t461u below.
 
 ## P2-119 — decisions recorded 2026-11-07 2:45 PM CT
 
@@ -107,7 +107,7 @@ Authority: Chandra message **t461u**; [unchanged decision record](decisions/2026
 16. Stuck guardian arrival / O2 takeover: APPROVED explicit audited guardian takeover only after delegate's pass and any outstanding reservation/release permission can no longer complete pickup; verify no physical handoff occurred; atomic; revalidate guardian eligibility; fresh guardian authorization. No silent overwrite, auto takeover, or revival of delegate's old permission.
 17. Old working copies: cleanup of merged, idle worktrees APPROVED after confirming no uncommitted/untracked work, unique commits, needed evidence, DBs, backups, or files used by running services. Preserve serving demo and active tasks. Use `git worktree remove`; report what was removed.
 
-**UNAPPROVED:** Q1, Q2, Q4, custody policy, QR bypass, delegate-without-QR. Items 7 and 8 are **DEFERRED**, not implementation authority. AUD-R approves preservation only: retention/deletion policy requires a proposal and approval; no purge. Item 9 authorizes a proposal only; RG-016 remains open. C1 adds no mandatory Standard ID/QR.
+**UNAPPROVED:** P2-076-Q1, Q2, Q4, custody policy, QR bypass, delegate-without-QR. Items 7 and 8 are **DEFERRED**, not implementation authority. AUD-R approves preservation only: retention/deletion policy requires a proposal and approval; no purge. Item 9 authorizes a proposal only; RG-016 remains open. C1 adds no mandatory Standard ID/QR.
 
 Batch remaining clarification questions from items 2, 3, 5; continue unaffected work. Independent QA and Security must verify the integrated result before demo refresh with backup/data preservation. No real data, real messaging, public deployment, live hardware or G1 expansion. See tasks.csv for owners and ETAs; no approval is requested again.
 
