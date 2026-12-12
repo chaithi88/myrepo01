@@ -61,3 +61,10 @@ All 19 previously failing NF-33 cells pass with zero writes. 10.5.8b now covers 
 
 Branch `task/P2-131q-qa-a8` from `c8c45b92`, QA test commit `c5d6d576`. Evidence: `evidence/test-runs/2026-12-12-P2-131q-a8/SUMMARY.md`.
 P2-131q **89/12/14/22** exit 1 (12 failures = expected-fail: awaiting Backend c4; none outside that class). Closed-port failed loud. contracts **317/0**. canonical **123/0/0/0**. official3 **138/0/5/0**. PGlite NF-30 cells not-run (harness pg-only).
+
+## Backend c4 verification — 2026-12-12 (CST), target `7908990b`
+
+Branch `task/P2-131q-qa-c4`, QA test commit `ab4134f7`. Evidence: `evidence/test-runs/2026-12-12-P2-131q-c4/SUMMARY.md`.
+`7908990b` contains `0eadea62`; non-evidence diff is services/cloud-api only.
+Before fix: **99/2/14/22** exit 1 — Backend figure confirmed. The 2 failures (NF-30 revert upper/mixed, pg) are a QA fixture defect: stale expectedVersion after setup mark-absent. Confirmed independently; fixture fixed, assertions unchanged.
+After fix: **101/0/14/25** exit 0 (3 sql.js NF-30 rows added not-run, ruling-pending: Architect §15.5.4 vs §15.4.2). Closed-port failed loud. canonical **123/0/0/0**. contracts **317/0**. official3 **138/0/5/0**.
