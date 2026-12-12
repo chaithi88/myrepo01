@@ -1485,7 +1485,11 @@ paths:
         `validateQrPresentation`, `confirmGuardianArrival` (already
         refused), `guardianTakeover`, and `authorizeHandoff` (`visitId` in
         the body). `confirmPhysicalHandoff` is not path-keyed by visitId
-        but refuses when its commit's visit is in those states, same code.
+        but refuses when its commit's visit is in those states, same code
+        (**P2-131a10:** more exactly, when the visit the dismissal row is
+        bound to, `student_dismissal.visit_id`, is in those states, whether
+        or not `releaseCommitId` matches and whether or not the row has a
+        commit; see `confirmPhysicalHandoff`).
         Check position: after not-found and scope, before student-level
         checks. Not bypassable through a stale `visit_student` or
         `visit_party` row while the dismissal is unbound.
@@ -1699,7 +1703,21 @@ paths:
             / NF-33 / INV-TERMINAL-VISIT-NO-AUTH:** the commit's visit is
             `cancelled`, `exited` or `pickup_resolved` — after the commit
             and visit are found, before student-level confirmation; zero
-            writes; **P2-131a8:** in Standard and Enhanced alike). Clients
+            writes; **P2-131a8:** in Standard and Enhanced alike);
+            **P2-131a10:** the check keys on the visit the dismissal row is
+            bound to (`student_dismissal.visit_id`), not on the commit. If
+            that visit is `cancelled`, `exited` or `pickup_resolved`, the
+            result is 409 `INVALID_TRANSITION` (`Visit is <state>`) with zero
+            writes, in Standard and Enhanced, whether or not `releaseCommitId`
+            matches the row and whether or not the row has a commit at all (a
+            cancelled visit never has one; its bound absent or
+            dismissed-other-method row keeps `visit_id`). Position: after
+            dismissal not-found and scope, before `STUDENT_UNAVAILABLE`,
+            `RELEASE_COMMIT_MISMATCH`, `VISIT_DISASSOCIATED` and the
+            transition guards. The request names no visit, so the bound visit
+            is the only one checked. If the row is bound to no visit
+            (`visit_id` null), or its visit is not found in this school and
+            session, the existing order is unchanged). Clients
             treat `VERSION_CONFLICT` and `STALE_VERSION` the same:
             refetch and retry. Nothing is written (P2-059c).
             `ALREADY_CONSUMED` (**P2-097s**, as built P2-115b): this student

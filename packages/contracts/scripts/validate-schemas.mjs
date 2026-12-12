@@ -3842,6 +3842,28 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   });
 }
 
+
+// P2-131a10: confirm-physical terminal check keys on the bound visit, not the commit.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const repo = join(root, '..', '..');
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-131a10 ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-131a10 ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  run('confirm-physical: terminal bound visit refused before STUDENT_UNAVAILABLE / RELEASE_COMMIT_MISMATCH, commit not required', () => {
+    const r409 = doc.paths['/dismissals/{dismissalId}/confirm-physical-handoff']?.post?.responses?.['409'];
+    const d = flat(r409?.description);
+    for (const k of ['P2-131a10', 'keys on the visit the dismissal row is bound to', 'whether or not `releaseCommitId` matches', 'before `STUDENT_UNAVAILABLE`, `RELEASE_COMMIT_MISMATCH`', 'If the row is bound to no visit']) if (!d.includes(k)) throw new Error('409 description lacks: ' + k);
+    const shared = flat(doc.paths['/dismissals/{dismissalId}/handoff']?.post?.description);
+    if (!shared.includes('P2-131a10')) throw new Error('shared NF-33 paragraph lacks P2-131a10 note');
+    const design = readFileSync(join(repo, 'docs/architecture/P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md'), 'utf8');
+    if (!design.includes('## 17. P2-131a10')) throw new Error('design doc lacks section 17');
+    const ho = readFileSync(join(repo, 'evidence/handoffs/TASK-P2-131a-architect.md'), 'utf8');
+    for (const k of ['## 17. P2-131a10', '17.3 Exact Backend delta', '17.5 QA delta', 'if (row.visit_id) { await refuseTerminalVisitInScope']) if (!ho.includes(k)) throw new Error('handoff lacks: ' + k);
+    return 'OpenAPI, design doc, handoff';
+  });
+}
+
 console.log(`---\npassed=${passed} failed=${failed}`);
 
 
