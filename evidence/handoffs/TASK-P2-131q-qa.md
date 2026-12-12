@@ -56,3 +56,8 @@ Branch `task/P2-131q-qa-c3`, QA test commit `f2cd85a3`. Evidence: `evidence/test
 `d07af09b` contains `b1c87b50`; non-evidence diff vs `b1c87b50` is services/cloud-api only (plus Backend evidence).
 Baseline on unmodified `d07af09b`: **82/0/14/19** exit 0 — Backend figure confirmed. With QA gap additions: **88/0/14/13** exit 0. Closed-port control failed loud (exit 1). official3 **138/0/5/0** exit 0. canonical **123/0/0/0** exit 0. contracts **313/0** exit 0.
 All 19 previously failing NF-33 cells pass with zero writes. 10.5.8b now covers QR validate/mint/renew; 10.5.2b now covers confirm-physical (commit not coverable via product routes). Delegation NF-33 cells run except commitDelegationConsumption-cancelled (not-run, reservationId addressing + live reservation blocks cancel). 13.2.3c passes.
+
+## Architect a8 §15.5 QA delta — 2026-12-12 (CST)
+
+Branch `task/P2-131q-qa-a8` from `c8c45b92`, QA test commit `c5d6d576`. Evidence: `evidence/test-runs/2026-12-12-P2-131q-a8/SUMMARY.md`.
+P2-131q **89/12/14/22** exit 1 (12 failures = expected-fail: awaiting Backend c4; none outside that class). Closed-port failed loud. contracts **317/0**. canonical **123/0/0/0**. official3 **138/0/5/0**. PGlite NF-30 cells not-run (harness pg-only).
