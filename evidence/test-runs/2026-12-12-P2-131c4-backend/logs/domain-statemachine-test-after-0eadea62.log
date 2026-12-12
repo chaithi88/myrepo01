@@ -1,0 +1,79 @@
+
+> @rideguard/domain@0.0.1 test
+> node --import tsx --test ../../tests/state-machine/*.test.ts
+
+▶ Authorization / delegation state machine
+  ✔ consumes active grant once (INV-02) (0.697152ms)
+  ✔ cannot consume revoked grant (0.134822ms)
+✔ Authorization / delegation state machine (1.720352ms)
+▶ Batch state machine
+  ✔ blocks authorize_exit when dispositions unresolved (INV-07) (2.431619ms)
+  ✔ allows authorize_exit when dispositions resolved (0.140237ms)
+  ✔ close requires physical exit confirmation (0.103099ms)
+  ✔ hold moves batch to held from locked (0.124161ms)
+  ✔ discard from forming with allMemberVisitsCancelled -> closed (0.131307ms)
+  ✔ discard from forming without allMemberVisitsCancelled -> RECONCILIATION_INCOMPLETE (0.225436ms)
+  ✔ discard from forming with missing guard -> RECONCILIATION_INCOMPLETE (0.181606ms)
+  ✔ discard from locked with allMemberVisitsCancelled -> closed (0.159481ms)
+  ✔ discard from locked without allMemberVisitsCancelled -> RECONCILIATION_INCOMPLETE (0.762035ms)
+  ✔ discard from locked with missing guard -> RECONCILIATION_INCOMPLETE (0.157824ms)
+  ✔ discard from staging with allMemberVisitsCancelled -> closed (0.357778ms)
+  ✔ discard from staging without allMemberVisitsCancelled -> RECONCILIATION_INCOMPLETE (0.23088ms)
+  ✔ discard from staging with missing guard -> RECONCILIATION_INCOMPLETE (0.04854ms)
+  ✔ discard from loading with allMemberVisitsCancelled -> closed (0.439711ms)
+  ✔ discard from loading without allMemberVisitsCancelled -> RECONCILIATION_INCOMPLETE (0.058873ms)
+  ✔ discard from loading with missing guard -> RECONCILIATION_INCOMPLETE (0.030679ms)
+  ✔ discard from release_ready with allMemberVisitsCancelled -> closed (0.147724ms)
+  ✔ discard from release_ready without allMemberVisitsCancelled -> RECONCILIATION_INCOMPLETE (0.03014ms)
+  ✔ discard from release_ready with missing guard -> RECONCILIATION_INCOMPLETE (0.024939ms)
+  ✔ discard from held is INVALID_TRANSITION even with the guard (0.090346ms)
+  ✔ discard from exit_authorized is INVALID_TRANSITION even with the guard (0.029942ms)
+  ✔ discard from clearing is INVALID_TRANSITION even with the guard (0.027726ms)
+  ✔ discard from closed is INVALID_TRANSITION even with the guard (0.024572ms)
+✔ Batch state machine (7.593397ms)
+▶ releaseCommit protocol decisions (ADR-008)
+  ✔ allows Enhanced reserve with matching revision/epoch (0.614709ms)
+  ✔ denies Standard-mode reserve (0.136975ms)
+  ✔ commit idempotent replay vs revoke-before-commit (0.168056ms)
+  ✔ revoke after consume returns already_committed + staff alert (0.196292ms)
+✔ releaseCommit protocol decisions (ADR-008) (2.106722ms)
+▶ SignalCommand state machine
+  ✔ rejects stale controller epoch (INV-09) (0.654511ms)
+  ✔ rejects expired command dispatch (INV-10) (0.135839ms)
+  ✔ dispatches when epoch matches and not expired (0.179226ms)
+✔ SignalCommand state machine (1.922467ms)
+▶ StudentDismissal state machine
+  ✔ P2-123d: electronic release can return to class; physical handoff stays terminal (0.969423ms)
+  ✔ Standard path: expected → staging → ready → authorize → handoff (INV-05, INV-06) (0.197851ms)
+  ✔ Enhanced blocks authorize_release without driver verification (INV-04) (0.102517ms)
+  ✔ Enhanced blocks authorize_release without per-student authorization (INV-04) (0.09692ms)
+  ✔ Enhanced allows authorize when verification and authorization are valid (0.095304ms)
+  ✔ cannot confirm handoff from ready_for_pickup (INV-06 staging ≠ handoff) (0.110596ms)
+  ✔ rejects version conflict (0.082546ms)
+  ✔ blocks release when student has a hold (0.092345ms)
+  ✔ hold moves student to held from staging_requested (0.121968ms)
+  ✔ retain (dismiss_other) from ready_for_pickup → dismissed_other_method (0.139405ms)
+  ✔ revert_disposition from absent -> expected (0.087139ms)
+  ✔ revert_disposition from dismissed_other_method with bus -> expected (0.074131ms)
+  ✔ revert_disposition from dismissed_other_method with walker -> expected (0.076897ms)
+  ✔ revert_disposition from dismissed_other_method without otherMethod is INVALID_TRANSITION (0.071763ms)
+  ✔ revert_disposition from expected is INVALID_TRANSITION (0.070174ms)
+  ✔ revert_disposition from staging_requested is INVALID_TRANSITION (0.039929ms)
+  ✔ revert_disposition from staging_acknowledged is INVALID_TRANSITION (0.029053ms)
+  ✔ revert_disposition from ready_for_pickup is INVALID_TRANSITION (0.03767ms)
+  ✔ revert_disposition from release_authorized is INVALID_TRANSITION (0.037514ms)
+  ✔ revert_disposition from handed_over is INVALID_TRANSITION (3.328846ms)
+  ✔ revert_disposition from held is INVALID_TRANSITION (0.101808ms)
+✔ StudentDismissal state machine (7.335018ms)
+▶ VehicleVisit state machine
+  ✔ happy path detected → queued → assigned → loading → pickup_resolved → exited (0.73809ms)
+  ✔ forbids pickup-bay fields (PRD-004) (0.365829ms)
+✔ VehicleVisit state machine (1.975211ms)
+ℹ tests 55
+ℹ suites 6
+ℹ pass 55
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 177.38311

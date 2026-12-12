@@ -40,9 +40,17 @@ import type { SessionCloseRequest, SessionReopenRequest } from '../components/Se
 import type {
   BatchBeginClearingRequest,
   BatchCloseRequest,
+  BatchDiscardRequest,
   ReconSnapshot,
+  RecordDispositionRequest,
+  RevertDispositionRequest,
+  VisitCancelRequest,
   VisitExitRequest,
 } from '../components/ReconciliationSection.js';
+import { canRecordDispositionInRcc, canRevertDispositionInRcc } from '../lib/dispositions.js';
+import { canCancelVisits, canDiscardBatches } from '../lib/visitCancel.js';
+import { reconDetailsFromError, type ReconDetails } from '../lib/reconBlockers.js';
+import { studentLabel } from '../components/RosterDispositions.js';
 import {
   canClearBatches,
   canExitVisits,
@@ -51,6 +59,7 @@ import {
   nextReconAttempt,
   reconAttemptRetryable,
   type ReconAttempt,
+  type ReconRoute,
 } from '../lib/reconciliation.js';
 import {
   apiExceptionToView,
@@ -98,6 +107,8 @@ export function useOpsWorkspace() {
   const [reconSnapshot, setReconSnapshot] = useState<ReconSnapshot | null>(null);
   const [reconResult, setReconResult] = useState<string | null>(null);
   const reconAttempt = useRef<ReconAttempt | null>(null);
+  // P2-131a3: structured RECONCILIATION_INCOMPLETE details from the last refused session/batch close or discard.
+  const [reconDetails, setReconDetails] = useState<ReconDetails | null>(null);
   const [ownerResults, setOwnerResults] = useState<Record<string, string>>({});
   const ownerAttemptRef = useRef<OwnerAttempt | null>(null);
   /** exceptionId → server eligible-owners list (null = not loaded) or a plain-words read error. */
@@ -411,6 +422,8 @@ export function useOpsWorkspace() {
         if (err instanceof CloudApiError && err.isConflict && !isRefusalNotConflict(err.status, err.code)) setConflict(err.message);
         // PRD-009.2: name who remains from the structured details only (never the message).
         setSessionRemaining(err instanceof CloudApiError ? remainingStudentsFromError(err.code, err.details) : null);
+        // P2-131a3: RECONCILIATION_INCOMPLETE may carry structured remaining visits / batches.
+        setReconDetails(err instanceof CloudApiError ? reconDetailsFromError(err.code, err.details) : null);
         setSessionResult(explainSessionError(code, message));
         setAction({ phase: 'failed', label: 'session close', detail: code });
       }
@@ -460,15 +473,25 @@ export function useOpsWorkspace() {
   const runRecon = useCallback(
     async (
       label: string,
-      route: 'visit-exit' | 'batch-begin-clearing' | 'batch-close',
+      route: ReconRoute,
       targetId: string,
       body: unknown,
       send: (key: string) => Promise<{ state: string; version: number }>,
       describe: (res: { state: string; version: number }) => string,
     ) => {
-      const allowed = route === 'visit-exit' ? canExitVisits(roles) : canClearBatches(roles);
+      const gate: Partial<Record<ReconRoute, [boolean, string]>> = {
+        'visit-exit': [canExitVisits(roles), 'rcc_operator'],
+        'batch-begin-clearing': [canClearBatches(roles), 'rcc_operator'],
+        'batch-close': [canClearBatches(roles), 'rcc_operator'],
+        'visit-cancel': [canCancelVisits(roles), 'rcc_operator'],
+        'batch-discard': [canDiscardBatches(roles), 'rcc_operator'],
+        'mark-absent': [canRecordDispositionInRcc(roles), 'school_admin'],
+        'dismiss-other-method': [canRecordDispositionInRcc(roles), 'school_admin'],
+        'dismissal-revert': [canRevertDispositionInRcc(roles), 'school_admin'],
+      };
+      const [allowed, who] = gate[route] ?? [false, 'not available'];
       if (!allowed) {
-        setReconResult(`ROLE_DENIED: ${label} is rcc_operator only. No request was sent.`);
+        setReconResult(`ROLE_DENIED: ${label} is ${who} only here. No request was sent.`);
         return;
       }
       if (offline) {
@@ -481,13 +504,17 @@ export function useOpsWorkspace() {
       try {
         const res = await send(attempt.key);
         reconAttempt.current = { ...attempt, open: false };
+        setReconDetails(null);
         setReconResult(describe(res));
         setAction({ phase: 'committed', label, detail: `${res.state} v${res.version}` });
         void refresh();
       } catch (err) {
         reconAttempt.current = { ...attempt, open: reconAttemptRetryable(err) };
         const kind = classifyReconError(err);
-        const text = explainReconError(err);
+        const text = explainReconError(err, route, studentLabel);
+        if (err instanceof CloudApiError && err.code === 'RECONCILIATION_INCOMPLETE') {
+          setReconDetails(reconDetailsFromError(err.code, err.details));
+        }
         if (kind === 'conflict') setConflict(text);
         if (kind === 'offline') setOffline(true);
         setReconResult(text);
@@ -539,6 +566,69 @@ export function useOpsWorkspace() {
         (key) => client.closeBatch(request.batchId, request.body, key),
         (res) =>
           `Batch ${request.batchId.slice(0, 8)} is ${res.state} at server version ${res.version}. No visit was exited by this, no student changed, no signal was sent. The session is still open until a school admin closes it.`,
+      ),
+    [client, runRecon],
+  );
+
+  const recordDisposition = useCallback(
+    (request: RecordDispositionRequest) =>
+      runRecon(
+        request.route === 'mark-absent' ? 'record absent' : `record ${request.body.method}`,
+        request.route,
+        request.dismissalId,
+        request.body,
+        (key) =>
+          request.route === 'mark-absent'
+            ? client.markDismissalAbsent(request.dismissalId, request.body, key)
+            : client.dismissOtherMethod(request.dismissalId, request.body, key),
+        (res) =>
+          `Student row ${request.dismissalId.slice(0, 8)} is ${res.state} at server version ${res.version} (reason ${request.body.reasonCode}). This is a disposition: it is not a vehicle pickup release, it does not clear holds or give anyone pickup authority, and no signal was sent.`,
+      ),
+    [client, runRecon],
+  );
+
+  const revertDisposition = useCallback(
+    (request: RevertDispositionRequest) =>
+      runRecon(
+        'revert disposition',
+        'dismissal-revert',
+        request.dismissalId,
+        request.body,
+        (key) => client.revertDismissal(request.dismissalId, request.body, key),
+        (res) =>
+          `Student row ${request.dismissalId.slice(0, 8)} is ${res.state} at server version ${res.version} (reason ${request.body.reasonCode}), unbound from any visit. History is kept. The revert does not clear holds or give anyone pickup authority, and no signal was sent.`,
+      ),
+    [client, runRecon],
+  );
+
+  const cancelVisit = useCallback(
+    (request: VisitCancelRequest) =>
+      runRecon(
+        'visit cancel',
+        'visit-cancel',
+        request.visitId,
+        request.body,
+        (key) => client.cancelVisit(request.visitId, request.body, key),
+        (res) =>
+          `Visit ${request.visitId.slice(0, 8)} is ${res.state} at server version ${res.version} (reason ${request.body.reasonCode}). ${
+            request.body.reasonCode === 'false_detection'
+              ? 'Its students were unbound and stay on the expected list.'
+              : 'Student dispositions were not changed.'
+          } Nothing was marked collected, no hold was cleared, and no signal was sent.`,
+      ),
+    [client, runRecon],
+  );
+
+  const discardBatch = useCallback(
+    (request: BatchDiscardRequest) =>
+      runRecon(
+        'batch discard',
+        'batch-discard',
+        request.batchId,
+        request.body,
+        (key) => client.discardBatch(request.batchId, request.body, key),
+        (res) =>
+          `Batch ${request.batchId.slice(0, 8)} is ${res.state} at server version ${res.version} (discarded; no physical exit claimed). No student changed and no signal was sent.`,
       ),
     [client, runRecon],
   );
@@ -824,6 +914,11 @@ export function useOpsWorkspace() {
     exitVisit,
     beginBatchClearing,
     closeBatch,
+    recordDisposition,
+    revertDisposition,
+    cancelVisit,
+    discardBatch,
+    reconDetails,
     closeSession,
     reopenSession,
     eligibleOwners,

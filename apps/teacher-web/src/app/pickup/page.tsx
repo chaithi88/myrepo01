@@ -55,6 +55,8 @@ import {
   runEnhancedAuthorize,
   runEnhancedPhysical,
   runStandardReadyCardHandoff,
+  isTerminalVisitRefusal,
+  TERMINAL_VISIT_REFUSAL_MESSAGE,
   type HandoffDeps,
 } from '@/lib/readyCardHandoff';
 import {
@@ -191,7 +193,9 @@ export default function PickupPage() {
     } catch (e) {
       const msg =
         e instanceof ApiClientError
-          ? `${e.code}: ${e.message}`
+          ? isTerminalVisitRefusal(e)
+            ? TERMINAL_VISIT_REFUSAL_MESSAGE
+            : `${e.code}: ${e.message}`
           : e instanceof Error
             ? e.message
             : 'Handoff failed';

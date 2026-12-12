@@ -28,6 +28,7 @@ import {
 import { explainCompetingSessionRefusal, isSessionStartRefusal } from '../src/lib/sessionStartRefusal.js';
 import { RETURN_TO_CLASS_ROUTE_IN_CONTRACT } from '../src/lib/returnToClass.js';
 import { unusedSchoolDate } from './unusedSchoolDate.js';
+import { replaceDismissalRow, settleProvisionedRoster } from './rosterSetup.js';
 
 let db: DbClient;
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -42,6 +43,7 @@ async function rolesOf(c: CloudApiClient): Promise<string[]> {
 }
 
 async function insertDismissal(sessionId: string, studentId: string, state: string): Promise<string> {
+  await replaceDismissalRow(db, sessionId, studentId);
   const id = randomUUID();
   await db.run(
     `INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, state, version)
@@ -115,6 +117,8 @@ describe('P2-124 real cloud-api: reopen Other (P2-123d) + fixed-list', () => {
     expect(countsAsVehiclePickupRelease('absent')).toBe(false);
     expect(isAvailableForCarPickup('absent')).toBe(false);
     void d1;
+    // P2-131b R2 provisioning (setup only): settle the provisioned roster so this close is not stopped by DISPOSITION_INCOMPLETE.
+    await settleProvisionedRoster(db, sessionId);
 
     let s = await serverSession(admin, sessionId);
     const closed = await admin.closeSession(sessionId, {
@@ -164,6 +168,8 @@ describe('P2-124 real cloud-api: reopen Other (P2-123d) + fixed-list', () => {
     const sessionId2 = await newSession(unusedSchoolDate());
     await insertDismissal(sessionId2, IDS.studentBob, 'handed_over');
     expect(countsAsVehiclePickupRelease('handed_over')).toBe(true);
+    // P2-131b R2 provisioning (setup only): settle the provisioned roster so this close is not stopped by DISPOSITION_INCOMPLETE.
+    await settleProvisionedRoster(db, sessionId2);
     let s2 = await serverSession(admin, sessionId2);
     await admin.closeSession(sessionId2, {
       expectedVersion: s2.version,

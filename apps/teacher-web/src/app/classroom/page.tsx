@@ -39,6 +39,7 @@ import {
   recordedDisposition,
   recordedDispositionLabel,
   type DispositionKind,
+  type DispositionReasonCode,
 } from '@/lib/classroomDisposition';
 import {
   authzConsequenceLabel,
@@ -211,7 +212,11 @@ export default function ClassroomPage() {
    * P2-131t — record absent / bus / walker. Success only from the server row; every error
    * shows the server outcome, clears pending, and refreshes (no optimistic success).
    */
-  async function recordDisposition(dismissal: DismissalDto, kind: DispositionKind): Promise<void> {
+  async function recordDisposition(
+    dismissal: DismissalDto,
+    kind: DispositionKind,
+    reasonCode?: DispositionReasonCode,
+  ): Promise<void> {
     if (!actor || !online) return;
     const key = newIdempotencyKey(`disposition-${kind}`);
     const name = studentDisplay(dismissal.studentId).displayName;
@@ -237,6 +242,7 @@ export default function ClassroomPage() {
       dismissal,
       kind,
       idempotencyKey: key,
+      reasonCode,
       setPending: (p) => setBusyId(p ? dismissal.dismissalId : null),
     });
     if (result.kind === 'recorded') {
@@ -538,7 +544,7 @@ export default function ClassroomPage() {
           busyId={busyId}
           errors={cardErrors}
           notice={dispositionNotice}
-          onRecord={(d, kind) => void recordDisposition(d, kind)}
+          onRecord={(d, kind, reasonCode) => void recordDisposition(d, kind, reasonCode)}
         />
       ) : null}
 

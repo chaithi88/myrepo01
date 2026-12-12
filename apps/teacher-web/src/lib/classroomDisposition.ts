@@ -21,6 +21,30 @@
 import type { DismissalDto } from './types';
 
 export type DispositionKind = 'absent' | 'bus' | 'walker';
+
+/**
+ * P2-131a4 / a4b (Q-A12, OpenAPI `DispositionReasonCode`): closed staff reason, optional for
+ * classroom_staff (required only for school_admin, which has no control in teacher-web).
+ * Never free text, never defaulted: it is sent only when the teacher picks one.
+ */
+export const DISPOSITION_REASON_CODES = [
+  'parent_contacted_school',
+  'school_record',
+  'classroom_report',
+  'other_documented',
+] as const;
+export type DispositionReasonCode = (typeof DISPOSITION_REASON_CODES)[number];
+
+export const DISPOSITION_REASON_LABELS: Record<DispositionReasonCode, string> = {
+  parent_contacted_school: 'Parent contacted the school',
+  school_record: 'School record',
+  classroom_report: 'Classroom report',
+  other_documented: 'Other (documented elsewhere)',
+};
+
+export function isDispositionReasonCode(v: unknown): v is DispositionReasonCode {
+  return typeof v === 'string' && (DISPOSITION_REASON_CODES as readonly string[]).includes(v);
+}
 export type OtherMethod = 'bus' | 'walker';
 
 export const DISPOSITION_KINDS: readonly DispositionKind[] = ['absent', 'bus', 'walker'];
@@ -39,20 +63,35 @@ export function dismissOtherMethodPath(dismissalId: string): string {
   return `/v1/dismissals/${encodeURIComponent(dismissalId)}/dismiss-other-method`;
 }
 
-/** `MarkAbsentRequest` — `{ expectedVersion }` only. */
-export function buildMarkAbsentBody(d: Pick<DismissalDto, 'version'>): { expectedVersion: number } {
-  return { expectedVersion: d.version };
+function checkedReason(reasonCode: DispositionReasonCode | null | undefined): { reasonCode?: DispositionReasonCode } {
+  if (reasonCode === undefined || reasonCode === null) return {};
+  if (!isDispositionReasonCode(reasonCode)) {
+    throw new Error(`Unsupported disposition reason code: ${String(reasonCode)}`);
+  }
+  return { reasonCode };
 }
 
-/** `DismissOtherMethodRequest` — `{ expectedVersion, method }` only. Never a vehicle field. */
+/**
+ * `MarkAbsentRequest` — `{ expectedVersion }`, plus the closed `reasonCode` only when the
+ * teacher chose one (omitted otherwise — never null, never defaulted).
+ */
+export function buildMarkAbsentBody(
+  d: Pick<DismissalDto, 'version'>,
+  reasonCode?: DispositionReasonCode | null,
+): { expectedVersion: number; reasonCode?: DispositionReasonCode } {
+  return { expectedVersion: d.version, ...checkedReason(reasonCode) };
+}
+
+/** `DismissOtherMethodRequest` — `{ expectedVersion, method }` (+ optional `reasonCode`). Never a vehicle field. */
 export function buildDismissOtherMethodBody(
   d: Pick<DismissalDto, 'version'>,
   method: OtherMethod,
-): { expectedVersion: number; method: OtherMethod } {
+  reasonCode?: DispositionReasonCode | null,
+): { expectedVersion: number; method: OtherMethod; reasonCode?: DispositionReasonCode } {
   if (method !== 'bus' && method !== 'walker') {
     throw new Error(`Unsupported disposition method: ${String(method)}`);
   }
-  return { expectedVersion: d.version, method };
+  return { expectedVersion: d.version, method, ...checkedReason(reasonCode) };
 }
 
 /**
@@ -121,6 +160,11 @@ export function dispositionEligibility(
   if (!DISPOSITION_SOURCE_STATES.includes(d.state)) {
     return { ok: false, reason: `Not available from ${d.state}` };
   }
+  // P2-131a4b: a reverted row is a plain `expected` row with otherMethod null. A row that claims
+  // `expected` but still carries a method tag is not a contract shape — offer nothing (fail closed).
+  if (d.otherMethod === 'bus' || d.otherMethod === 'walker') {
+    return { ok: false, reason: 'Unexpected method tag on an open row — refresh the roster' };
+  }
   const methods: DispositionKind[] = d.visitId ? ['absent'] : ['absent', 'bus', 'walker'];
   return { ok: true, methods };
 }
@@ -134,7 +178,7 @@ export function dispositionErrorMessage(err: { status?: number; code?: string } 
   }
   switch (code) {
     case 'METHOD_MISMATCH':
-      return "Not recorded — this method doesn't match the student's pickup plan for today. Change the plan first. Nothing recorded.";
+      return "Not recorded — this method doesn't match the student's pickup plan for today (or there is no plan). Use the plan-change process, then try again; there is no override. Nothing recorded.";
     case 'SESSION_CLOSED':
       return 'Not recorded — this dismissal session is closed. Nothing recorded.';
     case 'SESSION_NOT_ACTIVE':
@@ -156,6 +200,8 @@ export function dispositionErrorMessage(err: { status?: number; code?: string } 
       return 'Not recorded — request conflict. Refresh and try again. Nothing recorded.';
     case 'VALIDATION':
       return 'Not recorded — the server rejected the request. Nothing recorded.';
+    case 'INVALID_STATE':
+      return 'Not recorded — the student or session is not in a state that allows this. Nothing recorded.';
     default:
       return `Not recorded — the server refused (${code || `HTTP ${status ?? '?'}`}). Nothing recorded.`;
   }

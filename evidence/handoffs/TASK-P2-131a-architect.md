@@ -458,3 +458,83 @@ Terminal-visit refusal (409 `INVALID_TRANSITION`, zero writes) applies to **all 
 ### OPEN remaining after this wave
 
 No new product-policy question. Unchanged: Q4 / PRD-009.1, Q-VC1, Q-VC2 / Q-A1 (a held batch still cannot close the session), Q-LBL1, Q-A2/Q-C4, Q-A3, Q-A15, Q-C10.
+
+## 15. P2-131a8 — c3 rulings: Standard-mode handoff guard, NF-30 scope (Sat 2026-12-12, from 12:36 AM CST)
+
+**Authority:** Coordinator, 12:36 AM CT. Source read only: `evidence/handoffs/TASK-P2-131c3-backend.md` "Rulings needed" 1 and 3, and the c3 code on main `d07af09b`. Branch `task/P2-131a8-c3-rulings` from `d07af09b`; not merged; not pushed. Contracts, design doc, ADR notes and this handoff only. Times are America/Chicago (CST).
+
+### 15.1 Ruling 1 — Standard-mode handoff on a terminal visit: **refuse, in every mode**
+
+Design section 16.1. `authorizeHandoff` and `confirmPhysicalHandoff` refuse a visit in `cancelled`, `exited` or `pickup_resolved` in **Standard and Enhanced**, 409 `INVALID_TRANSITION` (`Visit is <state>`), zero writes, same check position (after not-found and scope, before `STUDENT_UNAVAILABLE` / `NOT_ASSOCIATED`).
+
+Why: Standard carries the visit too (`visitId` is required in the handoff body in both modes, P2-086a "both modes"; Standard needs a recorded party on that visit; confirm reads the dismissal's stored `visit_id`). `cancelled` and `exited` are terminal; `pickup_resolved` only exits and is reached only when every bound dismissal is `handed_over` / `absent` / `dismissed_other_method`. Cancel is blocked while a bound student is `release_authorized` or `handed_over`, so the exposure is the NF-33 window (cancel or exit, then Q2 revert, stale `visit_student` / `visit_party`), and Standard needs no reservation or commit, so it is not safer. No Standard exception is contracted anywhere I checked; no product ambiguity, so nothing OPEN. INV-TERMINAL-VISIT-NO-AUTH now reads "every authorization write tied to that visit, in every mode" for these two routes.
+
+As built at `d07af09b`: both guards are Enhanced-only. This is a Backend delta (15.4), not a contract defect in the routes' other behaviour.
+
+### 15.2 Ruling 2 — NF-30 covers revert, mark-absent and dismiss-other-method: **yes, lower-case canonical**
+
+Rule: Security ruling `TASK-P2-131bc-security-probe-ruling.md` NF-30 (names these three routes: idempotency `target` only, since audit/outbox use `row.id`); `docs/security/P2-131s-recheck-plan.md` :150 and S5-CANON :185; C11 `docs/security/P2-120f-ruling.md` :59. Already covered by c3: `exitVisit`, `cancelVisit`, `beginBatchClearing`, `closeBatch`, `discardBatch` (`canonicalUuidPathId`). Pinned in the three OpenAPI operation descriptions. Backlog P2-113 (refuse upper-case ids contract-wide) is not decided here.
+
+### 15.3 Other mutating routes still uncovered (static read of `services/cloud-api` at `d07af09b`; not run)
+
+The idempotency `target` is the raw path id (or body id) unless noted. Audit `entity_id` / outbox `aggregate_id` are listed where they use the path id.
+
+| Route | Idempotency target | Audit / outbox id |
+|---|---|---|
+| `POST /sessions/{id}/start` | raw `sessionId` (`register.ts:189`) | row id |
+| `POST /sessions/{id}/close` | raw (`:220`) | `sessionId` path id (`sessionService.ts:709`, outbox :757) |
+| `POST /sessions/{id}/reopen` | raw (`:251`) | `sessionId` path id (:895, outbox :934) |
+| `POST /visits/{id}/resolve` (incl. disassociate) | raw (`:352`) | `visitId` path id (`visitService.ts:735`) |
+| `POST /visits/{id}/driver-verifications` | raw (`:417`) | new row id |
+| `POST /visits/{id}/guardian-takeover` | raw (`guardianArrivalService.ts:358`) | row id; audit snapshots may carry the path id (not verified) |
+| `POST /visits/{id}/guardian-arrival` | no idempotency record | new party id; `afterState.visitId` / `studentId` are request ids (C11 class) |
+| `POST /batches/{id}/lock`, `/stage`, `/authorize-exit` | raw (`:496`, `:531`, `:562`) | no audit row found |
+| `POST /batches/{id}/hold` | raw (`:641`) | `batchId` path id (`batchService.ts:690`) |
+| `POST /dismissals/{id}/acknowledge-staging`, `/ready` | raw (`:690`, `:727`) | no audit row found |
+| `POST /dismissals/{id}/handoff`, `/confirm-physical-handoff` | raw (`:764`, `:795`) | `current.id` (row) |
+| `POST /dismissals/{id}/hold`, `/retain` | raw (`:833`, `:877`) | `dismissalId` path id (`dismissalService.ts:865`, :959) |
+| `POST /dismissals/{id}/return-to-class` | raw (`dismissalService.ts:993`) | row id |
+| `POST /pickup-plans/{studentId}/change-requests` | raw (`:1188`) | not checked |
+| `POST /pickup-plan-change-requests/{id}/decide`, `/cancel` | raw (`:1221`, `:1258`) | not checked |
+| `POST /delegations/{id}/revoke`, `/reserve-release`, `/commit-consumption` | raw (`:1373`, `:1449`, `:1496`) | row ids |
+| `POST /visits/{v}/students/{s}/reserve-release` | raw `visitId/studentId` (`:1549`) | row ids (path ids lower-cased in the service, C11) |
+| `POST /release-reservations/{id}/commit-consumption` | raw (`:1581`) | row id; OpenAPI calls the case behaviour "unspecified" (P2-113) |
+| `POST /imports/{id}/commit` | raw (`:1683`) | row id |
+| `POST /exceptions/{id}/resolution-proposals`, `/secondary-approvals`, `/owner`, `/resolve` | raw (`:1763`, `:1794`, `:1834`, `:1865`) | `exceptionId` path id (`exceptionsService.ts:1104` and siblings, outbox :1117) |
+| `POST /visits` | body `sessionId` + key (`:317`) | not checked |
+
+Already canonical: invitation approve/deny (`register.ts:1023`, :1062). Routes keyed by school or actor (`POST /sessions`, `/invitations`, `/delegations`, `/exceptions`, `/memberships`, `/imports`, QR validate, invitation accept) have no path id.
+
+This list is wider than NF-30 and overlaps the P2-113 backlog (contract-wide canonical ids, owner Coordinator / Chandra). It is **not** a Backend delta of this wave; it is recorded so Security and Coordinator can scope it. Whether the older routes' non-canonical targets are findings is Security's call.
+
+### 15.4 Backend delta (c3 follow-up; do not implement here)
+
+1. **Standard handoff guard.** `services/cloud-api/src/services/dismissalService.ts`:
+   - `authorizeRelease` :610: `refuseTerminalVisitInScope(db, actor.schoolId, body.visitId, { sessionId: String(row.session_id), requireEnhanced: true })` → drop `requireEnhanced` (or pass `false`).
+   - `authorizeRelease` in-tx :698-701: `if (mode === 'ENHANCED_SECURITY') { ... assertVisitStateNotTerminal(v.state) }` → run for every mode.
+   - `confirmPhysicalHandoff` :731: the early guard (only when `release_commit_id` matches and `visit_id` is set) → drop `requireEnhanced: true`.
+   - `confirmPhysicalHandoff` in-tx :786: `if (vid) await refuseTerminalVisitInScope(..., { ..., requireEnhanced: true })` → drop `requireEnhanced`.
+   - Update the comments at :608-609 and :729-730 and the header of `terminalVisit.ts` ("every Enhanced authorization write").
+   - Keep the existing order: the early guard stays silent when the visit is not found in this school/session, so NOT_FOUND / NOT_ASSOCIATED precedence is unchanged. Zero writes on refusal.
+2. **NF-30 on the three disposition writes.** `dismissalService.ts` `markAbsent` :1136, `dismissOtherMethod` :1269, `revertDismissalDisposition` :1523: lower-case a uuid-shaped `dismissalId` at entry, before the idempotency object is built (`target: dismissalId` at :1147, :1280, :1534), with the same rule as `canonicalUuidPathId` (`visitService.ts:873`; share it or copy it). Non-uuid ids pass through unchanged (existing 404). Audit/outbox already use `row.id`.
+3. No change to Q-A15 behaviour, close order, or `otherMethod`.
+
+### 15.5 QA delta
+
+1. Standard mode, `authorizeHandoff` and `confirmPhysicalHandoff`, each × `cancelled`, `exited`, `pickup_resolved`: 409 `INVALID_TRANSITION`, zero writes (no dismissal change, audit, outbox or idempotency record). Include the NF-33 window: Standard cancel (`all_students_non_car`) or exit, Q2 revert, stage to `ready_for_pickup`, then handoff on the terminal visit. Cells that cannot be reached through product routes are declared not-run with the reason, as for the Enhanced matrix; use fixtures only where QA already does.
+2. Enhanced cells for the same two routes stay as they are (regression).
+3. Check order in Standard: terminal visit beats `STUDENT_UNAVAILABLE` and `NOT_ASSOCIATED`; not-found / scope still wins.
+4. NF-30: revert, mark-absent, dismiss-other-method with an upper- or mixed-case `dismissalId` on pg and PGlite: same status as lower-case; `idempotency_record.target` lower-case; lower then upper with the same key and body replays (one record, one audit row). sql.js: upper-case id stays 404.
+5. The uncovered routes in 15.3 are not QA failures of this wave; report them as inventory only.
+
+### 15.6 Files (this branch)
+
+`packages/contracts/openapi/openapi.yaml` (handoff shared paragraph + two 409 descriptions: every mode; three disposition descriptions: NF-30 canonical ids), six `fixtures/responses/*terminal-visit.standard-*.error.json`, `scripts/validate-schemas.mjs` (block "P2-131a8"), design doc `16, `DECISIONS.md` P2-131a8 notes, this section.
+
+### Untouched
+
+**Q-A15** (`guardian_takeover` counting toward `qr_presentation_validated`): Chandra's open policy question. Left as built; not ruled.
+
+### OPEN remaining after this wave
+
+No new product-policy question. Unchanged: Q4 / PRD-009.1, Q-VC1, Q-VC2 / Q-A1, Q-LBL1, Q-A2/Q-C4, Q-A3, Q-A15, Q-C10. P2-113 (contract-wide canonical ids) stays backlog.

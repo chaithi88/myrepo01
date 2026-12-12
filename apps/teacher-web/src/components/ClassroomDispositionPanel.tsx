@@ -11,10 +11,14 @@ import { useState } from 'react';
 import {
   actionButtonLabel,
   DISPOSITION_EFFECT_NOTE,
+  DISPOSITION_REASON_CODES,
+  DISPOSITION_REASON_LABELS,
   dispositionEligibility,
+  isDispositionReasonCode,
   recordedDisposition,
   recordedDispositionLabel,
   type DispositionKind,
+  type DispositionReasonCode,
 } from '@/lib/classroomDisposition';
 import { studentDisplay } from '@/lib/synthetic-roster';
 import type { DismissalDto } from '@/lib/types';
@@ -37,7 +41,7 @@ export function ClassroomDispositionPanel({
   online: boolean;
   busyId: string | null;
   errors: Record<string, string>;
-  onRecord: (d: DismissalDto, kind: DispositionKind) => void;
+  onRecord: (d: DismissalDto, kind: DispositionKind, reasonCode?: DispositionReasonCode) => void;
   /** Last server outcome (success label from the response row, or the refusal copy). */
   notice?: { tone: 'ok' | 'error'; text: string } | null;
   /** Test hook: render with a confirmation already open. */
@@ -46,6 +50,7 @@ export function ClassroomDispositionPanel({
   const [confirm, setConfirm] = useState<{ dismissalId: string; kind: DispositionKind } | null>(
     initialConfirm,
   );
+  const [reason, setReason] = useState<string>('');
   const ctx = { roles, assignedClassroomIds };
   const actionable = rows
     .map((d) => ({ d, elig: dispositionEligibility(d, ctx) }))
@@ -97,6 +102,23 @@ export function ClassroomDispositionPanel({
                       <span data-testid="disposition-confirm">
                         {actionButtonLabel(open.kind)} for {name}? It can&apos;t be corrected here.
                       </span>{' '}
+                      <label htmlFor={`disposition-reason-${d.dismissalId}`} className="muted">
+                        Reason (optional)
+                      </label>{' '}
+                      <select
+                        id={`disposition-reason-${d.dismissalId}`}
+                        className="session-select"
+                        data-testid="disposition-reason"
+                        value={reason}
+                        onChange={(e) => setReason(e.target.value)}
+                      >
+                        <option value="">No reason code</option>
+                        {DISPOSITION_REASON_CODES.map((c) => (
+                          <option key={c} value={c}>
+                            {DISPOSITION_REASON_LABELS[c]}
+                          </option>
+                        ))}
+                      </select>{' '}
                       <button
                         type="button"
                         className="btn primary"
@@ -104,7 +126,9 @@ export function ClassroomDispositionPanel({
                         data-testid="disposition-confirm-button"
                         onClick={() => {
                           setConfirm(null);
-                          onRecord(d, open.kind);
+                          const chosen = reason;
+                          setReason('');
+                          onRecord(d, open.kind, isDispositionReasonCode(chosen) ? chosen : undefined);
                         }}
                       >
                         Confirm
@@ -113,7 +137,10 @@ export function ClassroomDispositionPanel({
                         type="button"
                         className="btn"
                         disabled={busy}
-                        onClick={() => setConfirm(null)}
+                        onClick={() => {
+                          setConfirm(null);
+                          setReason('');
+                        }}
                       >
                         Cancel
                       </button>

@@ -1,0 +1,939 @@
+{
+ "steps": [
+  {
+   "name": "UI baseline",
+   "cards": [
+    "Alice Synthetic: badge=null status=[Expected|Expected] Method: No method selfReport=true planChange=true",
+    "Bob Synthetic: badge=null status=[Expected|Expected] Method: Bus selfReport=true planChange=true",
+    "Jordan Quinn: badge=null status=[Pickup in progress|Ready for pickup] Method: Car pickup selfReport=true planChange=true",
+    "Riley Quinn: badge=null status=[Expected|Expected] Method: Walker selfReport=true planChange=true"
+   ]
+  },
+  {
+   "name": "staff snapshot dismissals (before)",
+   "rows": [
+    {
+     "s": "01",
+     "state": "expected",
+     "version": 1,
+     "otherMethod": null
+    },
+    {
+     "s": "02",
+     "state": "expected",
+     "version": 1,
+     "otherMethod": null
+    },
+    {
+     "s": "04",
+     "state": "ready_for_pickup",
+     "version": 1,
+     "otherMethod": null
+    },
+    {
+     "s": "05",
+     "state": "expected",
+     "version": 1,
+     "otherMethod": null
+    }
+   ]
+  },
+  {
+   "name": "record Alice ABSENT (Teacher, classroom_staff)",
+   "http": {
+    "status": 200,
+    "code": null,
+    "message": null,
+    "state": "absent",
+    "otherMethod": null,
+    "version": 2
+   }
+  },
+  {
+   "name": "record Bob BUS (Teacher)",
+   "http": {
+    "status": 200,
+    "code": null,
+    "message": null,
+    "state": "dismissed_other_method",
+    "otherMethod": "bus",
+    "version": 2
+   }
+  },
+  {
+   "name": "record Riley WALKER (school_admin, reasonCode school_record)",
+   "http": {
+    "status": 200,
+    "code": null,
+    "message": null,
+    "state": "dismissed_other_method",
+    "otherMethod": "walker",
+    "version": 2
+   }
+  },
+  {
+   "name": "school_admin record WITHOUT reasonCode refused (Jordan)",
+   "http": {
+    "status": 422,
+    "code": "VALIDATION",
+    "message": "reasonCode is required for school_admin"
+   }
+  },
+  {
+   "name": "Jordan (ready_for_pickup) absent by Teacher refused",
+   "http": {
+    "status": 409,
+    "code": "INVALID_TRANSITION",
+    "message": "Cannot record absent from state ready_for_pickup"
+   }
+  },
+  {
+   "name": "staff snapshot dismissals (after record)",
+   "rows": [
+    {
+     "k": "alice",
+     "state": "absent",
+     "version": 2,
+     "otherMethod": null
+    },
+    {
+     "k": "bob",
+     "state": "dismissed_other_method",
+     "version": 2,
+     "otherMethod": "bus"
+    },
+    {
+     "k": "riley",
+     "state": "dismissed_other_method",
+     "version": 2,
+     "otherMethod": "walker"
+    },
+    {
+     "k": "jordan",
+     "state": "ready_for_pickup",
+     "version": 1,
+     "otherMethod": null
+    }
+   ]
+  },
+  {
+   "name": "parent token (Avery Synthetic) cannot record",
+   "http": {
+    "status": 403,
+    "code": "ROLE_DENIED",
+    "message": "Actor roles [guardian] lack required role(s): classroom_staff | school_admin"
+   }
+  },
+  {
+   "name": "parent token (Avery Synthetic) cannot dismiss-other-method",
+   "http": {
+    "status": 403,
+    "code": "ROLE_DENIED",
+    "message": "Actor roles [guardian] lack required role(s): classroom_staff | school_admin"
+   }
+  },
+  {
+   "name": "parent token (Avery Synthetic) cannot REVERT",
+   "http": {
+    "status": 403,
+    "code": "ROLE_DENIED",
+    "message": "Actor roles [guardian] lack required role(s): school_admin"
+   }
+  },
+  {
+   "name": "parent token (Avery Quinn) cannot record",
+   "http": {
+    "status": 403,
+    "code": "ROLE_DENIED",
+    "message": "Actor roles [guardian] lack required role(s): classroom_staff | school_admin"
+   }
+  },
+  {
+   "name": "parent token (Avery Quinn) cannot dismiss-other-method",
+   "http": {
+    "status": 403,
+    "code": "ROLE_DENIED",
+    "message": "Actor roles [guardian] lack required role(s): classroom_staff | school_admin"
+   }
+  },
+  {
+   "name": "parent token (Avery Quinn) cannot REVERT",
+   "http": {
+    "status": 403,
+    "code": "ROLE_DENIED",
+    "message": "Actor roles [guardian] lack required role(s): school_admin"
+   }
+  },
+  {
+   "name": "Teacher (classroom_staff) cannot revert",
+   "http": {
+    "status": 403,
+    "code": "ROLE_DENIED",
+    "message": "Actor roles [classroom_staff] lack required role(s): school_admin"
+   }
+  },
+  {
+   "name": "RCC cannot revert",
+   "http": {
+    "status": 403,
+    "code": "ROLE_DENIED",
+    "message": "Actor roles [rcc_operator, pickup_staff] lack required role(s): school_admin"
+   }
+  },
+  {
+   "name": "school_admin revert without reasonCode refused",
+   "http": {
+    "status": 422,
+    "code": "VALIDATION",
+    "message": "reasonCode is required"
+   }
+  },
+  {
+   "name": "school_admin revert Jordan (ready_for_pickup, not a disposition) refused",
+   "http": {
+    "status": 409,
+    "code": "INVALID_TRANSITION",
+    "message": "StudentDismissal cannot 'revert_disposition' from 'ready_for_pickup'"
+   }
+  },
+  {
+   "name": "staff snapshot unchanged after denied attempts",
+   "rows": [
+    {
+     "k": "alice",
+     "state": "absent",
+     "version": 2
+    },
+    {
+     "k": "bob",
+     "state": "dismissed_other_method",
+     "version": 2
+    },
+    {
+     "k": "riley",
+     "state": "dismissed_other_method",
+     "version": 2
+    }
+   ]
+  },
+  {
+   "name": "UI after record",
+   "cards": [
+    "Alice Synthetic: badge=absent status=[Other method|Absent|Absent (recorded by school)] Method: No method selfReport=false planChange=true",
+    "Bob Synthetic: badge=bus status=[Other method|Other method|Bus (recorded by school; not a vehicle pickup)] Method: Bus selfReport=false planChange=true",
+    "Jordan Quinn: badge=null status=[Pickup in progress|Ready for pickup] Method: Car pickup selfReport=true planChange=true",
+    "Riley Quinn: badge=walker status=[Other method|Other method|Walker (recorded by school; not a vehicle pickup)] Method: Walker selfReport=false planChange=true"
+   ]
+  },
+  {
+   "name": "car visit for alice (disposition active)",
+   "http": {
+    "status": 409,
+    "code": "STUDENT_UNAVAILABLE",
+    "message": "Student is not available for car pickup"
+   }
+  },
+  {
+   "name": "car visit for bob (disposition active)",
+   "http": {
+    "status": 409,
+    "code": "STUDENT_UNAVAILABLE",
+    "message": "Student is not available for car pickup"
+   }
+  },
+  {
+   "name": "car visit for riley (disposition active)",
+   "http": {
+    "status": 409,
+    "code": "STUDENT_UNAVAILABLE",
+    "message": "Student is not available for car pickup"
+   }
+  },
+  {
+   "name": "school_admin REVERT alice (recorded_in_error)",
+   "http": {
+    "status": 200,
+    "code": null,
+    "message": null,
+    "state": "expected",
+    "otherMethod": null,
+    "version": 3
+   },
+   "responseKeys": [
+    "classroomId",
+    "dismissalId",
+    "otherMethod",
+    "releaseCommitId",
+    "schoolId",
+    "sessionId",
+    "state",
+    "studentId",
+    "version",
+    "visitId"
+   ]
+  },
+  {
+   "name": "school_admin REVERT bob (recorded_in_error)",
+   "http": {
+    "status": 200,
+    "code": null,
+    "message": null,
+    "state": "expected",
+    "otherMethod": null,
+    "version": 3
+   },
+   "responseKeys": [
+    "classroomId",
+    "dismissalId",
+    "otherMethod",
+    "releaseCommitId",
+    "schoolId",
+    "sessionId",
+    "state",
+    "studentId",
+    "version",
+    "visitId"
+   ]
+  },
+  {
+   "name": "school_admin REVERT riley (plan_changed)",
+   "http": {
+    "status": 200,
+    "code": null,
+    "message": null,
+    "state": "expected",
+    "otherMethod": null,
+    "version": 3
+   },
+   "responseKeys": [
+    "classroomId",
+    "dismissalId",
+    "otherMethod",
+    "releaseCommitId",
+    "schoolId",
+    "sessionId",
+    "state",
+    "studentId",
+    "version",
+    "visitId"
+   ]
+  },
+  {
+   "name": "double revert Bob refused",
+   "http": {
+    "status": 409,
+    "code": "INVALID_TRANSITION",
+    "message": "StudentDismissal cannot 'revert_disposition' from 'expected'"
+   }
+  },
+  {
+   "name": "staff snapshot dismissals (after revert)",
+   "rows": [
+    {
+     "k": "alice",
+     "state": "expected",
+     "version": 3,
+     "otherMethod": null
+    },
+    {
+     "k": "bob",
+     "state": "expected",
+     "version": 3,
+     "otherMethod": null
+    },
+    {
+     "k": "riley",
+     "state": "expected",
+     "version": 3,
+     "otherMethod": null
+    },
+    {
+     "k": "jordan",
+     "state": "ready_for_pickup",
+     "version": 1,
+     "otherMethod": null
+    }
+   ]
+  },
+  {
+   "name": "UI after revert",
+   "cards": [
+    "Alice Synthetic: badge=null status=[Expected|Expected] Method: No method selfReport=true planChange=true",
+    "Bob Synthetic: badge=null status=[Expected|Expected] Method: Bus selfReport=true planChange=true",
+    "Jordan Quinn: badge=null status=[Pickup in progress|Ready for pickup] Method: Car pickup selfReport=true planChange=true",
+    "Riley Quinn: badge=null status=[Expected|Expected] Method: Walker selfReport=true planChange=true"
+   ]
+  },
+  {
+   "name": "car visit for alice after revert",
+   "http": {
+    "status": 201,
+    "code": null,
+    "message": null,
+    "state": "queued",
+    "version": 2
+   }
+  },
+  {
+   "name": "car visit for bob after revert",
+   "http": {
+    "status": 201,
+    "code": null,
+    "message": null,
+    "state": "queued",
+    "version": 2
+   }
+  },
+  {
+   "name": "car visit for riley after revert",
+   "http": {
+    "status": 201,
+    "code": null,
+    "message": null,
+    "state": "queued",
+    "version": 2
+   }
+  }
+ ],
+ "parentToday": {
+  "0-baseline": {
+   "synthetic": {
+    "generatedAt": "2026-12-12T06:40:35.983Z",
+    "schoolId": "22222222-2222-4222-8222-222222222201",
+    "schoolName": "Oakridge Elementary (synthetic)",
+    "timezone": "America/Chicago",
+    "schoolDate": "2026-12-12",
+    "guardian": {
+     "userId": "33333333-3333-4333-8333-333333333309",
+     "displayName": "Avery Synthetic"
+    },
+    "children": [
+     {
+      "studentId": "44444444-4444-4444-8444-444444444401",
+      "displayName": "Alice Synthetic",
+      "relationshipStatus": "active",
+      "permissions": [
+       "view_today",
+       "request_plan_change",
+       "create_delegation"
+      ],
+      "pickupMethod": null,
+      "broadStatus": "expected",
+      "dismissalState": "expected",
+      "otherMethod": null,
+      "familyId": null
+     },
+     {
+      "studentId": "44444444-4444-4444-8444-444444444402",
+      "displayName": "Bob Synthetic",
+      "relationshipStatus": "active",
+      "permissions": [
+       "view_today",
+       "request_plan_change",
+       "create_delegation"
+      ],
+      "pickupMethod": "bus",
+      "broadStatus": "expected",
+      "dismissalState": "expected",
+      "otherMethod": null,
+      "familyId": null
+     }
+    ],
+    "privacyNote": "Fictional — synthetic demo data"
+   },
+   "quinn": {
+    "generatedAt": "2026-12-12T06:40:35.995Z",
+    "schoolId": "22222222-2222-4222-8222-222222222201",
+    "schoolName": "Oakridge Elementary (synthetic)",
+    "timezone": "America/Chicago",
+    "schoolDate": "2026-12-12",
+    "guardian": {
+     "userId": "33333333-3333-4333-8333-333333333306",
+     "displayName": "Avery Quinn (demo)"
+    },
+    "children": [
+     {
+      "studentId": "44444444-4444-4444-8444-444444444404",
+      "displayName": "Jordan Quinn",
+      "relationshipStatus": "active",
+      "permissions": [
+       "view_today",
+       "request_plan_change",
+       "create_delegation"
+      ],
+      "pickupMethod": "car",
+      "broadStatus": "in-progress",
+      "dismissalState": "ready_for_pickup",
+      "otherMethod": null,
+      "familyId": null
+     },
+     {
+      "studentId": "44444444-4444-4444-8444-444444444405",
+      "displayName": "Riley Quinn",
+      "relationshipStatus": "active",
+      "permissions": [
+       "view_today",
+       "request_plan_change",
+       "create_delegation"
+      ],
+      "pickupMethod": "walker",
+      "broadStatus": "expected",
+      "dismissalState": "expected",
+      "otherMethod": null,
+      "familyId": null
+     }
+    ],
+    "privacyNote": "Fictional — synthetic demo data"
+   },
+   "leakInJson": false
+  },
+  "1-recorded": {
+   "synthetic": {
+    "generatedAt": "2026-12-12T06:40:43.100Z",
+    "schoolId": "22222222-2222-4222-8222-222222222201",
+    "schoolName": "Oakridge Elementary (synthetic)",
+    "timezone": "America/Chicago",
+    "schoolDate": "2026-12-12",
+    "guardian": {
+     "userId": "33333333-3333-4333-8333-333333333309",
+     "displayName": "Avery Synthetic"
+    },
+    "children": [
+     {
+      "studentId": "44444444-4444-4444-8444-444444444401",
+      "displayName": "Alice Synthetic",
+      "relationshipStatus": "active",
+      "permissions": [
+       "view_today",
+       "request_plan_change",
+       "create_delegation"
+      ],
+      "pickupMethod": null,
+      "broadStatus": "other",
+      "dismissalState": "absent",
+      "otherMethod": null,
+      "familyId": null
+     },
+     {
+      "studentId": "44444444-4444-4444-8444-444444444402",
+      "displayName": "Bob Synthetic",
+      "relationshipStatus": "active",
+      "permissions": [
+       "view_today",
+       "request_plan_change",
+       "create_delegation"
+      ],
+      "pickupMethod": "bus",
+      "broadStatus": "other",
+      "dismissalState": "dismissed_other_method",
+      "otherMethod": "bus",
+      "familyId": null
+     }
+    ],
+    "privacyNote": "Fictional — synthetic demo data"
+   },
+   "quinn": {
+    "generatedAt": "2026-12-12T06:40:43.107Z",
+    "schoolId": "22222222-2222-4222-8222-222222222201",
+    "schoolName": "Oakridge Elementary (synthetic)",
+    "timezone": "America/Chicago",
+    "schoolDate": "2026-12-12",
+    "guardian": {
+     "userId": "33333333-3333-4333-8333-333333333306",
+     "displayName": "Avery Quinn (demo)"
+    },
+    "children": [
+     {
+      "studentId": "44444444-4444-4444-8444-444444444404",
+      "displayName": "Jordan Quinn",
+      "relationshipStatus": "active",
+      "permissions": [
+       "view_today",
+       "request_plan_change",
+       "create_delegation"
+      ],
+      "pickupMethod": "car",
+      "broadStatus": "in-progress",
+      "dismissalState": "ready_for_pickup",
+      "otherMethod": null,
+      "familyId": null
+     },
+     {
+      "studentId": "44444444-4444-4444-8444-444444444405",
+      "displayName": "Riley Quinn",
+      "relationshipStatus": "active",
+      "permissions": [
+       "view_today",
+       "request_plan_change",
+       "create_delegation"
+      ],
+      "pickupMethod": "walker",
+      "broadStatus": "other",
+      "dismissalState": "dismissed_other_method",
+      "otherMethod": "walker",
+      "familyId": null
+     }
+    ],
+    "privacyNote": "Fictional — synthetic demo data"
+   },
+   "leakInJson": false
+  },
+  "2-reverted": {
+   "synthetic": {
+    "generatedAt": "2026-12-12T06:40:50.536Z",
+    "schoolId": "22222222-2222-4222-8222-222222222201",
+    "schoolName": "Oakridge Elementary (synthetic)",
+    "timezone": "America/Chicago",
+    "schoolDate": "2026-12-12",
+    "guardian": {
+     "userId": "33333333-3333-4333-8333-333333333309",
+     "displayName": "Avery Synthetic"
+    },
+    "children": [
+     {
+      "studentId": "44444444-4444-4444-8444-444444444401",
+      "displayName": "Alice Synthetic",
+      "relationshipStatus": "active",
+      "permissions": [
+       "view_today",
+       "request_plan_change",
+       "create_delegation"
+      ],
+      "pickupMethod": null,
+      "broadStatus": "expected",
+      "dismissalState": "expected",
+      "otherMethod": null,
+      "familyId": null
+     },
+     {
+      "studentId": "44444444-4444-4444-8444-444444444402",
+      "displayName": "Bob Synthetic",
+      "relationshipStatus": "active",
+      "permissions": [
+       "view_today",
+       "request_plan_change",
+       "create_delegation"
+      ],
+      "pickupMethod": "bus",
+      "broadStatus": "expected",
+      "dismissalState": "expected",
+      "otherMethod": null,
+      "familyId": null
+     }
+    ],
+    "privacyNote": "Fictional — synthetic demo data"
+   },
+   "quinn": {
+    "generatedAt": "2026-12-12T06:40:50.541Z",
+    "schoolId": "22222222-2222-4222-8222-222222222201",
+    "schoolName": "Oakridge Elementary (synthetic)",
+    "timezone": "America/Chicago",
+    "schoolDate": "2026-12-12",
+    "guardian": {
+     "userId": "33333333-3333-4333-8333-333333333306",
+     "displayName": "Avery Quinn (demo)"
+    },
+    "children": [
+     {
+      "studentId": "44444444-4444-4444-8444-444444444404",
+      "displayName": "Jordan Quinn",
+      "relationshipStatus": "active",
+      "permissions": [
+       "view_today",
+       "request_plan_change",
+       "create_delegation"
+      ],
+      "pickupMethod": "car",
+      "broadStatus": "in-progress",
+      "dismissalState": "ready_for_pickup",
+      "otherMethod": null,
+      "familyId": null
+     },
+     {
+      "studentId": "44444444-4444-4444-8444-444444444405",
+      "displayName": "Riley Quinn",
+      "relationshipStatus": "active",
+      "permissions": [
+       "view_today",
+       "request_plan_change",
+       "create_delegation"
+      ],
+      "pickupMethod": "walker",
+      "broadStatus": "expected",
+      "dismissalState": "expected",
+      "otherMethod": null,
+      "familyId": null
+     }
+    ],
+    "privacyNote": "Fictional — synthetic demo data"
+   },
+   "leakInJson": false
+  }
+ },
+ "ui": {
+  "0-baseline": {
+   "synthetic": {
+    "label": "0-baseline-synthetic",
+    "cards": [
+     {
+      "name": "Alice Synthetic",
+      "badges": [
+       "Expected",
+       "Expected"
+      ],
+      "dispositionBadge": null,
+      "dispositionText": null,
+      "methodRow": "Method: No method",
+      "selfReport": true,
+      "requestPlanChange": true,
+      "buttons": [
+       "Request plan change",
+       "Self-report arrival"
+      ],
+      "text": "Alice Synthetic Method: No method Expected Expected Request plan change Self-report arrival"
+     },
+     {
+      "name": "Bob Synthetic",
+      "badges": [
+       "Expected",
+       "Expected"
+      ],
+      "dispositionBadge": null,
+      "dispositionText": null,
+      "methodRow": "Method: Bus",
+      "selfReport": true,
+      "requestPlanChange": true,
+      "buttons": [
+       "Request plan change",
+       "Self-report arrival"
+      ],
+      "text": "Bob Synthetic Method: Bus Expected Expected Request plan change Self-report arrival"
+     }
+    ],
+    "leakInDom": null,
+    "nonGetRequestsOnLoad": [],
+    "apiGetsOnLoad": 2,
+    "pageErrors": []
+   },
+   "quinn": {
+    "label": "0-baseline-quinn",
+    "cards": [
+     {
+      "name": "Jordan Quinn",
+      "badges": [
+       "Pickup in progress",
+       "Ready for pickup"
+      ],
+      "dispositionBadge": null,
+      "dispositionText": null,
+      "methodRow": "Method: Car pickup",
+      "selfReport": true,
+      "requestPlanChange": true,
+      "buttons": [
+       "Request plan change",
+       "Self-report arrival"
+      ],
+      "text": "Jordan Quinn Method: Car pickup Pickup in progress Ready for pickup Request plan change Self-report arrival"
+     },
+     {
+      "name": "Riley Quinn",
+      "badges": [
+       "Expected",
+       "Expected"
+      ],
+      "dispositionBadge": null,
+      "dispositionText": null,
+      "methodRow": "Method: Walker",
+      "selfReport": true,
+      "requestPlanChange": true,
+      "buttons": [
+       "Request plan change",
+       "Self-report arrival"
+      ],
+      "text": "Riley Quinn Method: Walker Expected Expected Request plan change Self-report arrival"
+     }
+    ],
+    "leakInDom": null,
+    "nonGetRequestsOnLoad": [],
+    "apiGetsOnLoad": 2,
+    "pageErrors": []
+   }
+  },
+  "1-recorded": {
+   "synthetic": {
+    "label": "1-recorded-synthetic",
+    "cards": [
+     {
+      "name": "Alice Synthetic",
+      "badges": [
+       "Other method",
+       "Absent",
+       "Absent (recorded by school)"
+      ],
+      "dispositionBadge": "absent",
+      "dispositionText": "Absent (recorded by school)",
+      "methodRow": "Method: No method",
+      "selfReport": false,
+      "requestPlanChange": true,
+      "buttons": [
+       "Request plan change"
+      ],
+      "text": "Alice Synthetic Method: No method Other method Absent Absent (recorded by school) Request plan change"
+     },
+     {
+      "name": "Bob Synthetic",
+      "badges": [
+       "Other method",
+       "Other method",
+       "Bus (recorded by school; not a vehicle pickup)"
+      ],
+      "dispositionBadge": "bus",
+      "dispositionText": "Bus (recorded by school; not a vehicle pickup)",
+      "methodRow": "Method: Bus",
+      "selfReport": false,
+      "requestPlanChange": true,
+      "buttons": [
+       "Request plan change"
+      ],
+      "text": "Bob Synthetic Method: Bus Other method Other method Bus (recorded by school; not a vehicle pickup) Request plan change"
+     }
+    ],
+    "leakInDom": null,
+    "nonGetRequestsOnLoad": [],
+    "apiGetsOnLoad": 2,
+    "pageErrors": []
+   },
+   "quinn": {
+    "label": "1-recorded-quinn",
+    "cards": [
+     {
+      "name": "Jordan Quinn",
+      "badges": [
+       "Pickup in progress",
+       "Ready for pickup"
+      ],
+      "dispositionBadge": null,
+      "dispositionText": null,
+      "methodRow": "Method: Car pickup",
+      "selfReport": true,
+      "requestPlanChange": true,
+      "buttons": [
+       "Request plan change",
+       "Self-report arrival"
+      ],
+      "text": "Jordan Quinn Method: Car pickup Pickup in progress Ready for pickup Request plan change Self-report arrival"
+     },
+     {
+      "name": "Riley Quinn",
+      "badges": [
+       "Other method",
+       "Other method",
+       "Walker (recorded by school; not a vehicle pickup)"
+      ],
+      "dispositionBadge": "walker",
+      "dispositionText": "Walker (recorded by school; not a vehicle pickup)",
+      "methodRow": "Method: Walker",
+      "selfReport": false,
+      "requestPlanChange": true,
+      "buttons": [
+       "Request plan change"
+      ],
+      "text": "Riley Quinn Method: Walker Other method Other method Walker (recorded by school; not a vehicle pickup) Request plan change"
+     }
+    ],
+    "leakInDom": null,
+    "nonGetRequestsOnLoad": [],
+    "apiGetsOnLoad": 2,
+    "pageErrors": []
+   }
+  },
+  "2-reverted": {
+   "synthetic": {
+    "label": "2-reverted-synthetic",
+    "cards": [
+     {
+      "name": "Alice Synthetic",
+      "badges": [
+       "Expected",
+       "Expected"
+      ],
+      "dispositionBadge": null,
+      "dispositionText": null,
+      "methodRow": "Method: No method",
+      "selfReport": true,
+      "requestPlanChange": true,
+      "buttons": [
+       "Request plan change",
+       "Self-report arrival"
+      ],
+      "text": "Alice Synthetic Method: No method Expected Expected Request plan change Self-report arrival"
+     },
+     {
+      "name": "Bob Synthetic",
+      "badges": [
+       "Expected",
+       "Expected"
+      ],
+      "dispositionBadge": null,
+      "dispositionText": null,
+      "methodRow": "Method: Bus",
+      "selfReport": true,
+      "requestPlanChange": true,
+      "buttons": [
+       "Request plan change",
+       "Self-report arrival"
+      ],
+      "text": "Bob Synthetic Method: Bus Expected Expected Request plan change Self-report arrival"
+     }
+    ],
+    "leakInDom": null,
+    "nonGetRequestsOnLoad": [],
+    "apiGetsOnLoad": 2,
+    "pageErrors": []
+   },
+   "quinn": {
+    "label": "2-reverted-quinn",
+    "cards": [
+     {
+      "name": "Jordan Quinn",
+      "badges": [
+       "Pickup in progress",
+       "Ready for pickup"
+      ],
+      "dispositionBadge": null,
+      "dispositionText": null,
+      "methodRow": "Method: Car pickup",
+      "selfReport": true,
+      "requestPlanChange": true,
+      "buttons": [
+       "Request plan change",
+       "Self-report arrival"
+      ],
+      "text": "Jordan Quinn Method: Car pickup Pickup in progress Ready for pickup Request plan change Self-report arrival"
+     },
+     {
+      "name": "Riley Quinn",
+      "badges": [
+       "Expected",
+       "Expected"
+      ],
+      "dispositionBadge": null,
+      "dispositionText": null,
+      "methodRow": "Method: Walker",
+      "selfReport": true,
+      "requestPlanChange": true,
+      "buttons": [
+       "Request plan change",
+       "Self-report arrival"
+      ],
+      "text": "Riley Quinn Method: Walker Expected Expected Request plan change Self-report arrival"
+     }
+    ],
+    "leakInDom": null,
+    "nonGetRequestsOnLoad": [],
+    "apiGetsOnLoad": 2,
+    "pageErrors": []
+   }
+  }
+ }
+}
