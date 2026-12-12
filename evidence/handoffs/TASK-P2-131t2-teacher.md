@@ -189,3 +189,34 @@ Branch `task/P2-131t3-teacher-c4-rerun` from local main `d9ec4c6e` (contains Coo
 - `cancelled: confirmPhysicalHandoff` terminal guard — reachable only with a fixture commit (Backend says not reachable via product routes); the product-route call returns STUDENT_UNAVAILABLE.
 - `reserveDelegationRelease` / `commitDelegationConsumption` ×3 — seed delegation is date-bound to the seed school date; c4 does not change that.
 - `guardianTakeover` — no teacher-web client.
+
+---
+
+# P2-131t3 — c5 rerun (Sat 2026-12-12, CST)
+
+**Merge:** local main `95074a29` (Backend c5, Architect ruling (b): confirm-physical terminal check keys on the row's bound `visit_id`) **merged** into `task/P2-131t3-teacher-c4-rerun` (tip `5bcbb253`) → merge commit **`26c718b2`** (clean). Local only, no push, not merged to main. API from read-only detached checkout `/workspace/rideguard-wt-teacher-p2131t3-api5` @ `95074a29`, temp ports 4541–4545, DB driver `pg` (embedded PG 18.4, TCP 127.0.0.1:55541), fresh DB per suite. Demo ports unchanged. Evidence: `evidence/test-runs/2026-12-12-p2-131t3-teacher-c5-rerun/`.
+No teacher-web source or test change was needed: the INVALID_TRANSITION assertion from the c4 rerun was kept as-is and now passes.
+
+## Actual returned codes — confirm-physical on a cancelled visit
+- Enhanced suite (row absent, `releaseCommitId` null, `visitId` still bound): **409 INVALID_TRANSITION** "Visit is cancelled" (was 409 STUDENT_UNAVAILABLE).
+- Standard probe (same shape): handoff **409 INVALID_TRANSITION**; confirm-physical **409 INVALID_TRANSITION** "Visit is cancelled" (was 409 STUDENT_UNAVAILABLE).
+- Teacher-web copy for both: "Not verified — this visit is no longer active (cancelled, exited or already resolved)… Nothing was recorded." Zero writes (row state/version unchanged, asserted).
+
+## Counts (CST)
+
+| Run | passed | failed | skipped | not-run | CT |
+|---|---|---|---|---|---|
+| Unit `npm test` (typecheck / lint exit 0) | 492 | 0 | 0 | 0 | 01:40:01–01:40:05 |
+| Live a6 | 4 | 0 | 0 | 0 | 01:39:47–01:39:48 |
+| Standard cancelled probe | 1 | 0 | 0 | 0 | 01:39:48 |
+| Live dispositions | 20 | 0 | 0 | 0 | 01:39:46–01:39:47 |
+| Live a4 | 6 | 0 | 0 | 0 | 01:39:47 |
+| Live Std+Enh | 15 | 0 | 0 | 0 | 01:39:44–01:39:45 |
+| Live guardian | 22 | 0 | 0 | 0 | 01:39:45–01:39:46 |
+
+a6 asserts 23 cells now (22 before + cancelled confirm-physical).
+
+## Still unreached (unchanged by c5)
+- `cancelled: commitReservation` — cancel is refused while a reservation is live.
+- `reserveDelegationRelease` / `commitDelegationConsumption` ×3 — seed delegation is date-bound to the seed school date.
+- `guardianTakeover` — no teacher-web client.

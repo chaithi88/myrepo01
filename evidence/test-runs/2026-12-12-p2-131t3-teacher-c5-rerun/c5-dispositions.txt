@@ -1,0 +1,43 @@
+START 2026-12-12 01:39:46 CST
+26c718b2 Merge commit '95074a29' into task/P2-131t3-teacher-c4-rerun
+route probe mark-absent: 401
+route probe dismiss-other-method: 401
+
+> @rideguard/teacher-web@0.0.1 test:integration:dispositions
+> node --import tsx --test test/integration-dispositions-p2131t.test.ts
+
+▶ P2-131t live: classroom dispositions (requires Backend P2-131b)
+  ✔ fixture: start a fresh Standard session → roster provisioned expected rows for room-101 (48.921828ms)
+  ✔ wrong role: rcc_operator → 403 ROLE_DENIED; school_admin without reasonCode → 422 VALIDATION (Q1/Q-A12: admin may record, reasonCode required); nothing recorded (14.633487ms)
+  ✔ cross-school: X-School-Id Pine → 403 CROSS_SCHOOL_DENIED; nothing recorded (8.512279ms)
+  ✔ other school record: Oak teacher on a Pine dismissal → 404 DISMISSAL_NOT_FOUND (32.839546ms)
+  ✔ non-assigned: classroom_staff with no room-101 assignment → 403 CLASSROOM_DENIED (34.315059ms)
+  ✔ vehicle field present → 422 VALIDATION; nothing recorded (16.426697ms)
+  ✔ no plan for the session date: bus (new session, later school date) → 409 METHOD_MISMATCH; nothing recorded (8.464864ms)
+  ✔ stale version → 409 VERSION_CONFLICT (or STALE_VERSION); nothing recorded (7.979082ms)
+  ✔ held student → 409 INVALID_TRANSITION; hold stays (74.471434ms)
+  ✔ success: assigned teacher marks Alice absent → 200 row absent (not a release); replay returns stored row (29.577199ms)
+  ✔ final student: absent again / bus on absent (new key) → 409 INVALID_TRANSITION; nothing recorded (13.347225ms)
+  ✔ closed session → 409 SESSION_CLOSED; nothing recorded (59.819044ms)
+  ▶ plan-dependent (seeded session on SEED_SCHOOL_DATE: Alice none, Bob bus, Riley walker, Jordan car)
+    ✔ fixture: seeded session has provisioned expected rows for Alice, Bob, Riley (seed R2) (7.84614ms)
+    ✔ Alice (no plan): bus and walker → 409 METHOD_MISMATCH; nothing recorded (12.72734ms)
+    ✔ wrong method vs plan: Bob (bus) as walker, Riley (walker) as bus → 409 METHOD_MISMATCH; nothing recorded (14.861008ms)
+    ✔ Bob (bus plan): record bus → 200 dismissed_other_method, otherMethod=bus, not a release; replay writes nothing; visit stays null (11.97696ms)
+    ✔ Bob: after bus a car visit is refused 409 STUDENT_UNAVAILABLE and other methods are final (INVALID_TRANSITION); nothing recorded (51.750878ms)
+    ✔ Riley (walker plan): record walker → 200 dismissed_other_method, otherMethod=walker, not a release; replay writes nothing; visit stays null (13.033503ms)
+[P2-131t live] [{"step":"rcc mark-absent","status":403,"code":"ROLE_DENIED","ui":"Not recorded — your role cannot record dispositions. Nothing recorded."},{"step":"admin bus without reasonCode","status":422,"code":"VALIDATION","ui":"Not recorded — the server rejected the request. Nothing recorded."},{"step":"cross-school","status":403,"code":"CROSS_SCHOOL_DENIED","ui":"Not recorded — you are not a member of the selected school. Nothing recorded."},{"step":"pine row via oak","status":404,"code":"DISMISSAL_NOT_FOUND","ui":"Not recorded — student dismissal not found for this school. Nothing recorded."},{"step":"unassigned","status":403,"code":"CLASSROOM_DENIED","ui":"Not recorded — this student is not in your assigned classroom. Nothing recorded."},{"step":"unassigned walker","status":403,"code":"CLASSROOM_DENIED","ui":"Not recorded — this student is not in your assigned classroom. Nothing recorded."},{"step":"method mismatch","status":409,"code":"METHOD_MISMATCH","ui":"Not recorded — this method doesn't match the student's pickup plan for today (or there is no plan). Use the plan-change process, then try again; there is no override. Nothing recorded."},{"step":"stale","status":409,"code":"VERSION_CONFLICT","ui":"Not recorded — the student changed since you loaded the roster. Refresh and check again. Nothing recorded."},{"step":"held absent","status":409,"code":"INVALID_TRANSITION","ui":"Not recorded — the student is held or already has an outcome. Nothing recorded."},{"step":"held walker","status":409,"code":"INVALID_TRANSITION","ui":"Not recorded — the student is held or already has an outcome. Nothing recorded."},{"step":"absent success","state":"absent","version":2},{"step":"final absent","status":409,"code":"INVALID_TRANSITION","ui":"Not recorded — the student is held or already has an outcome. Nothing recorded."},{"step":"final bus","status":409,"code":"INVALID_TRANSITION","ui":"Not recorded — the student is held or already has an outcome. Nothing recorded."},{"step":"closed session","status":409,"code":"SESSION_CLOSED","ui":"Not recorded — this dismissal session is closed. Nothing recorded."},{"step":"closed session walker","status":409,"code":"SESSION_CLOSED","ui":"Not recorded — this dismissal session is closed. Nothing recorded."},{"step":"alice no plan bus","status":409,"code":"METHOD_MISMATCH","ui":"Not recorded — this method doesn't match the student's pickup plan for today (or there is no plan). Use the plan-change process, then try again; there is no override. Nothing recorded."},{"step":"alice no plan walker","status":409,"code":"METHOD_MISMATCH","ui":"Not recorded — this method doesn't match the student's pickup plan for today (or there is no plan). Use the plan-change process, then try again; there is no override. Nothing recorded."},{"step":"bob walker","status":409,"code":"METHOD_MISMATCH","ui":"Not recorded — this method doesn't match the student's pickup plan for today (or there is no plan). Use the plan-change process, then try again; there is no override. Nothing recorded."},{"step":"riley bus","status":409,"code":"METHOD_MISMATCH","ui":"Not recorded — this method doesn't match the student's pickup plan for today (or there is no plan). Use the plan-change process, then try again; there is no override. Nothing recorded."},{"step":"Bob bus success","state":"dismissed_other_method","otherMethod":"bus","version":2},{"step":"Bob final absent","status":409,"code":"INVALID_TRANSITION","ui":"Not recorded — the student is held or already has an outcome. Nothing recorded."},{"step":"Bob final same method new key","status":409,"code":"INVALID_TRANSITION","ui":"Not recorded — the student is held or already has an outcome. Nothing recorded."},{"step":"Riley walker success","state":"dismissed_other_method","otherMethod":"walker","version":2},{"step":"Riley final absent","status":409,"code":"INVALID_TRANSITION","ui":"Not recorded — the student is held or already has an outcome. Nothing recorded."},{"step":"Riley final same method new key","status":409,"code":"INVALID_TRANSITION","ui":"Not recorded — the student is held or already has an outcome. Nothing recorded."}]
+    ✔ Riley: after walker a car visit is refused 409 STUDENT_UNAVAILABLE and other methods are final (INVALID_TRANSITION); nothing recorded (51.537523ms)
+  ✔ plan-dependent (seeded session on SEED_SCHOOL_DATE: Alice none, Bob bus, Riley walker, Jordan car) (164.374107ms)
+  ✔ evidence: refusal log (0.24598ms)
+✔ P2-131t live: classroom dispositions (requires Backend P2-131b) (529.77161ms)
+ℹ tests 20
+ℹ suites 2
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 659.516906
+exit 0
+END 2026-12-12 01:39:47 CST
