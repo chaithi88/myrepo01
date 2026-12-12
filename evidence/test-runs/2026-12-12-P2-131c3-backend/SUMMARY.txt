@@ -1,0 +1,49 @@
+P2-131c3 Backend - NF-33 / NF-30 / NF-31 - evidence SUMMARY
+All times America/Chicago (CST, UTC-6). Synthetic data only. Real TCP PostgreSQL 18.4 throwaway on 127.0.0.1:55963 (BASE /tmp/pg-p2131c3-backend, user rgbe, env 0600, password never logged). No fallback driver: pg legs fail loud (exit 97) if the server is down.
+No demo DB (5432), no demo ports (4000/4100/3002/3003/5173), no 55480, no rideguard_cloud, no other agent's cluster. No seed --force/--reset. No migration added.
+
+SHAs
+  base main (first)      730f537c
+  main merged (12:13)    5a892535 -> merge abb5a8e0
+  main merged (12:24)    b1c87b50 -> merge cf76c72e
+  tip                    see handoff / git log (single commit on top of cf76c72e)
+
+QA P2-131q suite (tests/acceptance/p2-131q/run.ts, UNMODIFIED, pg only)
+  CMD: CLOUD_DB_DRIVER=pg RG_QA_PG_ADMIN_URL=<masked 127.0.0.1:55963> node --import tsx tests/acceptance/p2-131q/run.ts
+  BEFORE fix (cf76c72e, my src stashed) 00:26:55-00:27:01  passed=63 failed=19 skipped=14 not-run=19 total=115 derived_exit=1  logs/qa-p2131q-run-BEFORE-fix-b1c87b50.txt
+  AFTER  fix                            00:27:13-00:27:19  passed=82 failed=0  skipped=14 not-run=19 total=115 derived_exit=0  logs/qa-p2131q-run-AFTER-fix.txt
+  The 19 cells QA listed in evidence/test-runs/2026-12-12-P2-131q-p2/scaffold/failure-classification.md: 19 failed -> 19 passed (logs/qa-19-cells-before-after.txt)
+  §13.2 item 1a, 30 cells: 22 passed, 0 failed, 8 not-run, all declared not reachable by QA (commitReservation-cancelled, reserveDelegationRelease x3, commitDelegationConsumption x3, confirmPhysicalHandoff-cancelled) (logs/qa-30-cells-after.txt).
+    Backend's own test covers 7 of those 8 with fixture reservations and delegations on sql.js, PGlite and pg. confirmPhysicalHandoff-cancelled is not reachable on either side.
+  (earlier run on 5a892535 tests, 00:18:28: passed=29 failed=0 skipped=14 not-run=72; logs/qa-p2131q-run-after.txt)
+
+QA canonical 11 files (unmodified, pg, --test-concurrency=1)
+  as of b1c87b50, with fix  00:27:47-00:28:00  tests 123 pass 123 fail 0 skipped 0  logs/qa-canonical11-pg-after-b1c87b50.txt
+  as of 5a892535, with fix  00:21:25-00:21:39  tests 121 pass 110 fail 11. All 11 are the close-precedence and T01 fixtures fixed by QA in b1c87b50. p2048b passed.  logs/qa-canonical11-pg.txt
+  These runs also rewrite QA's tracked result jsonl files under evidence/test-runs/2026-10-09-p2-045 and -p2-054. Copies are in logs/qa-canonical-side-effects*/. The tracked files were restored with git checkout and were not committed.
+
+Backend targeted test: services/cloud-api/test/p2-131c3-nf33-nf30-nf31.test.ts
+  sql.js+PGlite  CMD: node --import tsx --test test/p2-131c3-nf33-nf30-nf31.test.ts  ...-00:33:39  18/18 pass  logs/c3-targeted-sqljs-pglite-final.log
+  3 drivers      CMD: RG_TEST_TCP_PG=1 (+env) same file  ...-00:27:47  28/28 pass (incl. pg races 3x8 rounds, 0 5xx)  logs/c3-targeted-tcp-pg-final.log
+  pre-fix baseline: 18 fail / 2 pass  logs/c3-targeted-prefix-sqljs-pglite.log
+
+Full services/cloud-api suite (98 files, chunks of 3, --test-concurrency=1)  run-full.sh
+  sql.js+PGlite  00:21:59-00:26:33  tests 1650 pass 1649 fail 0 skipped 1  logs/full-lite/CHUNKS.txt
+  +TCP pg        00:28:12-00:33:09  tests 2082 pass 2081 fail 0 skipped 1  logs/full-pg/CHUNKS.txt
+  1 skip (both): "NULL school.timezone -> null", a pre-existing declared skip (sql.js schema keeps NOT NULL)
+  43 files without a TCP pg leg: tcp-notrun.txt
+
+Other suites (00:22:15-00:22:20)  logs/other-suites.txt
+  domain / tests/state-machine (unmodified)  npm run test (packages/domain)  55/55
+  device-adapters                            npm run test                    19/19
+  contracts                                  npm run test (validate-schemas) passed=313 failed=0
+  tsc domain / tsc cloud-api                 --noEmit                        exit 0 / exit 0
+
+Security probes (UNMODIFIED, PROBE_EXPECT=fixed, PROBE_ROOT=<this worktree>/services/cloud-api)  run-probes.sh, logs/probes/
+  p2-131bc-c2-writers   sqljs PASS 7/7 | pglite, pg: BAD(0); C2W-STALE-PARTY PASS (revert 409 INVALID_STATE, visit_party_on_cancelled_visit). Exit 3 is the probe's "known open finding" code, raised for NW-CANON on dismissal routes (see below).
+  p2-131bc-new-writers  sqljs PASS 5/5 | pglite, pg: BAD(0); NW-REASON PASS, NW-SCHEMA PASS (0/5 drift); exit 3 for the same known NW-CANON finding
+  p2-125s2-authz-revision  PASS 10/10 on all 3 drivers
+  p2-125s2-lazy-expiry-claims  BAD(4) on all 3 drivers. The same 4 BADs reproduce with my src stashed (logs/probes/p2-125s2-lazy-expiry-claims-sqljs-BASELINE-main-code.log), so this predates P2-131c3 and is not caused by it.
+
+Not run: services/edge, apps/* (not Backend scope). Official3 browser journeys were not run (QA-owned; QA reports 138/0/5/0 on b1c87b50).
+Credential scan: see logs/credential-scan.txt (must be 0 hits).

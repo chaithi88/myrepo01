@@ -1,0 +1,261 @@
+{
+ "driver": "pglite",
+ "expect": "fixed",
+ "root": "/workspace/rideguard-wt-backend-P2-131c3/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "dataK": {
+   "badK": [],
+   "badO": [],
+   "badP": [],
+   "reasonDrift": [],
+   "schemaDrift": []
+  },
+  "K": {
+   "steps": [
+    {
+     "step": "7 c2 scenarios: exactly 1 audit row each with the exact p2-131a key sets, real actor, canonical session_id/entity_id, version == post-change, actorRole (0)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "O": {
+   "steps": [
+    {
+     "step": "7 c2 scenarios: exactly 1 outbox row each, payload.auditId == audit id, all five effect flags false, outbox reasonCode == audit reason (0)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "P": {
+   "steps": [
+    {
+     "step": "no forbidden key, no free-text marker, no PII-shaped value in any new audit before/after or outbox payload (0)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "NW-REASON": {
+   "steps": [
+    {
+     "step": "audit reason equals the Architect's p2-131a catalog reason for all c2 scenarios (0 drift)",
+     "verdict": "PASS",
+     "detail": ""
+    }
+   ]
+  },
+  "NW-SCHEMA": {
+   "steps": [
+    {
+     "step": "outbox payloads validate against packages/contracts/events/*.payload.schema.json (0/7 drift)",
+     "verdict": "PASS",
+     "detail": ""
+    }
+   ]
+  },
+  "dataF": [
+   "visit.cancelled/insert: 500/INTERNAL changed=none",
+   "visit.cancelled/commit: 500/INTERNAL changed=none",
+   "visit.cancelled/insert: 500/INTERNAL changed=none",
+   "visit.cancelled/commit: 500/INTERNAL changed=none",
+   "batch.discarded/insert: 500/INTERNAL changed=none",
+   "batch.discarded/commit: 500/INTERNAL changed=none",
+   "dismissal.disposition_reverted/insert: 500/INTERNAL changed=none",
+   "dismissal.disposition_reverted/commit: 500/INTERNAL changed=none",
+   "dismissal.disposition_reverted/insert: 500/INTERNAL changed=none",
+   "dismissal.disposition_reverted/commit: 500/INTERNAL changed=none",
+   "dismissal.marked_absent/insert: 500/INTERNAL changed=none",
+   "dismissal.marked_absent/commit: 500/INTERNAL changed=none",
+   "dismissal.dismissed_other_method/insert: 500/INTERNAL changed=none",
+   "dismissal.dismissed_other_method/commit: 500/INTERNAL changed=none"
+  ],
+  "F": {
+   "steps": [
+    {
+     "step": "forced audit failure on 7 c2 scenarios x insert+commit: 5xx, zero change in any table, then a clean retry writes exactly 1 row (0)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "dataR": [
+   "cancel-non-car/stale-version=409/VERSION_CONFLICT",
+   "cancel-non-car/teacher-role=403/ROLE_DENIED",
+   "cancel-non-car/admin-role=403/ROLE_DENIED",
+   "cancel-non-car/free-text-reason=422/VALIDATION",
+   "cancel-non-car/free-text-field=422/VALIDATION",
+   "cancel-non-car/wrong-reason-student-absent=409/INVALID_STATE",
+   "visit.cancelled/replay=200/ok+200/ok",
+   "visit.cancelled/second-key=409/VERSION_CONFLICT",
+   "cancel-false-detection/stale-version=409/VERSION_CONFLICT",
+   "cancel-false-detection/non-car-while-expected=409/INVALID_STATE",
+   "cancel-false-detection/bad-enum=422/VALIDATION",
+   "visit.cancelled/replay=200/ok+200/ok",
+   "visit.cancelled/second-key=409/VERSION_CONFLICT",
+   "discard/stale-version=409/VERSION_CONFLICT",
+   "discard/teacher-role=403/ROLE_DENIED",
+   "discard/admin-role=403/ROLE_DENIED",
+   "discard/free-text-field=422/VALIDATION",
+   "batch.discarded/replay=200/ok+200/ok",
+   "batch.discarded/second-key=409/VERSION_CONFLICT",
+   "revert-absent/stale-version=409/VERSION_CONFLICT",
+   "revert-absent/teacher-role=403/ROLE_DENIED",
+   "revert-absent/rcc-role=403/ROLE_DENIED",
+   "revert-absent/missing-reason=422/VALIDATION",
+   "revert-absent/free-text-reason=422/VALIDATION",
+   "revert-absent/free-text-field=422/VALIDATION",
+   "revert-absent/vehicle-field=422/VALIDATION",
+   "dismissal.disposition_reverted/replay=200/ok+200/ok",
+   "dismissal.disposition_reverted/second-key=409/VERSION_CONFLICT",
+   "revert-bus/stale-version=409/VERSION_CONFLICT",
+   "dismissal.disposition_reverted/replay=200/ok+200/ok",
+   "dismissal.disposition_reverted/second-key=409/VERSION_CONFLICT",
+   "admin-record-absent/missing-reason=422/VALIDATION",
+   "admin-record-absent/free-text-reason=422/VALIDATION",
+   "admin-record-absent/rcc-role=403/ROLE_DENIED",
+   "admin-record-absent/stale-version=409/VERSION_CONFLICT",
+   "admin-record-absent/free-text-field=422/VALIDATION",
+   "dismissal.marked_absent/replay=200/ok+200/ok",
+   "dismissal.marked_absent/second-key=409/VERSION_CONFLICT",
+   "admin-record-bus/missing-reason=422/VALIDATION",
+   "admin-record-bus/method-mismatch=409/METHOD_MISMATCH",
+   "admin-record-bus/bad-enum=422/VALIDATION",
+   "dismissal.dismissed_other_method/replay=200/ok+200/ok",
+   "dismissal.dismissed_other_method/second-key=409/VERSION_CONFLICT"
+  ],
+  "R": {
+   "steps": [
+    {
+     "step": "refusals (stale, role, free-text field, vehicle field, mismatch, bad enum, not-confirmed, second key) write no audit/outbox/table change and echo nothing; same-key replay = no second row (0)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "dataC": {
+   "seen": [
+    "visit.cancelled/UPPER=200/ok",
+    "visit.cancelled/UPPER=200/ok",
+    "batch.discarded/UPPER=200/ok",
+    "dismissal.disposition_reverted/UPPER=200/ok",
+    "dismissal.disposition_reverted/UPPER=200/ok",
+    "dismissal.marked_absent/UPPER=200/ok",
+    "dismissal.dismissed_other_method/UPPER=200/ok"
+   ],
+   "bad": [
+    "dismissal.disposition_reverted UPPER accepted (200) and stored NON-canonical id(s): idempotency.target (idempotency.target=1A2136AC-EB77-4BAA-98BF-4D27A1513C3C)",
+    "dismissal.disposition_reverted UPPER accepted (200) and stored NON-canonical id(s): idempotency.target (idempotency.target=37E6EA7A-0C05-49CF-9413-D10225D9FE24)",
+    "dismissal.marked_absent UPPER accepted (200) and stored NON-canonical id(s): idempotency.target (idempotency.target=CFAF2501-DF58-4D04-B51F-0AFB67BBD87C)",
+    "dismissal.dismissed_other_method UPPER accepted (200) and stored NON-canonical id(s): idempotency.target (idempotency.target=D70559B6-3D44-4B56-976D-BA3B79FAC21E)"
+   ]
+  },
+  "NW-CANON": {
+   "steps": [
+    {
+     "step": "UPPER-case path id never leaves a non-canonical id in audit.entity_id / outbox.aggregate_id / idempotency.target (4)",
+     "verdict": "FINDING",
+     "detail": "dismissal.disposition_reverted UPPER accepted (200) and stored NON-canonical id(s): idempotency.target (idempotency.target=1A2136AC-EB77-4BAA-98BF-4D27A1513C3C) | dismissal.disposition_reverted UPPER accepted (200) and stored NON-canonical id(s): idempotency.target (idempotency.target=37E6EA7A-0C05-49CF-9413-D10225D9FE24) | dismissal.marked_absent UPPER accepted (200) and stored NON-canonical id(s): idempotency.target (idempotency.target=CFAF2501-DF58-4D04-B51F-0AFB67BBD87C) | dismissal.dismissed_other_method UPPER accepted (200) and stored NON-canonical id(s): idempotency.target (idempotency.target=D70559B6-3D44-4B56-976D-BA3B79FAC21E)"
+    }
+   ]
+  },
+  "dataX": {
+   "visit.cancelled/same-key": {
+    "200/ok+200/ok a=1 o=1": 8
+   },
+   "visit.cancelled/diff-key": {
+    "200/ok+409/VERSION_CONFLICT a=1 o=1": 8
+   },
+   "batch.discarded/same-key": {
+    "200/ok+200/ok a=1 o=1": 4
+   },
+   "batch.discarded/diff-key": {
+    "200/ok+409/VERSION_CONFLICT a=1 o=1": 4
+   },
+   "dismissal.disposition_reverted/same-key": {
+    "200/ok+200/ok a=1 o=1": 8
+   },
+   "dismissal.disposition_reverted/diff-key": {
+    "200/ok+409/VERSION_CONFLICT a=1 o=1": 8
+   },
+   "dismissal.marked_absent/same-key": {
+    "200/ok+200/ok a=1 o=1": 4
+   },
+   "dismissal.marked_absent/diff-key": {
+    "200/ok+409/VERSION_CONFLICT a=1 o=1": 4
+   },
+   "dismissal.dismissed_other_method/same-key": {
+    "200/ok+200/ok a=1 o=1": 4
+   },
+   "dismissal.dismissed_other_method/diff-key": {
+    "200/ok+409/VERSION_CONFLICT a=1 o=1": 4
+   },
+   "cancel-fd-vs-absent": {
+    "200/ok+409/VERSION_CONFLICT visit=cancelled dis=expected/unbound a=1/0 o=1/0": 4
+   },
+   "revert-vs-revert": {
+    "200/ok+409/VERSION_CONFLICT a=1 o=1": 4
+   }
+  },
+  "X": {
+   "steps": [
+    {
+     "step": "4 rounds: 7 scenarios x {same-key, different-key} + cancel-fd-vs-mark-absent + revert-vs-revert: exactly one winner, 1 audit + 1 outbox row, 0 5xx, no 40P01 (0)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "dataS": [
+   "fd=200/ok",
+   "absent-after-fd=200/ok",
+   "fd-on-absent=409/INVALID_STATE",
+   "discard-live-member=409/RECONCILIATION_INCOMPLETE",
+   "revert=200/ok -> expected",
+   "revert-expected=409/INVALID_TRANSITION",
+   "revert-live-visit=409/INVALID_STATE",
+   "revert-after-cancel=200/ok",
+   "Q-A3-absent-into-visit=409/STUDENT_UNAVAILABLE",
+   "C-VC1/reserve-release=409/MODE_NOT_ENHANCED",
+   "C-VC1/guardian-arrival=409/INVALID_TRANSITION",
+   "C-VC1/handoff=409/VISIT_DISASSOCIATED",
+   "C-VC1/stage=409/INVALID_TRANSITION",
+   "C-VC1/exit-cancelled-visit=409/VERSION_CONFLICT",
+   "C-VC1/rebind=201/ok"
+  ],
+  "S": {
+   "steps": [
+    {
+     "step": "false_detection all-or-nothing + only still-expected unbound; discard blocked by live member; revert 409 on live visit, success clears visit_id, history kept; Q-A3 STUDENT_UNAVAILABLE (0)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "dataV": [
+   "arrival=200/ok",
+   "mark-absent-after-arrival=200/ok",
+   "cancel-non-car=200/ok",
+   "revert=409/INVALID_STATE",
+   "visit.state=cancelled"
+  ],
+  "C2W-STALE-PARTY": {
+   "steps": [
+    {
+     "step": "Enhanced: cancel(non-car) + revert leaves a cancelled visit that can still reserve a release via stale visit_student+visit_party (0); chain: arrival=200/ok ; mark-absent-after-arrival=200/ok ; cancel-non-car=200/ok ; revert=409/INVALID_STATE ; visit.state=cancelled",
+     "verdict": "PASS",
+     "detail": ""
+    }
+   ]
+  }
+ }
+}

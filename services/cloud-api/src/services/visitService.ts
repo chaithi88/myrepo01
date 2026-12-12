@@ -869,6 +869,11 @@ async function visitMemberBatch(
  * P2-131c: rcc_operator confirms physical exit (pickup_resolved → exited).
  * Changes no dismissal and writes no signal.
  */
+/** P2-131c3 NF-30: lower-case a uuid-shaped path id; anything else is returned unchanged (existing 404s). */
+function canonicalUuidPathId(id: string): string {
+  return typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? id.toLowerCase() : id;
+}
+
 export async function exitVisit(
   db: DbClient,
   actor: ActorContext,
@@ -876,6 +881,9 @@ export async function exitVisit(
   raw: unknown,
   idempotencyKey: string,
 ) {
+  // P2-131c3 NF-30: canonical lower-case id for the idempotency target, audit entityId, outbox aggregateId
+  // and payload (DB row ids are lower-case uuids; pg compares uuid case-insensitively).
+  visitId = canonicalUuidPathId(visitId);
   const route = 'POST /v1/visits/:visitId/exit';
   const idem = {
     actorId: actor.actorId,
@@ -1191,6 +1199,9 @@ export async function cancelVisit(
   raw: unknown,
   idempotencyKey: string,
 ) {
+  // P2-131c3 NF-30: canonical lower-case id for the idempotency target, audit entityId, outbox aggregateId
+  // and payload (DB row ids are lower-case uuids; pg compares uuid case-insensitively).
+  visitId = canonicalUuidPathId(visitId);
   const route = 'POST /v1/visits/:visitId/cancel';
   const idem = {
     actorId: actor.actorId,

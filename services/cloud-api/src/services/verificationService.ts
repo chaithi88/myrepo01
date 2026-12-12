@@ -8,6 +8,7 @@ import { getSessionScoped } from './sessionService.js';
 import { getVisitScoped } from './visitService.js';
 import { insertRawAuditEvent } from '../util/rawAudit.js';
 import { assertStudentAvailable } from './releaseAvailability.js';
+import { assertVisitStateNotTerminal } from './terminalVisit.js';
 
 /**
  * Enhanced Security driver-verification WRITE (M1 path).
@@ -56,6 +57,10 @@ export async function recordDriverVerification(
     }
   }
 
+  // P2-131a6 NF-33 (INV-TERMINAL-VISIT-NO-AUTH): after 404 / ENHANCED_ONLY / body validation, before
+  // VERSION_CONFLICT and every student-level check. Re-checked on the locked row in the tx below.
+  assertVisitStateNotTerminal(visit.state);
+
   if (body.expectedVersion !== undefined && Number(body.expectedVersion) !== Number(visit.version)) {
     throw new ApiError(
       409,
@@ -68,6 +73,9 @@ export async function recordDriverVerification(
   // Same row locks as QR/arrival/takeover; re-resolve canonical identity after acquiring them.
   const students=await db.all<{student_id:string}>(`SELECT student_id FROM visit_student WHERE visit_id = ? ORDER BY student_id`,[visitId]);
   for(const student of students) await lockVisitParty(db,visitId,String(student.student_id));
+  // P2-131a6 NF-33: re-check the visit state after the row locks, before any student-level check.
+  const visitNow = await db.get<{ state: string }>(`SELECT state FROM vehicle_visit WHERE id = ? AND school_id = ?`, [visitId, actor.schoolId]);
+  if (visitNow) assertVisitStateNotTerminal(visitNow.state);
   for(const student of students) await assertStudentAvailable(db, actor.schoolId, String(visit.session_id), String(student.student_id));
   const boundDismissals=await db.all<{student_id:string}>(`SELECT student_id FROM student_dismissal WHERE visit_id = ? AND school_id = ? AND tenant_id = ?`,[visitId,actor.schoolId,actor.tenantId]);
   for(const d of boundDismissals) await assertStudentAvailable(db, actor.schoolId, String(visit.session_id), String(d.student_id));

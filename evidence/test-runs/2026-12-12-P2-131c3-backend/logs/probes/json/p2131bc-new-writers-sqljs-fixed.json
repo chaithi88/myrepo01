@@ -1,0 +1,190 @@
+{
+ "driver": "sqljs",
+ "expect": "fixed",
+ "root": "/workspace/rideguard-wt-backend-P2-131c3/services/cloud-api",
+ "bad": [],
+ "rec": {
+  "dataK": {
+   "badK": [],
+   "badO": [],
+   "badP": [],
+   "reasonDrift": [],
+   "schemaDrift": []
+  },
+  "K": {
+   "steps": [
+    {
+     "step": "5 new events: exactly 1 audit row each with the exact p2-131a key sets, real actor, canonical session_id/entity_id, version == post-change, actorRole (0)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "O": {
+   "steps": [
+    {
+     "step": "5 new events: exactly 1 outbox row each, payload.auditId == audit id, all five effect flags false, outbox reasonCode == audit reason (0)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "P": {
+   "steps": [
+    {
+     "step": "no forbidden key, no free-text marker, no PII-shaped value in any new audit before/after or outbox payload (0)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "NW-REASON": {
+   "steps": [
+    {
+     "step": "audit reason equals the Architect's p2-131a catalog reason for all 5 events (0 drift)",
+     "verdict": "PASS",
+     "detail": ""
+    }
+   ]
+  },
+  "NW-SCHEMA": {
+   "steps": [
+    {
+     "step": "outbox payloads validate against packages/contracts/events/*.payload.schema.json (0/5 drift)",
+     "verdict": "PASS",
+     "detail": ""
+    }
+   ]
+  },
+  "F": {
+   "steps": [
+    {
+     "step": "commit-time",
+     "verdict": "N/A",
+     "detail": "sql.js has no deferred constraint triggers"
+    },
+    {
+     "step": "forced audit failure on 5 new events x insert: 5xx, zero change in any table, then a clean retry writes exactly 1 row (0)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "dataF": [
+   "dismissal.marked_absent/insert: 500/INTERNAL changed=none",
+   "dismissal.dismissed_other_method/insert: 500/INTERNAL changed=none",
+   "visit.exited/insert: 500/INTERNAL changed=none",
+   "batch.clearing_started/insert: 500/INTERNAL changed=none",
+   "batch.closed/insert: 500/INTERNAL changed=none"
+  ],
+  "dataR": [
+   "dismissal.marked_absent/stale-version=409/VERSION_CONFLICT",
+   "dismissal.marked_absent/rcc-role=403/ROLE_DENIED",
+   "dismissal.marked_absent/free-text-field=422/VALIDATION",
+   "dismissal.marked_absent/vehicle-field=422/VALIDATION",
+   "dismissal.marked_absent/replay=200/ok+200/ok",
+   "dismissal.marked_absent/second-key=409/VERSION_CONFLICT",
+   "dismissal.dismissed_other_method/stale-version=409/VERSION_CONFLICT",
+   "dismissal.dismissed_other_method/method-mismatch=409/METHOD_MISMATCH",
+   "dismissal.dismissed_other_method/free-text-field=422/VALIDATION",
+   "dismissal.dismissed_other_method/bad-enum=422/VALIDATION",
+   "dismissal.dismissed_other_method/replay=200/ok+200/ok",
+   "dismissal.dismissed_other_method/second-key=409/VERSION_CONFLICT",
+   "visit.exited/stale-version=409/VERSION_CONFLICT",
+   "visit.exited/teacher-role=403/ROLE_DENIED",
+   "visit.exited/not-confirmed=400/EXIT_NOT_CONFIRMED",
+   "visit.exited/free-text-field=422/VALIDATION",
+   "visit.exited/replay=200/ok+200/ok",
+   "visit.exited/second-key=409/VERSION_CONFLICT",
+   "batch.clearing_started/stale-version=409/VERSION_CONFLICT",
+   "batch.clearing_started/teacher-role=403/ROLE_DENIED",
+   "batch.clearing_started/free-text-field=422/VALIDATION",
+   "batch.clearing_started/replay=200/ok+200/ok",
+   "batch.clearing_started/second-key=409/VERSION_CONFLICT",
+   "batch.closed/stale-version=409/VERSION_CONFLICT",
+   "batch.closed/teacher-role=403/ROLE_DENIED",
+   "batch.closed/not-confirmed=400/EXIT_NOT_CONFIRMED",
+   "batch.closed/free-text-field=422/VALIDATION",
+   "batch.closed/replay=200/ok+200/ok",
+   "batch.closed/second-key=409/VERSION_CONFLICT"
+  ],
+  "R": {
+   "steps": [
+    {
+     "step": "refusals (stale, role, free-text field, vehicle field, mismatch, bad enum, not-confirmed, second key) write no audit/outbox/table change and echo nothing; same-key replay = no second row (0)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  },
+  "dataC": {
+   "seen": [
+    "dismissal.marked_absent/UPPER=404/DISMISSAL_NOT_FOUND",
+    "dismissal.dismissed_other_method/UPPER=404/DISMISSAL_NOT_FOUND",
+    "visit.exited/UPPER=200/ok",
+    "batch.clearing_started/UPPER=200/ok",
+    "batch.closed/UPPER=200/ok"
+   ],
+   "bad": []
+  },
+  "NW-CANON": {
+   "steps": [
+    {
+     "step": "UPPER-case path id never leaves a non-canonical id in audit.entity_id / outbox.aggregate_id / idempotency.target (0)",
+     "verdict": "PASS",
+     "detail": ""
+    }
+   ]
+  },
+  "dataX": {
+   "dismissal.marked_absent/same-key": {
+    "200/ok+200/ok a=1 o=1": 4
+   },
+   "dismissal.marked_absent/diff-key": {
+    "200/ok+409/VERSION_CONFLICT a=1 o=1": 4
+   },
+   "dismissal.dismissed_other_method/same-key": {
+    "200/ok+200/ok a=1 o=1": 4
+   },
+   "dismissal.dismissed_other_method/diff-key": {
+    "200/ok+409/VERSION_CONFLICT a=1 o=1": 4
+   },
+   "visit.exited/same-key": {
+    "200/ok+200/ok a=1 o=1": 4
+   },
+   "visit.exited/diff-key": {
+    "200/ok+409/VERSION_CONFLICT a=1 o=1": 4
+   },
+   "batch.clearing_started/same-key": {
+    "200/ok+200/ok a=1 o=1": 4
+   },
+   "batch.clearing_started/diff-key": {
+    "200/ok+409/VERSION_CONFLICT a=1 o=1": 4
+   },
+   "batch.closed/same-key": {
+    "200/ok+200/ok a=1 o=1": 4
+   },
+   "batch.closed/diff-key": {
+    "200/ok+409/VERSION_CONFLICT a=1 o=1": 4
+   },
+   "absent-vs-bus": {
+    "200/ok+409/VERSION_CONFLICT state=absent a=1/0 o=1/0": 4
+   }
+  },
+  "X": {
+   "steps": [
+    {
+     "step": "4 rounds: 5 routes x {same-key, different-key} + absent-vs-bus: exactly one winner, 1 audit + 1 outbox row, 0 5xx, no 40P01 (0)",
+     "verdict": "PASS",
+     "detail": "",
+     "expectGapAtControl": false
+    }
+   ]
+  }
+ }
+}

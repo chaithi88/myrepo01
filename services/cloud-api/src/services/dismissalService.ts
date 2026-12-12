@@ -2,6 +2,7 @@ import {recordedPickupEligible} from './rf5Eligibility.js';
 import {pickupPersonId} from './pickupPersonBinding.js';
 import { beginIdempotent, createIdempotentInTx } from './idempotency.js';
 import { assertStudentAvailable } from './releaseAvailability.js';
+import { assertVisitStateNotTerminal, refuseTerminalVisitInScope } from './terminalVisit.js';
 import { v4 as uuidv4 } from 'uuid';
 import {
   transitionStudentDismissal,
@@ -603,6 +604,10 @@ export async function authorizeRelease(
 ) {
   // Order (P2-086a): scope/role, NOT_FOUND, NOT_ASSOCIATED 409, VISIT_DISASSOCIATED 409, 403s, version.
   const row = await getDismissalScoped(db, actor, dismissalId);
+  // P2-131a6 NF-33 (INV-TERMINAL-VISIT-NO-AUTH, Enhanced): the body visit is found in this school and
+  // session and is terminal -> 409 INVALID_TRANSITION before STUDENT_UNAVAILABLE / NOT_ASSOCIATED. Silent
+  // otherwise, so the existing order is unchanged. Re-checked in the write tx.
+  await refuseTerminalVisitInScope(db, actor.schoolId, body.visitId, { sessionId: String(row.session_id), requireEnhanced: true });
   await assertStudentAvailable(db,actor.schoolId,String(row.session_id),String(row.student_id));
   const visit = await getVisitScoped(db, actor, body.visitId);
   const canonicalVisitId = String(visit.id);
@@ -690,6 +695,10 @@ export async function authorizeRelease(
     async (inTx) => {
       // P2-115b: serialize this student's release writes before any guard read.
       await lockStudentRelease(db, actor.schoolId, String(inTx.student_id));
+      if (mode === 'ENHANCED_SECURITY') {
+        const v = await db.get<{ state: string }>(`SELECT state FROM vehicle_visit WHERE id = ? AND school_id = ?`, [canonicalVisitId, actor.schoolId]);
+        if (v) assertVisitStateNotTerminal(v.state);
+      }
       await assertStudentAvailable(db,actor.schoolId,String(inTx.session_id),String(inTx.student_id));
       if (!(await isAssociatedWithVisit(db, actor.schoolId, inTx, body.visitId))) notAssociated();
       await assertVisitNotDisassociated(db, actor.schoolId, body.visitId);
@@ -716,6 +725,11 @@ export async function confirmPhysicalHandoff(
   idempotencyKey: string,
 ) {
   const row = await getDismissalScoped(db, actor, dismissalId);
+  // P2-131a6 NF-33 (Enhanced): the commit matches and its visit is found and terminal -> 409
+  // INVALID_TRANSITION before STUDENT_UNAVAILABLE. Silent otherwise (existing order). Re-checked in tx.
+  if (row.release_commit_id && String(row.release_commit_id) === body.releaseCommitId && row.visit_id) {
+    await refuseTerminalVisitInScope(db, actor.schoolId, String(row.visit_id), { sessionId: String(row.session_id), requireEnhanced: true });
+  }
   await assertStudentAvailable(db,actor.schoolId,String(row.session_id),String(row.student_id));
   if (!row.release_commit_id || String(row.release_commit_id) !== body.releaseCommitId) {
     throw new ApiError(
@@ -769,6 +783,7 @@ export async function confirmPhysicalHandoff(
       if (vid) await assertVisitNotDisassociated(db, actor.schoolId, vid);
       // P2-115b: confirm-physical writes handed_over; refuse a second handed_over for this student and date.
       await lockStudentRelease(db, actor.schoolId, String(inTx.student_id));
+      if (vid) await refuseTerminalVisitInScope(db, actor.schoolId, vid, { sessionId: String(inTx.session_id), requireEnhanced: true });
       await assertStudentAvailable(db,actor.schoolId,String(inTx.session_id),String(inTx.student_id));
       await assertNoReleaseElsewhereToday(db, 'confirm', actor.schoolId, String(inTx.session_id), String(inTx.student_id));
       const session=await getSessionScoped(db,actor,String(inTx.session_id));
@@ -1396,6 +1411,7 @@ const REVERT_BLOCKER_ORDER = [
   'release_committed',
   'release_reservation_exists',
   'qr_presentation_validated',
+  'visit_party_on_cancelled_visit',
   'already_released_on_date',
   'visit_binding_live',
 ] as const;
@@ -1466,6 +1482,17 @@ async function evaluateRevertBlockers(
     [actor.schoolId, studentId, schoolDate],
   );
   if (parties.length > 0) blockers.push({ code: 'qr_presentation_validated', studentId });
+
+  // P2-131a6 NF-33: any visit_party (any source, incl. checkpoint_confirm / guardian_takeover) for this
+  // student and school date on a CANCELLED visit blocks the revert. Additive to Q-A15 above.
+  const cancelledParties = await db.all<{ id: string }>(
+    `SELECT p.id FROM visit_party p
+     JOIN vehicle_visit v ON v.id = p.visit_id
+     JOIN dismissal_session s ON s.id = v.session_id
+     WHERE p.school_id = ? AND p.student_id = ? AND s.school_date = ? AND v.state = 'cancelled'`,
+    [actor.schoolId, studentId, schoolDate],
+  );
+  if (cancelledParties.length > 0) blockers.push({ code: 'visit_party_on_cancelled_visit', studentId });
 
   const alreadyReleased =
     dateDismissals.some((d) => {

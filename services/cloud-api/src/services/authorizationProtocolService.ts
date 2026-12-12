@@ -20,6 +20,7 @@ import { insertRawAuditEvent } from '../util/rawAudit.js';
 import { guardianEligibility } from './guardianService.js';
 import { lazyExpireDelegation } from './delegationService.js';
 import { assertVisitNotDisassociated } from './visitService.js';
+import { assertVisitStateNotTerminal, refuseTerminalVisitInScope } from './terminalVisit.js';
 
 /** P2-042/P2-059c: DATE as YYYY-MM-DD (pg Date vs sqlite string). Same rules as planDateOnly. */
 function schoolDateOnly(value: unknown): string {
@@ -138,6 +139,13 @@ export async function assertVisitStudentLink(
   visitId: string,
   studentId: string,
 ): Promise<void> {
+  // P2-131a6 NF-33: a stale visit_student on a terminal visit never authorizes; the visit row's
+  // state decides (INV-TERMINAL-VISIT-NO-AUTH), checked before the link itself.
+  const linkVisit = await db.get<{ state: string }>(
+    `SELECT state FROM vehicle_visit WHERE id = ? AND school_id = ?`,
+    [visitId, schoolId],
+  );
+  if (linkVisit) assertVisitStateNotTerminal(linkVisit.state);
   const linked = await db.get<{ visit_id: string }>(
     `SELECT visit_id FROM visit_student WHERE visit_id = ? AND student_id = ?`,
     [visitId, studentId],
@@ -189,6 +197,12 @@ export async function resolveRecordedParty(
   visitId: string,
   studentId: string,
 ): Promise<RecordedParty> {
+  // P2-131a6 NF-33: a stale visit_party on a terminal visit is never the recorded party.
+  const partyVisit = await db.get<{ state: string }>(
+    `SELECT state FROM vehicle_visit WHERE id = ? AND school_id = ?`,
+    [visitId, schoolId],
+  );
+  if (partyVisit) assertVisitStateNotTerminal(partyVisit.state);
   const party = await db.get<{ id: string; guardian_user_id: string | null; delegation_id: string | null }>(
     `SELECT id, guardian_user_id, delegation_id FROM visit_party
      WHERE school_id = ? AND visit_id = ? AND student_id = ?`,
@@ -246,14 +260,17 @@ async function assertVisitScope(
   actor: ActorContext,
   args: { visitId: string; sessionId: string; studentId: string },
 ): Promise<void> {
-  const visit = await db.get<{ id: string; session_id: string }>(
-    `SELECT id, session_id FROM vehicle_visit WHERE id = ? AND school_id = ?`,
+  const visit = await db.get<{ id: string; session_id: string; state: string }>(
+    `SELECT id, session_id, state FROM vehicle_visit WHERE id = ? AND school_id = ?`,
     [args.visitId, actor.schoolId],
   );
   if (!visit) throw new ApiError(404, 'NOT_FOUND', 'Visit not found');
   if (String(visit.session_id) !== args.sessionId) {
     throw new ApiError(409, 'VISIT_SESSION_MISMATCH', 'Visit does not belong to session');
   }
+  // P2-131a6 NF-33 (INV-TERMINAL-VISIT-NO-AUTH): after NOT_FOUND / VISIT_SESSION_MISMATCH, before
+  // VISIT_DISASSOCIATED / VISIT_MISMATCH and any student-level check. Also re-run in the write tx.
+  assertVisitStateNotTerminal(visit.state);
 }
 
 /**
@@ -479,11 +496,14 @@ export async function validateQrPresentation(
     throw new ApiError(422, 'VALIDATION', 'visitId must be a uuid');
   }
 
-  const visit = await db.get<{ id: string; school_id: string; session_id: string }>(
-    `SELECT id, school_id, session_id FROM vehicle_visit WHERE id = ? AND school_id = ?`,
+  const visit = await db.get<{ id: string; school_id: string; session_id: string; state: string }>(
+    `SELECT id, school_id, session_id, state FROM vehicle_visit WHERE id = ? AND school_id = ?`,
     [body.visitId, actor.schoolId],
   );
   if (!visit) return validateWrongScope();
+  // P2-131a6 NF-33: a terminal visit is a hard 409 INVALID_TRANSITION ErrorBody (not 200 WRONG_SCOPE),
+  // before any token / grant / student check; nothing is written (the route stores only 200s).
+  assertVisitStateNotTerminal(visit.state);
 
   const tokenHash = sha256(body.opaqueToken);
   const presentation = await db.get<{
@@ -668,6 +688,17 @@ export async function reserveRelease(
   if (typeof delegationId !== 'string' || !UUID_RE.test(delegationId)) {
     throw new ApiError(404, 'NOT_FOUND', 'Delegation not found');
   }
+  // P2-131a6 NF-33: once the delegation is found for this student and the body visit is in this
+  // school/session (Enhanced), a terminal visit refuses before any student-level check.
+  if (typeof body.visitId === 'string' && UUID_RE.test(body.visitId)) {
+    const g = await db.get<{ student_id: string }>(
+      `SELECT student_id FROM delegation WHERE id = ? AND school_id = ?`,
+      [delegationId.toLowerCase(), actor.schoolId],
+    );
+    if (g && typeof body.studentId === 'string' && String(g.student_id) === body.studentId.toLowerCase()) {
+      await refuseTerminalVisitInScope(db, actor.schoolId, body.visitId, { sessionId: body.sessionId, requireEnhanced: true });
+    }
+  }
   await assertStudentAvailable(db, actor.schoolId, body.sessionId, body.studentId);
   // NF-19: do not bind a non-UUID studentId/visitId on a uuid column (pg/PGlite 22P02).
   // Missing or malformed studentId still reaches the existing 409 STUDENT_MISMATCH after the
@@ -752,6 +783,7 @@ export async function reserveRelease(
     // NF-20: advisory student lock first, then the visit-party row lock (same global order as return-to-class).
     await lockStudentRelease(db, actor.schoolId, body.studentId);
     await lockVisitParty(db, visitId, body.studentId);
+    await assertVisitScope(db, actor, { visitId, sessionId: body.sessionId, studentId: body.studentId });
     await assertStudentAvailable(db,actor.schoolId,body.sessionId,body.studentId);
     const party = await assertEnhancedVisitBinding(db, actor, {
       visitId,
@@ -889,6 +921,10 @@ export async function commitConsumption(
     // stores) BEFORE the grant / visit / party reads. A concurrent loser (other reservation, other session) then
     // reads the winner's committed state and gets 409 ALREADY_CONSUMED, not a later party-check code (OBS-12).
     if (reservation?.invalidated_at != null) throwDecision('RESERVATION_EXPIRED','Release permission was invalidated by return to class');
+    // P2-131a6 NF-33: the reservation's visit is found; a terminal visit refuses before student-level checks.
+    if (reservation && reservation.visit_id && String(reservation.delegation_id).toLowerCase() === String(delegationId).toLowerCase()) {
+      await refuseTerminalVisitInScope(db, actor.schoolId, String(reservation.visit_id), { sessionId: String(reservation.session_id) });
+    }
     if (reservation) { await lockStudentRelease(db, actor.schoolId, String(reservation.student_id)); await assertStudentAvailable(db,actor.schoolId,String(reservation.session_id),String(reservation.student_id)); }
 
     const grantRaw = reservation
@@ -1161,6 +1197,9 @@ export async function reserveVisitRelease(
     validationError('authorizationRevision must be an integer');
   }
   const sessionId = b.sessionId as string;
+  // P2-131a6 NF-33: visit found in this school/session (Enhanced) and terminal -> 409 INVALID_TRANSITION
+  // before STUDENT_UNAVAILABLE / VISIT_MISMATCH / ALREADY_CONSUMED. Re-checked in the write tx (check()).
+  await refuseTerminalVisitInScope(db, actor.schoolId, visitId, { sessionId, requireEnhanced: true });
   await assertStudentAvailable(db,actor.schoolId,sessionId,studentId);
   const edgeEpoch = Number(b.edgeEpoch);
   const requestRevision = b.authorizationRevision == null ? null : Number(b.authorizationRevision);
@@ -1192,8 +1231,8 @@ export async function reserveVisitRelease(
 
   /** Full check; returns the party and (delegate) grant revision to store. */
   const check = async (): Promise<{ party: RecordedParty; revision: number }> => {
-    await assertStudentAvailable(db,actor.schoolId,sessionId,studentId);
     await assertVisitScope(db, actor, { visitId, sessionId, studentId });
+    await assertStudentAvailable(db,actor.schoolId,sessionId,studentId);
     await assertVisitNotDisassociated(db, actor.schoolId, visitId);
     await assertVisitStudentLink(db, actor.schoolId, sessionId, visitId, studentId);
     const party = await resolveRecordedParty(db, actor.schoolId, visitId, studentId);
@@ -1326,6 +1365,11 @@ export async function commitReservation(
       );
       if (!r) throwDecision('RESERVATION_UNKNOWN', 'Unknown reservation');
       if (r.invalidated_at != null) throwDecision('RESERVATION_EXPIRED','Release permission was invalidated by return to class');
+      // P2-131a6 NF-33: the reservation's visit is found; a terminal visit refuses before STUDENT_UNAVAILABLE,
+      // expiry and ALREADY_CONSUMED. Same tx as the write; assertVisitScope re-checks below.
+      if (r.visit_id != null && String(r.visit_id) !== '') {
+        await refuseTerminalVisitInScope(db, actor.schoolId, String(r.visit_id), { sessionId: String(r.session_id) });
+      }
       // P2-115b: per-student release lock before any further read (see commitConsumption).
       await lockStudentRelease(db, actor.schoolId, String(r.student_id));
       await assertStudentAvailable(db,actor.schoolId,String(r.session_id),String(r.student_id));
