@@ -1,6 +1,6 @@
 # TASK-P2-131r (RCC) — absent / bus / walker dispositions, visit exit, batch clearing + close
 
-**Status: INTERIM — Backend P2-131b/c and the P2-131a3/a4/a4b follow-up are NOT merged to main. Round 3 (Q1/Q2/cancel/discard, base main `d3c97391`) below.** UI built against the P2-131a contract and fixtures. The
+**Status: INTERIM. Backend P2-131b/c and the cancel/discard/revert routes are now on main `d07af09b` and every real-API test asserts hard (Round 4 below). The RCC branch itself is not merged to main; open decisions remain.** UI built against the P2-131a contract and fixtures. The
 real-API tests for the new routes are capability-probed: on a server without the routes they report PENDING (it.todo);
 on a server with them they are hard assertions. **Verified live against Backend `task/P2-131bc-dispositions-exit-close`
 tip `1902b4247ce4c7ad98c9efe7ab112408e5cf3a1e`** (see "Live verification against 1902b424"; not merged, not pushed). Stays
@@ -16,6 +16,73 @@ Readiness: *implemented + simulated* (fixtures/mocks, real cloud-api for existin
 | Requirement IDs | RG-016 (stays OPEN), PRD-009.1 (stays Not met / OPEN, R4), PRD-009.2, PRD-009.3, decision 15, item 10, item 9 |
 | Contract | ADR-014 (`docs/architecture/DECISIONS.md`), `docs/architecture/P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md`, `packages/contracts/openapi/openapi.yaml`, `packages/contracts/fixtures/responses/*` |
 | Push / main merge | None. Coordinator merges. |
+
+## Round 4 — merge of main `d07af09b` (P2-131a5/a6/a7 contract, Backend c3) — INTERIM
+
+**Status: INTERIM (not FINAL).** All previously pending real-API tests now assert hard and pass; what keeps it INTERIM is
+listed at the end. Assigned by RG Coordinator, Sat 2026-12-12 (12:37 AM CST).
+
+- **Merge:** `git merge --no-ff d07af09b` into `ebeb001f` → **`77f6ed22`**, clean, no conflicts (the merge touches no
+  `apps/rcc` file). Follow-up commit `84362601` (RCC-only) is the tip under test. No push.
+- **Probes (live, in-process cloud-api at `d07af09b`):** `visitExit=present batchRoutes=present dispositions=present
+  provisioning=present` and `adminRecord=present revert=present visitCancel=present batchDiscard=present`. Nothing is PENDING.
+
+### Contract deltas at `d07af09b` that the RCC now follows (no codes invented; enums are test-bound to `openapi.yaml`)
+
+1. **P2-131a5 held batch.** `held` is no longer a discard source: 409 `INVALID_TRANSITION`. Cancel of a visit in a held
+   batch is 409 `INVALID_STATE` with the batch-level blocker `batch_held` (no `studentId`). RECONCILIATION_INCOMPLETE
+   details gain blockingCode `hold_resolution_required` (visits and batches). RCC: no discard button for a held batch (shows
+   `hold_resolution_required`), `batch_held` pre-listed on cancel; the earlier ambiguity 1 (held discard) is **resolved by
+   the contract** and the RCC-only `NOT_OFFERED` label is gone.
+2. **P2-131a6 / NF-33.** Revert blocker `visit_party_on_cancelled_visit` (enum order after `qr_presentation_validated`) in
+   plain words; terminal-visit authorization writes are `INVALID_TRANSITION` (not an RCC call).
+3. **P2-131a7 close precedence (pinned).** After role/body validation and session lookup
+   (`SESSION_NOT_FOUND`, `STALE_VERSION`, `ALREADY_CLOSED`, `INVALID_STATE`): `DISPOSITION_INCOMPLETE` → `HELD_STAFF_REQUIRED` →
+   `RECONCILIATION_INCOMPLETE` → `ACKNOWLEDGEMENT_INCOMPLETE` (last).
+
+### Close-error order in the RCC
+
+- `lib/reconciliation.ts`: `CLOSE_PRECEDENCE`, `orderedCloseBlockers`, `firstCloseBlocker`.
+- `SessionClosePanel` / `ReconciliationSection`: "What stops close, in the server's order" list (the four steps, marked from
+  the loaded snapshot; server decides). The local acknowledgement guard in `planSessionClose` no longer pre-empts: with an
+  incomplete acknowledgement form and an earlier step visible in the snapshot, the block names that earlier step
+  ("… before ACKNOWLEDGEMENT_INCOMPLETE, which is checked last"). Server refusals are shown with the server's own code.
+  Still one close button; close/reopen school_admin only. No new code strings: the four codes and their copy already existed
+  in `serverCodes.ts` / contract; `reconBlockers.ts` gained the new blocker/blocking codes above.
+- **Verified by:** (a) unit: order constant equals the contract text (regex over `openapi.yaml`), planner and panel tests;
+  (b) **real-API** `realapi/p2131rcloseorder.realapi.test.ts` (hard): one session with an unowned unresolved case throughout;
+  the real server returns `DISPOSITION_INCOMPLETE`, then (after settling) `HELD_STAFF_REQUIRED`, then
+  `RECONCILIATION_INCOMPLETE` (details parsed), then `ACKNOWLEDGEMENT_INCOMPLETE` last; at each step the RCC planner fed
+  from the live snapshot names the same step. Passes on sql.js and TCP pg. Read of `sessionService.ts` confirms the order
+  (disposition check, held-staff loop, `collectReconciliationDetails`, then case owner / acknowledgements).
+- Test-only change to an existing real-API test: `p2131rpending` (C) used to assert school_admin → 403 `ROLE_DENIED` on
+  record (pre-Q1). Under the approved contract school_admin may record with a `reasonCode`, so it now asserts rcc_operator
+  403 and school_admin **without** `reasonCode` 422 `VALIDATION`. Refusal checks otherwise unchanged.
+
+### Verification (CST, Sat 2026-12-12; logs `evidence/test-runs/2026-12-03-p2-131r-rcc/merged-77f6ed22/`)
+
+| Run | Passed | Failed | Skipped | Pending | Time |
+|---|---|---|---|---|---|
+| tsc `--noEmit` | rc 0 | – | – | – | 00:41:57–00:42:00 |
+| Unit `vitest run src` | **309** (28 files) | 0 | 0 | 0 | 00:42:00–00:42:04 |
+| Full suite, sql.js (`RUN_ALL_REALAPI=1 RCC_EXPECT_P2094=1 RCC_EXPECT_P2094B=1`) | **410** (42 files) | 0 | 0 | 0 | 00:42:04–00:42:11 |
+| Real-API, sql.js | **101** (14 files) | 0 | 0 | 0 | 00:42:11–00:42:14 |
+| Real-API, TCP pg (`rcc-realapi-pg.sh`, throwaway embedded pg 18.4, 127.0.0.1:**49215** OS-assigned, fresh DB per file, dropped, torn down) | **101** (14 files) | 0 | 0 | 0 | 00:42:19–00:42:58, rc 0 |
+| `run-pending-p2131r-realapi.sh d07af09b HEAD` (forced) | **13** | 0 | 0 | 0 | 00:43:05–00:43:24 |
+| `run-pending-p2131rq12-realapi.sh d07af09b HEAD` (forced) | **9** | 0 | 0 | 0 | 00:43:26–00:43:43 |
+
+Ports 4000 / 5173 / 5432 never used.
+
+### Still open (why not FINAL)
+
+- **Q-A15** (revert release-history scope) stays OPEN for Chandra; the fail-closed default is built. **Q-C10** pending
+  (no extra revert safeguards). **Q-LBL1** OPEN (RCC keeps its synthetic student label). Q-A1 / Q-VC1 / Q-VC2 are fail-closed
+  by contract, no terminal path for a held batch (the session stays unclosable; no force-close).
+- **RG-016 and SEC-004 stay open** (hard rule). Backend `211b90bc` Security ruling not seen by RCC; not used.
+- Not live-asserted (unit/fixture only): revert blockers `release_reservation_exists`, `qr_presentation_validated`,
+  `visit_party_on_cancelled_visit`, cancel blocker `release_reservation_live` (need reservation / party rows the RCC does
+  not create).
+- Coordinator merges to main; main has not merged this branch.
 
 ## Round 3 — Q1 record, Q2 revert, visit cancel, batch discard (contract main `d3c97391`) — INTERIM
 
