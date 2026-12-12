@@ -82,3 +82,16 @@ Branch `task/P2-131q-qa-a9`, QA tip `e206d661`. Evidence: `evidence/test-runs/20
 Standard and Enhanced confirmPhysicalHandoff-cancelled made runnable per §17.5 (:617-619); old not-run reasons kept as history, marked superseded by a10 §17. Window confirm-physical stays not-run (:621). Delegation cancelled cell not added (no reservation exists on a cancelled visit).
 pg pass **101/2/14/23** exit 1: both failures are the a10 cells, 409 STUDENT_UNAVAILABLE with zero writes — expected-fail: awaiting Backend c5. Closed-port failed loud. sql.js pass **3/0/0/0**. contracts **321/0**. canonical **123/0/0/0**. official3 **138/0/5/0**.
 RCC c4 review (read-only): `a10/rcc-review/RCC-C4-REVIEW.md`.
+
+## Backend c5 final verification — 2026-12-12 (CST), target `95074a29`
+
+Branch `task/P2-131q-qa-c5` (evidence-only). Evidence: `evidence/test-runs/2026-12-12-P2-131q-c5/SUMMARY.md`.
+`95074a29` parents `47d4f4e0`, `c046bee9`; only services/cloud-api and evidence changed.
+pg pass **103/0/14/23** exit 0; closed-port failed loud; sql.js pass **3/0/0/0**; contracts **321/0**; canonical **123/0/0/0**; official3 **138/0/5/0**.
+c5 cells Q131q-15.5.1-std-confirmPhysicalHandoff-cancelled and Q131q-13.2.1-confirmPhysicalHandoff-cancelled: passed — 409 INVALID_TRANSITION, message "Visit is cancelled", zero writes (each assertion checked independently). No failures.
+
+### Final P2-131q status
+- Catalog: 140 = 103 passed / 0 failed / 14 skipped (BLOCKED-ON-CONTRACT) / 23 not-run; separate sql.js pass 3/0.
+- Not-run: 4 separate baseline suites (H-03, C-REG-OFFICIAL3, C-REG-CANON121, C-REG-RF5O2); C-TV-01 browser pass; 8 not reachable via product routes (10.5.3d, 10.5.7, 10.5.12b, 11.2.5, 13.2.1-commitReservation-cancelled, 13.2.1-commitDelegationConsumption-cancelled, 15.5.1-std-window-confirmPhysicalHandoff, 15.5.1-std-window-exit); 13.2.5-matrix-notes awaiting P2-131s; 6 PGlite NF-30 cells (harness pg-only); 3 sql.js NF-30 cells (run in separate pass, 3/0).
+- BLOCKED-ON-CONTRACT (14): Q4/PRD-009.1, Q-VC1, Q-A1/Q-VC2, Q-LBL1, Q-A2/Q-C4, Q-A3, Q-A15, Q-C10, audit retention, custody, offline policy, old P2-076-Q1/Q2/Q4, QR bypass, delegate-without-QR.
+- Open: (1) Architect confirmation of RCC UI classification of 409 INVALID_TRANSITION as a non-conflict refusal; (2) no screen-level test for VERSION_CONFLICT → stale banner.
