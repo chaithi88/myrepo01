@@ -1,0 +1,382 @@
+START 2026-12-03 19:37:44 CST
+b2124054 P2-131t2: live fixtures for P2-131b plans (bus Bob, walker Riley, no-plan Alice); drop authorizationRevision literal at integration-live L455
+route probe mark-absent: 404
+route probe dismiss-other-method: 404
+
+> @rideguard/teacher-web@0.0.1 test:integration:dispositions
+> node --import tsx --test test/integration-dispositions-p2131t.test.ts
+
+▶ P2-131t live: classroom dispositions (requires Backend P2-131b)
+  ✖ fixture: start a fresh Standard session → roster provisioned expected rows for room-101 (33.905476ms)
+  ✖ wrong role: pickup_staff/rcc_operator and school_admin → 403 ROLE_DENIED, nothing recorded (4.133022ms)
+  ✖ cross-school: X-School-Id Pine → 403 CROSS_SCHOOL_DENIED; nothing recorded (3.624936ms)
+  ✖ other school record: Oak teacher on a Pine dismissal → 404 DISMISSAL_NOT_FOUND (14.734204ms)
+  ✖ non-assigned: classroom_staff with no room-101 assignment → 403 CLASSROOM_DENIED (11.611235ms)
+  ✖ vehicle field present → 422 VALIDATION; nothing recorded (3.173474ms)
+  ✖ no plan for the session date: bus (new session, later school date) → 409 METHOD_MISMATCH; nothing recorded (3.559053ms)
+  ✖ stale version → 409 VERSION_CONFLICT (or STALE_VERSION); nothing recorded (3.931418ms)
+  ✖ held student → 409 INVALID_TRANSITION; hold stays (47.084526ms)
+  ✖ success: assigned teacher marks Alice absent → 200 row absent (not a release); replay returns stored row (3.223395ms)
+  ✖ final student: absent again / bus on absent (new key) → 409 INVALID_TRANSITION; nothing recorded (3.282373ms)
+  ✖ closed session → 409 SESSION_CLOSED; nothing recorded (16.410816ms)
+  ▶ plan-dependent (seeded session on SEED_SCHOOL_DATE: Alice none, Bob bus, Riley walker, Jordan car)
+    ✖ fixture: seeded session has provisioned expected rows for Alice, Bob, Riley (seed R2) (2.88263ms)
+    ✖ Alice (no plan): bus and walker → 409 METHOD_MISMATCH; nothing recorded (2.267283ms)
+    ✖ wrong method vs plan: Bob (bus) as walker, Riley (walker) as bus → 409 METHOD_MISMATCH; nothing recorded (2.33411ms)
+    ✖ Bob (bus plan): record bus → 200 dismissed_other_method, otherMethod=bus, not a release; replay writes nothing; visit stays null (4.026719ms)
+    ✖ Bob: after bus a car visit is refused 409 STUDENT_UNAVAILABLE and other methods are final (INVALID_TRANSITION); nothing recorded (3.466956ms)
+    ✖ Riley (walker plan): record walker → 200 dismissed_other_method, otherMethod=walker, not a release; replay writes nothing; visit stays null (3.44072ms)
+[P2-131t live] []
+    ✖ Riley: after walker a car visit is refused 409 STUDENT_UNAVAILABLE and other methods are final (INVALID_TRANSITION); nothing recorded (2.934219ms)
+  ✖ plan-dependent (seeded session on SEED_SCHOOL_DATE: Alice none, Bob bus, Riley walker, Jordan car) (21.990335ms)
+  ✖ evidence: refusal log (5.485593ms)
+✖ P2-131t live: classroom dispositions (requires Backend P2-131b) (190.824914ms)
+ℹ tests 20
+ℹ suites 2
+ℹ pass 0
+ℹ fail 20
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 322.148186
+
+✖ failing tests:
+
+test at test/integration-dispositions-p2131t.test.ts:2:4858
+✖ fixture: start a fresh Standard session → roster provisioned expected rows for room-101 (33.905476ms)
+  AssertionError [ERR_ASSERTION]: roster row missing for 44444444-4444-4444-8444-444444444401 (P2-131a R2)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:132:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/integration-dispositions-p2131t.test.ts:2:5392
+✖ wrong role: pickup_staff/rcc_operator and school_admin → 403 ROLE_DENIED, nothing recorded (4.133022ms)
+  AssertionError [ERR_ASSERTION]: no dismissal row for 44444444-4444-4444-8444-444444444402 in 50f16ccd-95f6-49f0-8415-f04ff12deb28 — roster provisioning at start (P2-131a R2) missing?
+      at rowFor (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:107:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:139:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/integration-dispositions-p2131t.test.ts:2:5922
+✖ cross-school: X-School-Id Pine → 403 CROSS_SCHOOL_DENIED; nothing recorded (3.624936ms)
+  AssertionError [ERR_ASSERTION]: no dismissal row for 44444444-4444-4444-8444-444444444402 in 50f16ccd-95f6-49f0-8415-f04ff12deb28 — roster provisioning at start (P2-131a R2) missing?
+      at rowFor (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:107:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:146:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/integration-dispositions-p2131t.test.ts:2:6343
+✖ other school record: Oak teacher on a Pine dismissal → 404 DISMISSAL_NOT_FOUND (14.734204ms)
+  AssertionError [ERR_ASSERTION]: Pine roster row for Carol missing (P2-131a R2)
+      at TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:158:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/integration-dispositions-p2131t.test.ts:2:7426
+✖ non-assigned: classroom_staff with no room-101 assignment → 403 CLASSROOM_DENIED (11.611235ms)
+  AssertionError [ERR_ASSERTION]: no dismissal row for 44444444-4444-4444-8444-444444444402 in 50f16ccd-95f6-49f0-8415-f04ff12deb28 — roster provisioning at start (P2-131a R2) missing?
+      at rowFor (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:107:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:176:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/integration-dispositions-p2131t.test.ts:2:8317
+✖ vehicle field present → 422 VALIDATION; nothing recorded (3.173474ms)
+  AssertionError [ERR_ASSERTION]: no dismissal row for 44444444-4444-4444-8444-444444444402 in 50f16ccd-95f6-49f0-8415-f04ff12deb28 — roster provisioning at start (P2-131a R2) missing?
+      at rowFor (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:107:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:183:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/integration-dispositions-p2131t.test.ts:2:9123
+✖ no plan for the session date: bus (new session, later school date) → 409 METHOD_MISMATCH; nothing recorded (3.559053ms)
+  AssertionError [ERR_ASSERTION]: no dismissal row for 44444444-4444-4444-8444-444444444402 in 50f16ccd-95f6-49f0-8415-f04ff12deb28 — roster provisioning at start (P2-131a R2) missing?
+      at rowFor (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:107:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:195:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/integration-dispositions-p2131t.test.ts:2:9646
+✖ stale version → 409 VERSION_CONFLICT (or STALE_VERSION); nothing recorded (3.931418ms)
+  AssertionError [ERR_ASSERTION]: no dismissal row for 44444444-4444-4444-8444-444444444402 in 50f16ccd-95f6-49f0-8415-f04ff12deb28 — roster provisioning at start (P2-131a R2) missing?
+      at rowFor (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:107:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:202:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/integration-dispositions-p2131t.test.ts:2:10046
+✖ held student → 409 INVALID_TRANSITION; hold stays (47.084526ms)
+  AssertionError [ERR_ASSERTION]: held absent: 404 HTTP_ERROR Route POST:/v1/dismissals/991ae9a5-8828-4155-b54d-3ef3dbab4c6c/mark-absent not found
+  
+  404 !== 409
+  
+      at refused (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:76:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:220:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 404,
+    expected: 409,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/integration-dispositions-p2131t.test.ts:2:11682
+✖ success: assigned teacher marks Alice absent → 200 row absent (not a release); replay returns stored row (3.223395ms)
+  AssertionError [ERR_ASSERTION]: no dismissal row for 44444444-4444-4444-8444-444444444401 in 50f16ccd-95f6-49f0-8415-f04ff12deb28 — roster provisioning at start (P2-131a R2) missing?
+      at rowFor (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:107:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:227:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/integration-dispositions-p2131t.test.ts:2:12737
+✖ final student: absent again / bus on absent (new key) → 409 INVALID_TRANSITION; nothing recorded (3.282373ms)
+  AssertionError [ERR_ASSERTION]: no dismissal row for 44444444-4444-4444-8444-444444444401 in 50f16ccd-95f6-49f0-8415-f04ff12deb28 — roster provisioning at start (P2-131a R2) missing?
+      at rowFor (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:107:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:244:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/integration-dispositions-p2131t.test.ts:2:13292
+✖ closed session → 409 SESSION_CLOSED; nothing recorded (16.410816ms)
+  AssertionError [ERR_ASSERTION]: roster rows missing in second session
+      at TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:253:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/integration-dispositions-p2131t.test.ts:2:14701
+✖ fixture: seeded session has provisioned expected rows for Alice, Bob, Riley (seed R2) (2.88263ms)
+  AssertionError [ERR_ASSERTION]: no dismissal row for 44444444-4444-4444-8444-444444444401 in bbbb2222-2222-4222-8222-222222222201 — roster provisioning at start (P2-131a R2) missing?
+      at rowFor (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:107:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:277:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/integration-dispositions-p2131t.test.ts:2:15147
+✖ Alice (no plan): bus and walker → 409 METHOD_MISMATCH; nothing recorded (2.267283ms)
+  AssertionError [ERR_ASSERTION]: no dismissal row for 44444444-4444-4444-8444-444444444401 in bbbb2222-2222-4222-8222-222222222201 — roster provisioning at start (P2-131a R2) missing?
+      at rowFor (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:107:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:285:17)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/integration-dispositions-p2131t.test.ts:2:15813
+✖ wrong method vs plan: Bob (bus) as walker, Riley (walker) as bus → 409 METHOD_MISMATCH; nothing recorded (2.33411ms)
+  AssertionError [ERR_ASSERTION]: no dismissal row for 44444444-4444-4444-8444-444444444402 in bbbb2222-2222-4222-8222-222222222201 — roster provisioning at start (P2-131a R2) missing?
+      at rowFor (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:107:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:293:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/integration-dispositions-p2131t.test.ts:2:16660
+✖ Bob (bus plan): record bus → 200 dismissed_other_method, otherMethod=bus, not a release; replay writes nothing; visit stays null (4.026719ms)
+  AssertionError [ERR_ASSERTION]: no dismissal row for 44444444-4444-4444-8444-444444444402 in bbbb2222-2222-4222-8222-222222222201 — roster provisioning at start (P2-131a R2) missing?
+      at rowFor (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:107:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:306:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/integration-dispositions-p2131t.test.ts:2:18060
+✖ Bob: after bus a car visit is refused 409 STUDENT_UNAVAILABLE and other methods are final (INVALID_TRANSITION); nothing recorded (3.466956ms)
+  AssertionError [ERR_ASSERTION]: no dismissal row for 44444444-4444-4444-8444-444444444402 in bbbb2222-2222-4222-8222-222222222201 — roster provisioning at start (P2-131a R2) missing?
+      at rowFor (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:107:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:327:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/integration-dispositions-p2131t.test.ts:2:16660
+✖ Riley (walker plan): record walker → 200 dismissed_other_method, otherMethod=walker, not a release; replay writes nothing; visit stays null (3.44072ms)
+  AssertionError [ERR_ASSERTION]: no dismissal row for 44444444-4444-4444-8444-444444444405 in bbbb2222-2222-4222-8222-222222222201 — roster provisioning at start (P2-131a R2) missing?
+      at rowFor (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:107:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:306:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/integration-dispositions-p2131t.test.ts:2:18060
+✖ Riley: after walker a car visit is refused 409 STUDENT_UNAVAILABLE and other methods are final (INVALID_TRANSITION); nothing recorded (2.934219ms)
+  AssertionError [ERR_ASSERTION]: no dismissal row for 44444444-4444-4444-8444-444444444405 in bbbb2222-2222-4222-8222-222222222201 — roster provisioning at start (P2-131a R2) missing?
+      at rowFor (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:107:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:327:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/integration-dispositions-p2131t.test.ts:2:18964
+✖ evidence: refusal log (5.485593ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(log.length >= 16)
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web/test/integration-dispositions-p2131t.test.ts:340:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Suite.postRun (node:internal/test_runner/test:1542:19)
+      at Suite.run (node:internal/test_runner/test:1921:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+npm error Lifecycle script `test:integration:dispositions` failed with error:
+npm error code 1
+npm error path /workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web
+npm error workspace @rideguard/teacher-web@0.0.1
+npm error location /workspace/rideguard-wt-teacher-p2131t2/apps/teacher-web
+npm error command failed
+npm error command sh -c node --import tsx --test test/integration-dispositions-p2131t.test.ts
+exit 1
+END 2026-12-03 19:37:45 CST

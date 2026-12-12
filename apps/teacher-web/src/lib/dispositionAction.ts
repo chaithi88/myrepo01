@@ -12,6 +12,7 @@ import {
   dispositionErrorMessage,
   dispositionOutcomeFromResponse,
   type DispositionKind,
+  type DispositionReasonCode,
   type DispositionOutcome,
 } from './classroomDisposition';
 import type { DismissalDto } from './types';
@@ -30,6 +31,8 @@ export async function attemptDisposition(args: {
   idempotencyKey: string;
   setPending: (pending: boolean) => void;
   timeoutMs?: number;
+  /** Optional closed reason (P2-131a4b Q-A12); omitted from the request when not chosen. */
+  reasonCode?: DispositionReasonCode | null;
 }): Promise<DispositionAttemptResult> {
   const { auth, dismissal, kind, idempotencyKey } = args;
   const controller = new AbortController();
@@ -38,8 +41,8 @@ export async function attemptDisposition(args: {
   try {
     const row =
       kind === 'absent'
-        ? await markDismissalAbsent(auth, dismissal, idempotencyKey, controller.signal)
-        : await dismissOtherMethod(auth, dismissal, kind, idempotencyKey, controller.signal);
+        ? await markDismissalAbsent(auth, dismissal, idempotencyKey, controller.signal, args.reasonCode)
+        : await dismissOtherMethod(auth, dismissal, kind, idempotencyKey, controller.signal, args.reasonCode);
     const outcome = dispositionOutcomeFromResponse(kind, dismissal.dismissalId, row);
     if (outcome.kind === 'recorded') return { kind: 'recorded', outcome };
     return { kind: 'unconfirmed', message: outcome.message };

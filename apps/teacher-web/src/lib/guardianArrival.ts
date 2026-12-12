@@ -7,6 +7,7 @@
  * confirmable:true. Restricted → displayHint "See office" (no detail).
  * Drive UI from partyRecorded + arrivalConfirmed. Arrival grants no authority.
  */
+import { NOTHING_RECORDED, VISIT_NOT_ACTIVE_COPY } from './guardianPickup';
 import type {
   EligibleGuardian,
   GuardianArrivalResponse,
@@ -127,6 +128,7 @@ export function formatGuardianArrivalError(code: string, message: string): strin
   if (code === 'VISIT_PARTY_CONFLICT') {
     return 'A different party is already recorded for this student on the visit. Nothing was recorded.';
   }
+  if (code === 'INVALID_TRANSITION') return `${VISIT_NOT_ACTIVE_COPY} ${NOTHING_RECORDED}`;
   if (code === 'ROLE_DENIED') {
     return 'Guardian arrival requires pickup_staff or enhanced_verifier.';
   }
