@@ -107,3 +107,50 @@ Red evidence: `red-against-old-a4.txt` — new file vs pre-a4 `src`: 17 tests, 8
 
 ## What remains for the live run
 When Backend merges P2-131b/c **and** a4/a4b: run `/tmp/p2131t2/live-a4.sh <label> <api-checkout>` copy (saved as `live-a4.sh.txt` in the evidence dir): expect dispositions 20/20 and a4 suite 6/6 (Q3 mismatch copy, reasonCode closed/optional, teacher+rcc `/revert` → 403 ROLE_DENIED, admin revert → teacher sees plain expected row, admin record requires reasonCode). The a4 suite's school_admin user id (`…3304`) is assumed to be the seeded Oak admin — verify against the seed on first run.
+
+---
+
+# FINAL (Sat 2026-12-12, CST) — merge of main `d07af09b` + P2-131a6 / NF-33 deltas
+
+**Merge:** local main `d07af09b` (Backend P2-131b/c + a4/a4b + c3 NF-33/30/31 + Architect a7 close-precedence pin) **merged** (not rebased) into `task/P2-131t2-teacher-live` (prior tip `369b2598`) at 12:37 AM CST → merge commit **`01ae7caa`** (clean, no conflicts; teacher-web src untouched by main). Local only, no push, not merged to main.
+Code commits after the merge: `3af996e7` (a6 copy, live a6 suite, test updates), `25b8b36e` (keeps the pinned Standard-handoff error template). **Final tip = the commit containing this section** (see report). QA ran on `25b8b36e`.
+Coordinator-confirmed: optional teacher `reasonCode` picker stays (no default, closed codes only; §a4b Q-A12). Oak school_admin = `33333333-3333-4333-8333-333333333304` (a4 suite assumption confirmed; a4 suite 6/6).
+DB driver for every live run: **`pg`** (embedded PG 18.4 over TCP 127.0.0.1:55541; QA harness PG on :55480), fresh DB per suite. API from a read-only detached checkout of `d07af09b` (`/workspace/rideguard-wt-teacher-p2131t2-main2`) on temp ports 4541–4545. Demo ports 5432/4000/3002/3003/5173 unchanged (before/after files). Headless via `env -u DISPLAY`. Synthetic data only.
+
+## a6 / NF-33 deltas (contract: Architect handoff §13, §14.4/14.7; Backend c3 handoff)
+On a `cancelled` / `exited` / `pickup_resolved` visit the server returns **409 INVALID_TRANSITION** (zero writes) for QR validate (was 200 `WRONG_SCOPE`), reserve, commit, driver verification, guardian arrival, authorize-handoff and confirm-physical-handoff.
+
+| Teacher-web surface | Before | Now |
+|---|---|---|
+| QR validate (EnhancedVerifierPanel catch → `formatEnhancedDenial`) | threw → generic `INVALID_TRANSITION: Visit is cancelled` (failed closed, but raw code + server text) | fixed copy: "Not verified — this visit is no longer active (cancelled, exited or already resolved)… Nothing was recorded."; `validateResult` stays null; no chip advances. Legacy 200 `WRONG_SCOPE` copy kept for pre-a6 servers / unknown visits |
+| Reserve / commit / driver verification (same panel + `runDriverVerificationStep`) | raw code | same fixed copy via `formatEnhancedDenial`; driver step: `setDriverVerified(false)`, outcome `refused` |
+| Guardian pickup panel steps + Enhanced ready-card authorize/physical (`formatGuardianPickupRefusal`) | "Not allowed from the current state — refresh." (no "not verified") | `VISIT_NOT_ACTIVE_COPY` + "Nothing was recorded."; 4xx = definite answer (key released) |
+| Guardian arrival (`formatGuardianArrivalError`) | raw code | same fixed copy |
+| Standard single-confirm on /pickup (`commitHandoff`) | `INVALID_TRANSITION: Visit is …` | fixed copy only for 409 INVALID_TRANSITION (`isTerminalVisitRefusal`); every other error keeps `CODE: message` (the `ready-card-split` source pin is unchanged and passes) |
+| STUDENT_UNAVAILABLE (found live: cancelled visit + absent student → physical handoff 409 STUDENT_UNAVAILABLE, not INVALID_TRANSITION) | "Refused (STUDENT_UNAVAILABLE)." | "Student unavailable — recorded absent, bus or walker today, so no car pickup can be recorded. Nothing was recorded." |
+
+Server message ("Visit is cancelled") is never echoed; none of the copy contains authorized / released / handed over / valid wording. No success state exists on any of these paths (asserted).
+**c3 / NF-30 / NF-31:** no teacher-web impact (teacher-web sends canonical ids; has no exit/cancel/closeBatch UI; reads no batch.closed events).
+**a7 close precedence (`DISPOSITION_INCOMPLETE` before `ACKNOWLEDGEMENT_INCOMPLETE`):** teacher-web has no session-close call or close-error handling (asserted by a source scan); only the live dispositions fixture closes a session as admin on the success path (200). No change needed.
+**Also fixed (test, not product):** the live dispositions "wrong role" test expected school_admin → 403; since Q1/Q-A12 school_admin may record with a required `reasonCode`, it now expects **422 VALIDATION** without one (rcc_operator stays 403 ROLE_DENIED).
+
+## Tests added
+- `test/terminal-visit-p2131a6.test.tsx` — 49 unit tests (copy × 3 states, 6 route calls × 3 states throw 409, Enhanced/Standard/driver flows fail closed, a7 scan). Red vs prior src (`369b2598`): 49 tests, 8 pass / **41 fail** (`red-against-old-a6.txt`); the 8 passes are the "route throws" cases the old code already satisfied.
+- `test/integration-terminal-visit-p2131a6.test.ts` (live, `npm run test:integration:terminal-visit`) — product routes only, fresh Enhanced session per state (cancelled: mark-absent + cancel; pickup_resolved: full lock/stage/ack/ready/arrival/reserve/commit/verify/handoff/physical/authorize-exit; exited: + rcc exit). 22 cells asserted: validateQr, reserve, commit (pickup_resolved, exited), driver verification, guardian arrival, authorize handoff, confirm physical (pickup_resolved, exited), ready-card helpers — ×3 states, 409 INVALID_TRANSITION, plain copy, zero writes on the dismissal.
+- **NOT reached live (reported as not-run):** `commitReservation` on `cancelled` (the cancel path leaves no reservation); `confirmPhysicalHandoff` terminal guard on `cancelled` (no release commit on a cancelled visit, body has no visitId; server answers 409 STUDENT_UNAVAILABLE, still fail-closed — asserted); `reserveDelegationRelease` / `commitDelegationConsumption` ×3 (seed delegation is date-bound to the seed school date; unit-covered only via the shared copy); `guardianTakeover` (no teacher-web client).
+
+## Final counts (CST, 2026-12-12; evidence `evidence/test-runs/2026-12-12-p2-131t2-final-teacher/`)
+
+| Run | passed | failed | skipped | not-run | CT start–end |
+|---|---|---|---|---|---|
+| typecheck / lint | exit 0 / exit 0 | | | | 00:44:04–00:44:07 |
+| `npm test` (unit, incl. 49 new a6 + 17 a4) | 492 | 0 | 0 | 0 | 00:44:04–00:44:07 |
+| Live Std+Enh vs main API | 15 | 0 | 0 | 0 | 00:44:15–00:44:16 |
+| Live guardian | 22 | 0 | 0 | 0 | 00:44:16–00:44:17 |
+| Live dispositions | 20 | 0 | 0 | 0 | 00:44:17–00:44:17 |
+| Live a4 (reasonCode / revert / Q3) | 6 | 0 | 0 | 0 | 00:44:17–00:44:18 |
+| Live a6 terminal-visit | 4 (22 asserted cells) | 0 | 0 | 5 cells/groups listed above | 00:44:18–00:44:19 |
+| Fail-loud (unused port, 5 live scripts) | exit 1 ×5, 0 pass / 0 skip | | | | 00:44 |
+| QA `run-p2091.sh` J1B,J2B,J6 (`env -u DISPLAY`, tip `25b8b36e`) | 30 | 0 | 0 | 0 | 00:44:27–00:45:05, exit 0 |
+
+First live pass at 00:40:59–00:41:10 (before the a6 live suite existed / wrong-role test updated) showed dispositions 19/20 (stale 403 expectation for school_admin) and the a6 draft failing on fixture assumptions (seeded visit cannot be cancelled: blockers `release_reservation_live`, `staging_in_progress`, `student_not_expected`, `not_disassociated`); both were test-side and are fixed; no server defect found. Not-run would exit 1 on the QA harness (header contract), not provoked.
