@@ -3667,6 +3667,78 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   });
 }
 
+// P2-131a7: QA P2-131q a6 rulings — close precedence pin, start bind-version pin,
+// HoldDismissalResponse.otherMethod (null only), confirmGuardianArrival in the NF-33 list.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const repo = join(root, '..', '..');
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-131a7 ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-131a7 ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const sch = (n) => {
+    const v = ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`);
+    if (!v) throw new Error(`schema ${n} not registered`);
+    return v;
+  };
+  const fx = (f) => loadJson(join(dir, f));
+
+  run('HoldDismissalResponse stays closed; otherMethod optional and null-only', () => {
+    const s = doc.components.schemas.HoldDismissalResponse;
+    if (s.additionalProperties !== false) throw new Error('HoldDismissalResponse must stay closed');
+    if ((s.required ?? []).includes('otherMethod')) throw new Error('otherMethod must stay optional');
+    const om = s.properties?.otherMethod;
+    if (!om || JSON.stringify(om.enum) !== '[null]' || om.nullable !== true) throw new Error('otherMethod must be nullable enum [null]');
+    return 'closed, optional, [null]';
+  });
+  run('hold response fixtures: absent key, null key valid; bus/walker invalid', () => {
+    const v = sch('HoldDismissalResponse');
+    for (const f of ['hold-dismissal.named-staff.json', 'hold-dismissal.unnamed.json', 'hold-dismissal.other-method-null.response.json']) {
+      if (!v(fx(f))) throw new Error(`${f}: ${ajv.errorsText(v.errors)}`);
+    }
+    if (v(fx('hold-dismissal.other-method-bus.invalid.json'))) throw new Error('otherMethod bus accepted on a held response');
+    if (v({ ...fx('hold-dismissal.other-method-null.response.json'), otherMethod: 'walker' })) throw new Error('otherMethod walker accepted');
+    if (v({ ...fx('hold-dismissal.other-method-null.response.json'), vehicleId: 'x' })) throw new Error('extra key accepted: schema loosened');
+    const row = sch('DismissalRow');
+    if (!row(fx('hold-dismissal.other-method-null.response.json'))) throw new Error('null-method hold is not a valid DismissalRow');
+    return 'null ok; bus, walker and extra keys rejected';
+  });
+  run('closeSession pins the error precedence (disposition, held staff, reconciliation, acknowledgement)', () => {
+    const d = flat(doc.paths['/sessions/{sessionId}/close']?.post?.description);
+    const i0 = d.indexOf('P2-131a7 close error precedence');
+    if (i0 < 0) throw new Error('precedence pin missing');
+    const seg = d.slice(i0);
+    const codes = ['DISPOSITION_INCOMPLETE', 'HELD_STAFF_REQUIRED', 'RECONCILIATION_INCOMPLETE', 'ACKNOWLEDGEMENT_INCOMPLETE'];
+    const at = codes.map((c) => seg.indexOf(c));
+    if (at.some((n) => n < 0) || at.some((n, i) => i > 0 && n <= at[i - 1])) throw new Error(`precedence order wrong: ${at}`);
+    for (const k of ['first failing step wins', 'writes nothing', 'ADR-014 R2', 'always** returns this code first', 'record a disposition for every provisioned row']) if (!seg.includes(k)) throw new Error(`missing: ${k}`);
+    const r409 = flat(JSON.stringify(doc.paths['/sessions/{sessionId}/close'].post.responses['409']));
+    if (!r409.includes('P2-131a7')) throw new Error('409 description lacks the order note');
+    return codes.join(' > ');
+  });
+  run('startSession pins the dismissal bind version bump and no extra session bump', () => {
+    const d = flat(doc.paths['/sessions/{sessionId}/start']?.post?.description);
+    for (const k of ['P2-131a7', 'version = version + 1', 'from `version` 1 to 2'.replace(/`/g, String.fromCharCode(96)), 'bumps neither the session nor any other aggregate', 'never from a literal']) if (!d.includes(k)) throw new Error(`start description missing: ${k}`);
+  });
+  run('as-built code order matches the pin (read-only source check, skipped if source absent)', () => {
+    const f = join(repo, 'services', 'cloud-api', 'src', 'services', 'sessionService.ts');
+    if (!existsSync(f)) return 'source absent; skipped';
+    const src = readFileSync(f, 'utf8');
+    const body = src.slice(src.indexOf('async function closeSessionInTransaction'));
+    const at = ["'DISPOSITION_INCOMPLETE'", "'HELD_STAFF_REQUIRED'", 'throwReconciliationIncomplete(', "'ACKNOWLEDGEMENT_INCOMPLETE'"].map((c) => body.indexOf(c));
+    if (at.some((n) => n < 0) || at.some((n, i) => i > 0 && n <= at[i - 1])) throw new Error(`code order differs from pinned precedence: ${at}`);
+    return 'ordered';
+  });
+  run('docs: handoff section 14, ADR notes, confirmGuardianArrival in handoff 13.2 route list', () => {
+    const ho = readFileSync(join(repo, 'evidence', 'handoffs', 'TASK-P2-131a-architect.md'), 'utf8');
+    for (const k of ['## 14. P2-131a7', '14.1 Ruling 1', '14.2 Ruling 2a', '14.3 Ruling 2b', '14.4 Ruling 3', '14.5 Backend delta', '14.6 QA delta', '1a. **Explicit route list', '**`confirmGuardianArrival`**'.replace(/`/g, String.fromCharCode(96)), 'DISPOSITION_INCOMPLETE', 'HoldDismissalResponse']) if (!ho.includes(k)) throw new Error(`handoff: ${k}`);
+    const adr = readFileSync(join(repo, 'docs', 'architecture', 'DECISIONS.md'), 'utf8');
+    if (!adr.includes('P2-131a7 notes')) throw new Error('ADR notes');
+    const design = readFileSync(join(repo, 'docs', 'architecture', 'P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md'), 'utf8');
+    if (!design.includes('confirmGuardianArrival')) throw new Error('design section 15 lacks confirmGuardianArrival');
+  });
+}
+
 console.log(`---\npassed=${passed} failed=${failed}`);
 
 
