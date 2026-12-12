@@ -1,6 +1,8 @@
 /**
  * P2-131a6 NF-33 / INV-TERMINAL-VISIT-NO-AUTH (design §15, handoff §13.1): a vehicle_visit in
- * cancelled, exited or pickup_resolved refuses every Enhanced authorization write tied to it with
+ * cancelled, exited or pickup_resolved refuses every authorization write tied to it (P2-131a8: the
+ * handoff routes authorizeHandoff / confirmPhysicalHandoff refuse in every mode; the Enhanced-only
+ * reserve/commit/verification/QR routes are Enhanced by construction) with
  * 409 INVALID_TRANSITION ('Visit is ${state}'). The decision uses the visit row's state only, never a
  * stale visit_student / visit_party row or student_dismissal.visit_id. Shared by guardian arrival,
  * reserve/commit (both routes), driver verification, QR validate and the handoff routes.

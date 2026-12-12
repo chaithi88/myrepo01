@@ -604,10 +604,10 @@ export async function authorizeRelease(
 ) {
   // Order (P2-086a): scope/role, NOT_FOUND, NOT_ASSOCIATED 409, VISIT_DISASSOCIATED 409, 403s, version.
   const row = await getDismissalScoped(db, actor, dismissalId);
-  // P2-131a6 NF-33 (INV-TERMINAL-VISIT-NO-AUTH, Enhanced): the body visit is found in this school and
-  // session and is terminal -> 409 INVALID_TRANSITION before STUDENT_UNAVAILABLE / NOT_ASSOCIATED. Silent
+  // P2-131a6 NF-33 / P2-131a8 (INV-TERMINAL-VISIT-NO-AUTH, every mode): the body visit is found in this
+  // school and session and is terminal -> 409 INVALID_TRANSITION before STUDENT_UNAVAILABLE / NOT_ASSOCIATED. Silent
   // otherwise, so the existing order is unchanged. Re-checked in the write tx.
-  await refuseTerminalVisitInScope(db, actor.schoolId, body.visitId, { sessionId: String(row.session_id), requireEnhanced: true });
+  await refuseTerminalVisitInScope(db, actor.schoolId, body.visitId, { sessionId: String(row.session_id) });
   await assertStudentAvailable(db,actor.schoolId,String(row.session_id),String(row.student_id));
   const visit = await getVisitScoped(db, actor, body.visitId);
   const canonicalVisitId = String(visit.id);
@@ -695,7 +695,8 @@ export async function authorizeRelease(
     async (inTx) => {
       // P2-115b: serialize this student's release writes before any guard read.
       await lockStudentRelease(db, actor.schoolId, String(inTx.student_id));
-      if (mode === 'ENHANCED_SECURITY') {
+      // P2-131a8: every mode.
+      {
         const v = await db.get<{ state: string }>(`SELECT state FROM vehicle_visit WHERE id = ? AND school_id = ?`, [canonicalVisitId, actor.schoolId]);
         if (v) assertVisitStateNotTerminal(v.state);
       }
@@ -725,10 +726,10 @@ export async function confirmPhysicalHandoff(
   idempotencyKey: string,
 ) {
   const row = await getDismissalScoped(db, actor, dismissalId);
-  // P2-131a6 NF-33 (Enhanced): the commit matches and its visit is found and terminal -> 409
+  // P2-131a6 NF-33 / P2-131a8 (every mode): the commit matches and its visit is found and terminal -> 409
   // INVALID_TRANSITION before STUDENT_UNAVAILABLE. Silent otherwise (existing order). Re-checked in tx.
   if (row.release_commit_id && String(row.release_commit_id) === body.releaseCommitId && row.visit_id) {
-    await refuseTerminalVisitInScope(db, actor.schoolId, String(row.visit_id), { sessionId: String(row.session_id), requireEnhanced: true });
+    await refuseTerminalVisitInScope(db, actor.schoolId, String(row.visit_id), { sessionId: String(row.session_id) });
   }
   await assertStudentAvailable(db,actor.schoolId,String(row.session_id),String(row.student_id));
   if (!row.release_commit_id || String(row.release_commit_id) !== body.releaseCommitId) {
@@ -783,7 +784,7 @@ export async function confirmPhysicalHandoff(
       if (vid) await assertVisitNotDisassociated(db, actor.schoolId, vid);
       // P2-115b: confirm-physical writes handed_over; refuse a second handed_over for this student and date.
       await lockStudentRelease(db, actor.schoolId, String(inTx.student_id));
-      if (vid) await refuseTerminalVisitInScope(db, actor.schoolId, vid, { sessionId: String(inTx.session_id), requireEnhanced: true });
+      if (vid) await refuseTerminalVisitInScope(db, actor.schoolId, vid, { sessionId: String(inTx.session_id) });
       await assertStudentAvailable(db,actor.schoolId,String(inTx.session_id),String(inTx.student_id));
       await assertNoReleaseElsewhereToday(db, 'confirm', actor.schoolId, String(inTx.session_id), String(inTx.student_id));
       const session=await getSessionScoped(db,actor,String(inTx.session_id));
@@ -1140,6 +1141,7 @@ export async function markAbsent(
   raw: unknown,
   idempotencyKey: string,
 ): Promise<DismissalDto> {
+  dismissalId = canonicalUuidPathId(dismissalId); // P2-131a8 NF-30: canonical lower-case idempotency target
   const route = 'POST /v1/dismissals/:dismissalId/mark-absent';
   const idem = {
     actorId: actor.actorId,
@@ -1273,6 +1275,7 @@ export async function dismissOtherMethod(
   raw: unknown,
   idempotencyKey: string,
 ): Promise<DismissalDto> {
+  dismissalId = canonicalUuidPathId(dismissalId); // P2-131a8 NF-30: canonical lower-case idempotency target
   const route = 'POST /v1/dismissals/:dismissalId/dismiss-other-method';
   const idem = {
     actorId: actor.actorId,
@@ -1527,6 +1530,7 @@ export async function revertDismissalDisposition(
   raw: unknown,
   idempotencyKey: string,
 ): Promise<DismissalDto> {
+  dismissalId = canonicalUuidPathId(dismissalId); // P2-131a8 NF-30: canonical lower-case idempotency target
   const route = 'POST /v1/dismissals/:dismissalId/revert';
   const idem = {
     actorId: actor.actorId,
@@ -1660,4 +1664,9 @@ export async function revertDismissalDisposition(
     (created) => created,
   );
   return done.body as DismissalDto;
+}
+
+/** P2-131c3/c4 NF-30: lower-case a uuid-shaped path id; anything else is returned unchanged (existing 404s). Same rule as visitService/batchService. */
+function canonicalUuidPathId(id: string): string {
+  return typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? id.toLowerCase() : id;
 }
