@@ -133,7 +133,7 @@ Page loads: 0 non-GET requests on load for all 6 loads (2 GETs each); 0 page err
 NF-33 refusals hit: none. The revert and record paths used no terminal visit. (Car visit creation after a revert is allowed; that is plain visit creation, not a release, and is unchanged by Parent.)
 
 Fixtures (Parent-owned, `apps/parent-web/test/fixtures/`, shaped from the real live output above; README there): for bus and walker, `*-never-dispositioned.live.json`, `*-recorded.live.json`, `*-reverted-keeps-plan.live.json` (reverted: `pickupMethod` bus|walker, `broadStatus` expected, `dismissalState` expected, `otherMethod` null).
-Test `apps/parent-web/test/revertKeepsPlanFixture.test.ts` (+17): validates all six against OpenAPI `components.schemas.ParentTodayChild` (ajv 8 + js-yaml, loaded from the hoisted monorepo deps like `validate-schemas.mjs`; negative controls prove the validator is live), checks only broadStatus/dismissalState/otherMethod differ from recorded, and asserts no badge, "Expected", "Method: Bus|Walker", both buttons restored, no staff/reason/actor text, markup identical to the never-dispositioned card.
+Test `apps/parent-web/test/revertKeepsPlanFixture.test.ts` (+14 tests): validates all six against OpenAPI `components.schemas.ParentTodayChild` (ajv 8 + js-yaml, loaded from the hoisted monorepo deps like `validate-schemas.mjs`; negative controls prove the validator is live), checks only broadStatus/dismissalState/otherMethod differ from recorded, and asserts no badge, "Expected", "Method: Bus|Walker", both buttons restored, no staff/reason/actor text, markup identical to the never-dispositioned card.
 
 Parent code is unchanged by this follow-up: the existing mapping and ChildCard already did the right thing against the live server.
 
