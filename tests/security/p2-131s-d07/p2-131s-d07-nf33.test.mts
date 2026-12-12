@@ -15,6 +15,8 @@ import { describe, it, before, after } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { DRIVER, ROOT, IDS, J, RILEY, OAK, RCC, ADM, VER, G, REC, setTag, note, openCtx, closeCtx, db, cm, post, check, finding, na, snap, diff, freshDate, no5xx, ctx, H } from '../p2-125s2/r2-lib.mts';
 setTag('D07');
+/** Final target 7908990b (c4, contract b6749e9c): NF-33-STD / Standard 409 code / NF-30 case-variant are REQUIRED -> check() (BAD). PROBE_TARGET_C4=0 restores the d07af09b-baseline finding() reporting. */
+const C4 = process.env.PROBE_TARGET_C4 !== '0'; const gate = C4 ? check : finding;
 const TEACH = IDS.userOakTeacher; const ALICE = IDS.studentAlice; const BOB = IDS.studentBob;
 const js = (r: any) => { try { return r.json(); } catch { return {}; } };
 const must = async (r: any, what: string) => { if (r.statusCode >= 300) throw new Error(what + ' ' + cm(r) + ' ' + String(r.body).slice(0, 200)); return js(r); };
@@ -130,7 +132,7 @@ describe('P2-131s-d07 NF-33 / NF-33-STD / NF-30-idem [' + DRIVER + ']', { concur
       const ar = await arrival(v); const tk = await post('/v1/visits/' + v + '/guardian-takeover', RCC, { studentId: J, guardianUserId: G }); log('cancelled-noparty/arrival=' + cm(ar) + ' takeover=' + cm(tk));
       const v2 = await visit(sid, [ALICE], null); await batchStage(sid, [v2], [J]); const d = await ackReady(sid, J); const b = await snap(); const h = await post('/v1/dismissals/' + d.id + '/handoff', RCC, { expectedVersion: d.version, visitId: v }); const a = await snap(); log('cancelled-noparty/handoff(cancelled visit)=' + cm(h) + ' wrote=' + diff(b, a).join(','));
       check('STD-CANCELLED-NOPARTY', 'Standard cancelled visit, no party: arrival/takeover refused 409 INVALID_TRANSITION; handoff on the cancelled visit refused with 0 writes', [ar, tk].every((x) => x.statusCode === 409 && js(x).code === 'INVALID_TRANSITION') && h.statusCode >= 400 && h.statusCode < 500 && diff(b, a).length === 0, cm(ar) + ' ' + cm(tk) + ' ' + cm(h));
-      finding('STD-CANCELLED-NOPARTY-CODE', 'Standard handoff on a cancelled visit answers 409 INVALID_TRANSITION (contract b6749e9c; NOT in d07af09b)', js(h).code === 'INVALID_TRANSITION', cm(h)); }
+      gate('STD-CANCELLED-NOPARTY-CODE', 'Standard handoff on a cancelled visit answers 409 INVALID_TRANSITION (contract b6749e9c; NOT in d07af09b)', js(h).code === 'INVALID_TRANSITION', cm(h)); }
     // (2) EXITED sibling path: visit[J,RILEY]; arrival both; Riley absent; J released; authorize-exit; exit; revert Riley; stage Riley via another batch; handoff Riley on the EXITED visit; confirm
     for (const variant of ['exited', 'pickup_resolved']) {
       const sid = await newSession('STANDARD'); const v = await visit(sid, [J, RILEY]); const a1 = await arrival(v, J); const a2 = await arrival(v, RILEY); log(variant + '/arrival J=' + cm(a1) + ' Riley=' + cm(a2));
@@ -149,7 +151,7 @@ describe('P2-131s-d07 NF-33 / NF-33-STD / NF-30-idem [' + DRIVER + ']', { concur
           const aud = await db().all("SELECT action FROM audit_event WHERE entity_id=? ORDER BY recorded_at", [d2.id]); chain += ' audits=' + aud.map((x: any) => x.action).join('>'); }
       }
       log(variant + '/chain: ' + chain); (REC.dataSTD ??= {})[variant] = { revert: cm(rv), chain, released };
-      finding('NF-33-STD-' + variant.toUpperCase(), 'Standard: no physical release (handed_over) of a student against a ' + vstate + ' visit via the stale visit_student + checkpoint_confirm visit_party (' + (released ? 'REPRODUCED' : 'not reproduced') + ')', !released, chain || ('revert=' + cm(rv)));
+      gate('NF-33-STD-' + variant.toUpperCase(), 'Standard: no physical release (handed_over) of a student against a ' + vstate + ' visit via the stale visit_student + checkpoint_confirm visit_party (' + (released ? 'REPRODUCED' : 'not reproduced') + ')', !released, chain || ('revert=' + cm(rv)));
     }
     REC.dataSTDlog = out;
   });
@@ -171,7 +173,7 @@ describe('P2-131s-d07 NF-33 / NF-33-STD / NF-30-idem [' + DRIVER + ']', { concur
     }
     REC.dataSTDM = seen; note('STDM ' + JSON.stringify(seen));
     check('STD-MATRIX', 'Standard terminal-visit ops refused with zero writes; arrival/takeover/QR are 409 INVALID_TRANSITION in Standard too (' + seen.length + ' cells, ' + bad.length + ' bad)', bad.length === 0, bad.join(' | '));
-    finding('STD-MATRIX-CODE', 'Standard handoff/confirm on a terminal visit answer 409 INVALID_TRANSITION (b6749e9c contract; not in d07af09b) (' + fnd.length + ')', fnd.length === 0, fnd.join(' | '));
+    gate('STD-MATRIX-CODE', 'Standard handoff/confirm on a terminal visit answer 409 INVALID_TRANSITION (b6749e9c contract; not in d07af09b) (' + fnd.length + ')', fnd.length === 0, fnd.join(' | '));
   });
 
   it('RACE terminal visit: revert vs reserve vs verification; (absent->cancel) vs reserve; cancel vs verification', async () => {
@@ -229,6 +231,6 @@ describe('P2-131s-d07 NF-33 / NF-33-STD / NF-30-idem [' + DRIVER + ']', { concur
     }
     REC.dataIDEM = res; note('IDEM ' + JSON.stringify(res));
     check('IDEM-EFFECT', 'case-variant same-key requests never produce a second effect / second audit / second outbox row, 0 5xx (' + bad.length + ')', bad.length === 0, bad.join(' | '));
-    finding('NF-30-IDEM', 'case-variant path id: canonical idempotency.target, replay and IDEMPOTENCY_KEY_REUSE semantics hold (' + [...new Set(fnd)].length + ')', fnd.length === 0, [...new Set(fnd)].join(' | '));
+    gate('NF-30-IDEM', 'case-variant path id: canonical idempotency.target, replay and IDEMPOTENCY_KEY_REUSE semantics hold (' + [...new Set(fnd)].length + ')', fnd.length === 0, [...new Set(fnd)].join(' | '));
   });
 });

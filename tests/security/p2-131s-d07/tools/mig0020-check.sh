@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# P2-131s-d07 (d07af09b): review 0020 on the THROWAWAY pg only (127.0.0.1:55941, private /tmp binaries). Unique DB per phase, dropped at the end.
+# P2-131s-d07 (7908990b): review 0020 on the THROWAWAY pg only (127.0.0.1:55941, private /tmp binaries). Unique DB per phase, dropped at the end.
 # usage: mig0020-check.sh <outlog>
 set -uo pipefail
 R=/workspace/rideguard; W=/workspace/rideguard-wt-security-p131s-d07; OUT=${1:?outlog}
@@ -12,9 +12,9 @@ F(){ psql "$base/$1" -X -v ON_ERROR_STOP=1 --single-transaction -q -f "$2" 2>&1;
 mask(){ sed -E 's#(postgresql://[^:]+:)[^@]+@#\1***@#g'; }
 TMP=$(mktemp -d /tmp/mig0020-XXXXXX); trap 'rm -rf $TMP' EXIT
 M20=$TMP/0020_final.sql; M20_211=$TMP/0020_211b90bc.sql
-git -C $R show d07af09b:database/migrations/0020_p2_131_dismissal_other_method.sql > $M20; git -C $R show 211b90bc:database/migrations/0020_p2_131_dismissal_other_method.sql > $M20_211
+git -C $R show 7908990b:database/migrations/0020_p2_131_dismissal_other_method.sql > $M20; git -C $R show 211b90bc:database/migrations/0020_p2_131_dismissal_other_method.sql > $M20_211
 {
-echo "# mig0020-check $(date '+%F %T %Z')"; echo "sha256 d07af09b: $(sha256sum < $M20 | cut -c1-64)  211b90bc: $(sha256sum < $M20_211 | cut -c1-64)"
+echo "# mig0020-check $(date '+%F %T %Z')"; echo "sha256 7908990b: $(sha256sum < $M20 | cut -c1-64)  211b90bc: $(sha256sum < $M20_211 | cut -c1-64)"
 # baseline: control 12fe2808 schema + migrations (pre-0020 state)
 mkbase(){ local db=$1; Q postgres "CREATE DATABASE $db" >/dev/null; git -C $R show 12fe2808:database/schema.sql > $TMP/schema.sql; F $db $TMP/schema.sql >/dev/null || echo "schema apply err"
   for f in $(git -C $R ls-tree --name-only 12fe2808 database/migrations/ | sed 's#.*/##' | grep -E '^[0-9]+_.*\.sql$' | grep -v '^0001_' | sort); do git -C $R show 12fe2808:database/migrations/$f > $TMP/m.sql; F $db $TMP/m.sql >/dev/null || echo "migration $f err"; done; }

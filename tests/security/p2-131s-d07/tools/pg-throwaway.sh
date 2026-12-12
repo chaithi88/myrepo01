@@ -4,7 +4,7 @@
 set -euo pipefail
 PORT="${2:-55941}"; BASE=/tmp/pg-p2131s-d07; SRC=/workspace/rideguard-tools/embedded-pg-18.4/node_modules/@embedded-postgres/linux-x64/native
 W=/workspace/rideguard-wt-security-p131s-d07
-EV=$W/evidence/test-runs/2026-12-12-p2-131s-security-recheck-d07af09b
+EV=$W/evidence/test-runs/2026-12-12-p2-131s-security-recheck-7908990b
 [ "$PORT" != 5432 ] && [ "$PORT" != 55432 ] && [ "$PORT" != 55480 ] && [ "$PORT" -ge 55000 ] || { echo "refused port $PORT"; exit 2; }
 if ss -ltn | grep -q ":$PORT "; then [ "${1:-}" = down ] || { echo "port $PORT busy"; exit 4; }; fi
 case "${1:-}" in

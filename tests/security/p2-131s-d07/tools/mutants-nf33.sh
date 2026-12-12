@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# P2-131s-d07 NF-33 guard mutants + NF-33-STD fix candidate. Temp detached worktree at d07af09b; one mutant at a time; restored after each; never committed.
+# P2-131s-d07 NF-33 guard mutants + NF-33-STD fix candidate. Temp detached worktree (now 7908990b); one mutant at a time; restored after each; never committed.
 set -u; W=/workspace/rideguard-wt-security-p131s-d07; M=/workspace/rideguard-wt-security-p131s-d07-mutant; T=$W/tests/security/p2-131s-d07/tools
-E=$W/evidence/test-runs/2026-12-12-p2-131s-security-recheck-d07af09b/mutants; mkdir -p $E; SUM=$E/SUMMARY.txt
+E=$W/evidence/test-runs/2026-12-12-p2-131s-security-recheck-7908990b/mutants; mkdir -p $E; SUM=$E/SUMMARY.txt
 S=services/cloud-api/src/services; P=tests/security/p2-131s-d07/p2-131s-d07-nf33.test.mts
 DRV=$1; shift
 mut(){ python3 - "$M" "$@" <<'PY' || return 9
@@ -50,13 +50,28 @@ mut $S/guardianArrivalService.ts "  if (TERMINAL_VISIT_STATES.has(String(visit.s
     throw new ApiError(409, 'INVALID_TRANSITION', \`Visit is \${String(visit.state)}\`);
   }" "" $S/guardianArrivalService.ts "      if (visitNow) assertVisitStateNotTerminal(visitNow.state);" "" $S/authorizationProtocolService.ts "$LINK" "" && run MT8b-arrival-takeover+visitStudentLink DETECT
 mut $S/dismissalService.ts "  if (cancelledParties.length > 0) blockers.push({ code: 'visit_party_on_cancelled_visit', studentId });" "" && run MT9-revert-blocker DETECT
-mut $S/dismissalService.ts "  await refuseTerminalVisitInScope(db, actor.schoolId, body.visitId, { sessionId: String(row.session_id), requireEnhanced: true });" "" $S/dismissalService.ts "        if (v) assertVisitStateNotTerminal(v.state);" "" && run MT10-handoff-enh DETECT
-mut $S/dismissalService.ts "    await refuseTerminalVisitInScope(db, actor.schoolId, String(row.visit_id), { sessionId: String(row.session_id), requireEnhanced: true });" "" $S/dismissalService.ts "      if (vid) await refuseTerminalVisitInScope(db, actor.schoolId, vid, { sessionId: String(inTx.session_id), requireEnhanced: true });" "" && run MT11-confirm-enh DETECT
-mut $S/dismissalService.ts "requireEnhanced: true });" "requireEnhanced: false });" $S/dismissalService.ts "      if (mode === 'ENHANCED_SECURITY') {
-        const v = await db.get<{ state: string }>(\`SELECT state FROM vehicle_visit WHERE id = ? AND school_id = ?\`, [canonicalVisitId, actor.schoolId]);
-        if (v) assertVisitStateNotTerminal(v.state);
-      }" "      {
-        const v = await db.get<{ state: string }>(\`SELECT state FROM vehicle_visit WHERE id = ? AND school_id = ?\`, [canonicalVisitId, actor.schoolId]);
-        if (v) assertVisitStateNotTerminal(v.state);
-      }" && run FIX-nf33-std-mode-independent-handoff-confirm FIX
+# --- c4 (7908990b) mode-independent handoff/confirm guards and NF-30 canonical ids ---
+HO_PRE="  await refuseTerminalVisitInScope(db, actor.schoolId, body.visitId, { sessionId: String(row.session_id) });"
+HO_TX_OLD="      // P2-131a8: every mode.
+      {"
+HO_TX_NEW="      if (mode === 'ENHANCED_SECURITY') {"
+CF_PRE="    await refuseTerminalVisitInScope(db, actor.schoolId, String(row.visit_id), { sessionId: String(row.session_id) });"
+CF_TX="      if (vid) await refuseTerminalVisitInScope(db, actor.schoolId, vid, { sessionId: String(inTx.session_id) });"
+enh(){ echo "$1" | sed 's/ });$/, requireEnhanced: true });/'; }
+mut $S/dismissalService.ts "$HO_PRE" "$(enh "$HO_PRE")" && run C4-MT1-handoff-precheck-enhanced-only EQUIV
+mut $S/dismissalService.ts "$HO_TX_OLD" "$HO_TX_NEW" && run C4-MT2-handoff-tx-enhanced-only EQUIV
+mut $S/dismissalService.ts "$HO_PRE" "$(enh "$HO_PRE")" $S/dismissalService.ts "$HO_TX_OLD" "$HO_TX_NEW" && run C4-MT3-handoff-both-enhanced-only DETECT
+mut $S/dismissalService.ts "$CF_PRE" "$(enh "$CF_PRE")" && run C4-MT4-confirm-precheck-enhanced-only EQUIV
+mut $S/dismissalService.ts "$CF_TX" "$(enh "$CF_TX")" && run C4-MT5-confirm-tx-enhanced-only EQUIV
+mut $S/dismissalService.ts "$CF_PRE" "$(enh "$CF_PRE")" $S/dismissalService.ts "$CF_TX" "$(enh "$CF_TX")" && run C4-MT6-confirm-both-enhanced-only DETECT
+mut $S/dismissalService.ts "$HO_PRE" "" $S/dismissalService.ts "        if (v) assertVisitStateNotTerminal(v.state);" "" && run C4-MT7-handoff-guards-removed DETECT
+CANON="  dismissalId = canonicalUuidPathId(dismissalId); // P2-131a8 NF-30: canonical lower-case idempotency target"
+canon1(){ python3 - "$M/$S/dismissalService.ts" "$1" <<'PY'
+import sys
+p,fn=sys.argv[1],sys.argv[2]; s=open(p).read(); a=s.index('export async function '+fn+'('); line='  dismissalId = canonicalUuidPathId(dismissalId); // P2-131a8 NF-30: canonical lower-case idempotency target\n'; b=s.index(line,a); s=s[:b]+s[b+len(line):]; open(p,'w').write(s)
+PY
+}
+canon1 markAbsent && run C4-MT8-markAbsent-no-canonical DETECT
+canon1 dismissOtherMethod && run C4-MT9-dismissOther-no-canonical DETECT
+canon1 revertDismissalDisposition && run C4-MT10-revert-no-canonical DETECT
 echo "# done $(date '+%F %T %Z')" | tee -a $SUM

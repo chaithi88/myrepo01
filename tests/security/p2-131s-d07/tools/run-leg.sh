@@ -6,7 +6,7 @@ unset RG_QA_PG_DB_PREFIX RG_QA_TASK RG_TEST_TCP_PG CLOUD_DATABASE_URL RG_QA_PG_A
 W=/workspace/rideguard-wt-security-p131s-d07
 PROBE="$1"; DRV="$2"; OUT="$3"; EXPECT="${4:-fixed}"; TARGET="${5:-$W}"; shift 5 2>/dev/null || shift $#
 for kv in "$@"; do export "$kv"; done
-EV=${EV_GUARD_DIR:-$W/evidence/test-runs/2026-12-12-p2-131s-security-recheck-d07af09b}
+EV=${EV_GUARD_DIR:-$W/evidence/test-runs/2026-12-12-p2-131s-security-recheck-7908990b}
 PGB=${PG_BASE:-/tmp/pg-p2131s-d07}
 export PROBE_DRIVER="$DRV" PROBE_EXPECT="$EXPECT" PROBE_ROOT="$TARGET/services/cloud-api" CLOUD_DB_DRIVER=$([ "$DRV" = pg ] && echo pg || echo sqljs)
 if [ "$DRV" = pg ]; then
