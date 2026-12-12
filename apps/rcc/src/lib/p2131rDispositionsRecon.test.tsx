@@ -313,11 +313,12 @@ describe('P2-131r errors: every contract code is "CODE: plain words (server deta
     for (const c of ['INVALID_TRANSITION', 'INVALID_STATE', 'BATCH_UNRESOLVED', 'SESSION_CLOSED', 'SESSION_NOT_ACTIVE', 'RECONCILIATION_INCOMPLETE', 'VISIT_DISASSOCIATED', 'METHOD_MISMATCH', 'IDEMPOTENCY_KEY_REUSE']) {
       expect(classifyReconError(new CloudApiError(409, { code: c }, 'x')), c).toBe('refusal');
     }
-    // New global refusals; INVALID_TRANSITION stays route-local (existing routes unchanged).
+    // New global refusals. INVALID_TRANSITION joined NON_CONFLICT_409 in the c4 round (P2-131a8:
+    // terminal-visit refusal on the handoff routes), so it is a global refusal too.
     for (const c of ['BATCH_UNRESOLVED', 'METHOD_MISMATCH', 'SESSION_CLOSED', 'SESSION_NOT_ACTIVE', 'IDEMPOTENCY_KEY_REUSE']) {
       expect(isRefusalNotConflict(409, c)).toBe(true);
     }
-    expect(isRefusalNotConflict(409, 'INVALID_TRANSITION')).toBe(false);
+    expect(isRefusalNotConflict(409, 'INVALID_TRANSITION')).toBe(true);
     expect(classifyLiveError(new CloudApiError(409, { code: 'STALE_VERSION' }, 'x'))).toBe('conflict');
     expect(classifyReconError(new CloudApiError(403, { code: 'ROLE_DENIED' }, 'x'))).toBe('denied');
     expect(classifyReconError(new CloudApiError(0, { code: 'OFFLINE', message: 'fetch failed' }, 'x'))).toBe('offline');
