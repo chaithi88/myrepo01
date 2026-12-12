@@ -668,6 +668,14 @@ describe('B-close ownerless case: assign owner, then A2 close succeeds (RG016 A2
     const { sessionId, version } = await newSession('STANDARD');
     const c = await createCase(U.creator, { sessionId, type: 'stalled_vehicle' });
     const ack = { caseId: c.id, reasonForRemainingOpen: 'awaiting_follow_up', nextFollowUp: 'next_school_day' };
+    // P2-131a7 handoff §14.6 item 1: settle the provisioned roster (ADR-014 R2) via product routes (classroom_staff
+    // mark-absent on each `expected` row) so close reaches step 6 ACKNOWLEDGEMENT_INCOMPLETE / the 200 close.
+    const rows = await h.db.all<{ id: string; version: number; state: string }>(`SELECT id, version, state FROM student_dismissal WHERE session_id = ? ORDER BY id`, [sessionId]);
+    for (const row of rows) {
+      if (row.state !== 'expected') continue;
+      const m = await call('POST', `/v1/dismissals/${row.id}/mark-absent`, IDS.userOakTeacher, { expectedVersion: Number(row.version) });
+      assert.equal(m.status, 200, `settle: ${JSON.stringify(m.body)}`);
+    }
     const close = () => call('POST', `/v1/sessions/${sessionId}/close`, U.adminA, { expectedVersion: version, reconciliationReportId: randomUUID(), unresolvedCaseAcknowledgements: [ack] });
     expectCode(await close(), 409, 'ACKNOWLEDGEMENT_INCOMPLETE', 'B-close', 'close with unowned case + ack (before assignment)');
     const a = await call('POST', ownerUrl(c.id), U.opAssign, { expectedVersion: c.version, ownerUserId: U.ownerA, reason: 'name an owner so the session can close' });

@@ -97,6 +97,9 @@ describe('T01 Standard single child happy path (SIMULATED)', () => {
     assert.equal(stage.json().batch.state, 'staging');
     assert.equal(stage.json().dismissals[0].state, 'staging_requested');
     const dismissalId = stage.json().dismissals[0].dismissalId as string;
+    // P2-131a7 §14.2/§14.6 item 3: dismissal versions are read from the latest response, never literals
+    // (start provisions v1, the car visit bind makes v2, stage makes v3).
+    let dismissalVersion = Number(stage.json().dismissals[0].version);
 
     // INV-06: staging is not handoff
     const premature = await inject(
@@ -107,7 +110,7 @@ describe('T01 Standard single child happy path (SIMULATED)', () => {
         actorId: IDS.userOakRcc, // pickup_staff — state denial not ROLE_DENIED
         schoolId: IDS.schoolOak,
         idem: 't01-premature-phys',
-        body: { expectedVersion: 2, releaseCommitId: '00000000-0000-4000-8000-000000000000' },
+        body: { expectedVersion: dismissalVersion, releaseCommitId: '00000000-0000-4000-8000-000000000000' },
       },
     );
     assert.notEqual(premature.statusCode, 200, 'staging must not imply physical handoff');
@@ -116,17 +119,19 @@ describe('T01 Standard single child happy path (SIMULATED)', () => {
       actorId: IDS.userOakTeacher,
       schoolId: IDS.schoolOak,
       idem: 't01-ack',
-      body: { expectedVersion: 2 },
+      body: { expectedVersion: dismissalVersion },
     });
     assert.equal(ack.statusCode, 200, ack.body);
+    dismissalVersion = Number(ack.json().version);
 
     const ready = await inject(h.app, 'POST', `/v1/dismissals/${dismissalId}/ready`, {
       actorId: IDS.userOakTeacher,
       schoolId: IDS.schoolOak,
       idem: 't01-ready',
-      body: { expectedVersion: 3 },
+      body: { expectedVersion: dismissalVersion },
     });
     assert.equal(ready.statusCode, 200, ready.body);
+    dismissalVersion = Number(ready.json().version);
     assert.equal(ready.json().state, 'ready_for_pickup');
 
     // P2-126: positive C1 fixture, independently linked guardian; no driver verification/QR.
@@ -139,11 +144,12 @@ describe('T01 Standard single child happy path (SIMULATED)', () => {
       actorId: IDS.userOakRcc,
       schoolId: IDS.schoolOak,
       idem: 't01-handoff',
-      body: { expectedVersion: 4, visitId: visit.visitId },
+      body: { expectedVersion: dismissalVersion, visitId: visit.visitId },
     });
     assert.equal(handoff.statusCode, 200, handoff.body);
     assert.equal(handoff.json().state, 'release_authorized');
     assert.ok(handoff.json().releaseCommitId, 'INV-12: durable release commit id required');
+    dismissalVersion = Number(handoff.json().version);
 
     const physical = await inject(
       h.app,
@@ -154,20 +160,21 @@ describe('T01 Standard single child happy path (SIMULATED)', () => {
         schoolId: IDS.schoolOak,
         idem: 't01-phys',
         body: {
-          expectedVersion: 5,
+          expectedVersion: dismissalVersion,
           releaseCommitId: handoff.json().releaseCommitId,
         },
       },
     );
     assert.equal(physical.statusCode, 200, physical.body);
     assert.equal(physical.json().state, 'handed_over');
+    dismissalVersion = Number(physical.json().version);
 
     // INV-01: no second handoff commit
     const second = await inject(h.app, 'POST', `/v1/dismissals/${dismissalId}/handoff`, {
       actorId: IDS.userOakRcc,
       schoolId: IDS.schoolOak,
       idem: 't01-handoff-2',
-      body: { expectedVersion: 6, visitId: visit.visitId },
+      body: { expectedVersion: dismissalVersion, visitId: visit.visitId },
     });
     assert.notEqual(second.statusCode, 200, 'no second handoff commit after handed_over');
 
