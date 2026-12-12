@@ -1,0 +1,44 @@
+START 2026-12-12 01:18:42 CST
+d9ec4c6e Merge P2-131q QA: Backend c4 verification + NF-30 revert fixture fix (local only)
+C4 PROBE row before: state=expected visitId=a8d6605e-ce9d-4932-abc2-41a203f2854f releaseCommitId=null
+C4 PROBE row after cancel: state=absent visitId=a8d6605e-ce9d-4932-abc2-41a203f2854f releaseCommitId=null
+C4 PROBE standard cancelled: authorizeHandoff (absent): 409 INVALID_TRANSITION "Visit is cancelled" | UI: Not verified — this visit is no longer active (cancelled, exited or already resolved), or the record is not in a state that allows this step. Refresh the board. Nothing was recorded.
+C4 PROBE standard cancelled: confirmPhysicalHandoff (no release commit): 409 STUDENT_UNAVAILABLE "Student is not available for car pickup" | UI: Student unavailable — recorded absent, bus or walker today, so no car pickup can be recorded. Nothing was recorded.
+C4 RESULT standard cancelled handoff=409/INVALID_TRANSITION confirmPhysical=409/STUDENT_UNAVAILABLE
+▶ c4 probe: Standard cancelled visit
+  ✖ cancel after mark-absent, then handoff + confirm-physical on the cancelled visit (114.487702ms)
+✖ c4 probe: Standard cancelled visit (131.989957ms)
+ℹ tests 1
+ℹ suites 1
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 333.824153
+
+✖ failing tests:
+
+test at test/integration-terminal-visit-c4-standard-probe.test.ts:2:3062
+✖ cancel after mark-absent, then handoff + confirm-physical on the cancelled visit (114.487702ms)
+  AssertionError [ERR_ASSERTION]: Standard cancelled confirm-physical: server returned 409 STUDENT_UNAVAILABLE
+  + actual - expected
+  
+  + 'STUDENT_UNAVAILABLE'
+  - 'INVALID_TRANSITION'
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2131t3/apps/teacher-web/test/integration-terminal-visit-c4-standard-probe.test.ts:58:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'STUDENT_UNAVAILABLE',
+    expected: 'INVALID_TRANSITION',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+exit 1
+END 2026-12-12 01:18:43 CST

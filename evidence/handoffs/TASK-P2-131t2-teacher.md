@@ -154,3 +154,69 @@ Server message ("Visit is cancelled") is never echoed; none of the copy contains
 | QA `run-p2091.sh` J1B,J2B,J6 (`env -u DISPLAY`, tip `25b8b36e`) | 30 | 0 | 0 | 0 | 00:44:27–00:45:05, exit 0 |
 
 First live pass at 00:40:59–00:41:10 (before the a6 live suite existed / wrong-role test updated) showed dispositions 19/20 (stale 403 expectation for school_admin) and the a6 draft failing on fixture assumptions (seeded visit cannot be cancelled: blockers `release_reservation_live`, `staging_in_progress`, `student_not_expected`, `not_disassociated`); both were test-side and are fixed; no server defect found. Not-run would exit 1 on the QA harness (header contract), not provoked.
+
+---
+
+# P2-131t3 — c4 rerun of the terminal-visit cells (Sat 2026-12-12, CST)
+
+Branch `task/P2-131t3-teacher-c4-rerun` from local main `d9ec4c6e` (contains Coordinator merge `2468e935` of `4d8fd566`, Backend c4 / Architect a8 `b6749e9c`), worktree `/workspace/rideguard-wt-teacher-p2131t3`. API from read-only detached checkout `/workspace/rideguard-wt-teacher-p2131t3-api` @ `d9ec4c6e`, temp ports 4541–4546, DB driver `pg` (embedded PG 18.4, TCP 127.0.0.1:55541), fresh DB per suite. Demo ports 5432/4000/3002/3003/5173 unchanged. No push. Evidence: `evidence/test-runs/2026-12-12-p2-131t3-teacher-c4-rerun/`.
+
+## Result: the expected c4 change did NOT show on the reachable cancelled-visit cell — server gap reported, assertion NOT weakened
+- Confirm-physical-handoff on a **cancelled** visit still returns **409 STUDENT_UNAVAILABLE** ("Student is not available for car pickup"), in the Enhanced suite and in a separate **Standard** probe (`c4-standard-probe.txt`, 01:18:42 CST: handoff → 409 INVALID_TRANSITION "Visit is cancelled"; confirm-physical → 409 STUDENT_UNAVAILABLE).
+- Cause (read-only look at `dismissalService.confirmPhysicalHandoff`): the terminal-visit guard runs only when `row.release_commit_id === body.releaseCommitId && row.visit_id`. A cancelled visit never has a release commit (cancel is refused while a commit/reservation is live), so the guard is skipped and `assertStudentAvailable` answers first (student is absent). Backend's c4 handoff itself says the confirm-physical-on-cancelled-visit case needs "a fixture commit … not reachable through product routes".
+- The refusal is still fail-closed and zero-write (row state/version unchanged), and teacher-web shows the plain "Student unavailable — recorded absent, bus or walker today… Nothing was recorded." copy. It is **not** the fixed "no longer active" copy.
+- Handoff (authorize) on the cancelled visit **does** return 409 INVALID_TRANSITION (c4 precedence works there) — asserted by the a6 suite.
+
+## Changes
+- `apps/teacher-web/test/integration-terminal-visit-p2131a6.test.ts`: the cancelled-visit confirm-physical cell now asserts 409 INVALID_TRANSITION + fixed "Not verified… no longer active… Nothing was recorded." copy (was: expected STUDENT_UNAVAILABLE) and logs the observed code. **Currently FAILS** (server returns STUDENT_UNAVAILABLE) — left failing on purpose.
+- `apps/teacher-web/test/integration-terminal-visit-c4-standard-probe.test.ts` (new): Standard-mode probe above; asserts INVALID_TRANSITION and **fails** for the same reason.
+- No teacher-web source change.
+
+## Counts (CST)
+
+| Run | passed | failed | skipped | not-run | CT |
+|---|---|---|---|---|---|
+| Unit `npm test` (typecheck / lint exit 0) | 492 | 0 | 0 | 0 | 01:18:49–01:18:54 |
+| Live a6 baseline (old assertion) | 4 | 0 | 0 | 0 | 01:17:41–01:17:42 |
+| Live a6 with updated assertion | 3 | 1 | 0 | 0 | 01:18:12–01:18:13 |
+| Standard cancelled probe | 0 | 1 | 0 | 0 | 01:18:42–01:18:43 |
+| Live dispositions | 20 | 0 | 0 | 0 | 01:18 |
+| Live a4 | 6 | 0 | 0 | 0 | 01:18 |
+| Live Std+Enh / guardian (bonus) | 15 / 22 | 0 / 0 | 0 | 0 | 01:18 |
+
+## Remaining unreached cells
+- `cancelled: commitReservation` — cancel is refused while a reservation is live, so no reservation exists on a cancelled visit.
+- `cancelled: confirmPhysicalHandoff` terminal guard — reachable only with a fixture commit (Backend says not reachable via product routes); the product-route call returns STUDENT_UNAVAILABLE.
+- `reserveDelegationRelease` / `commitDelegationConsumption` ×3 — seed delegation is date-bound to the seed school date; c4 does not change that.
+- `guardianTakeover` — no teacher-web client.
+
+---
+
+# P2-131t3 — c5 rerun (Sat 2026-12-12, CST)
+
+**Merge:** local main `95074a29` (Backend c5, Architect ruling (b): confirm-physical terminal check keys on the row's bound `visit_id`) **merged** into `task/P2-131t3-teacher-c4-rerun` (tip `5bcbb253`) → merge commit **`26c718b2`** (clean). Local only, no push, not merged to main. API from read-only detached checkout `/workspace/rideguard-wt-teacher-p2131t3-api5` @ `95074a29`, temp ports 4541–4545, DB driver `pg` (embedded PG 18.4, TCP 127.0.0.1:55541), fresh DB per suite. Demo ports unchanged. Evidence: `evidence/test-runs/2026-12-12-p2-131t3-teacher-c5-rerun/`.
+No teacher-web source or test change was needed: the INVALID_TRANSITION assertion from the c4 rerun was kept as-is and now passes.
+
+## Actual returned codes — confirm-physical on a cancelled visit
+- Enhanced suite (row absent, `releaseCommitId` null, `visitId` still bound): **409 INVALID_TRANSITION** "Visit is cancelled" (was 409 STUDENT_UNAVAILABLE).
+- Standard probe (same shape): handoff **409 INVALID_TRANSITION**; confirm-physical **409 INVALID_TRANSITION** "Visit is cancelled" (was 409 STUDENT_UNAVAILABLE).
+- Teacher-web copy for both: "Not verified — this visit is no longer active (cancelled, exited or already resolved)… Nothing was recorded." Zero writes (row state/version unchanged, asserted).
+
+## Counts (CST)
+
+| Run | passed | failed | skipped | not-run | CT |
+|---|---|---|---|---|---|
+| Unit `npm test` (typecheck / lint exit 0) | 492 | 0 | 0 | 0 | 01:40:01–01:40:05 |
+| Live a6 | 4 | 0 | 0 | 0 | 01:39:47–01:39:48 |
+| Standard cancelled probe | 1 | 0 | 0 | 0 | 01:39:48 |
+| Live dispositions | 20 | 0 | 0 | 0 | 01:39:46–01:39:47 |
+| Live a4 | 6 | 0 | 0 | 0 | 01:39:47 |
+| Live Std+Enh | 15 | 0 | 0 | 0 | 01:39:44–01:39:45 |
+| Live guardian | 22 | 0 | 0 | 0 | 01:39:45–01:39:46 |
+
+a6 asserts 23 cells now (22 before + cancelled confirm-physical).
+
+## Still unreached (unchanged by c5)
+- `cancelled: commitReservation` — cancel is refused while a reservation is live.
+- `reserveDelegationRelease` / `commitDelegationConsumption` ×3 — seed delegation is date-bound to the seed school date.
+- `guardianTakeover` — no teacher-web client.
