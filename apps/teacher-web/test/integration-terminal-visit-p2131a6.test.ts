@@ -165,18 +165,33 @@ async function matrix(state: string, c: Ctx) {
   if (c.releaseCommitId) {
     await refused(confirmPhysicalHandoff(rcc, c.dismissalId, { expectedVersion: before.version, releaseCommitId: c.releaseCommitId }, key()), `${state}: confirmPhysicalHandoff`, gp);
   } else {
-    // A cancelled visit never has a release commit, and the body carries no visitId, so the terminal-visit guard has
-    // nothing to key on: the server refuses on the student instead (absent). Still 409, zero writes, plain refusal.
+    // c4 (Architect a8): terminal-visit refusal precedes STUDENT_UNAVAILABLE / NOT_ASSOCIATED in every mode, so
+    // confirm-physical on a cancelled visit must be 409 INVALID_TRANSITION with the fixed "no longer active" copy.
     try {
       await confirmPhysicalHandoff(rcc, c.dismissalId, { expectedVersion: before.version, releaseCommitId: '00000000-0000-4000-8000-000000000001' }, key());
       assert.fail(`${state}: confirmPhysicalHandoff must not succeed`);
-    } catch (e) {
-      assert.ok(e instanceof ApiClientError, String(e));
-      assert.equal(e.status, 409);
-      assert.equal(e.code, 'STUDENT_UNAVAILABLE');
-      assert.match(formatGuardianPickupRefusal(e.status, e.code), /^Student unavailable.*Nothing was recorded\.$/);
+    } catch (err) {
+      assert.ok(err instanceof ApiClientError, String(err));
+      console.log(`A6 PROBE ${state}: confirmPhysicalHandoff (no release commit on the row) -> ${err.status} ${err.code} ${err.message}`);
+      assert.equal(err.status, 409, `${state}: confirmPhysicalHandoff ${err.status} ${err.code}`);
+      assert.equal(err.code, 'INVALID_TRANSITION', `${state}: confirmPhysicalHandoff got ${err.status} ${err.code}`);
+      const msg = formatGuardianPickupRefusal(err.status, err.code);
+      assert.match(msg, /^Not verified/);
+      assert.match(msg, /no longer active/);
+      assert.match(msg, /Nothing was recorded\.$/);
+      assert.doesNotMatch(msg, /INVALID_TRANSITION|Visit is /);
+      COVERED.push(`${state}: confirmPhysicalHandoff (c4 precedence)`);
     }
-    NOT_RUN.push(`${state}: confirmPhysicalHandoff terminal-visit guard (no commit on a cancelled visit; server answered 409 STUDENT_UNAVAILABLE, a different fail-closed refusal)`);
+    // Same route through the ready-card physical helper: never a success state.
+    const hp: HandoffDeps = {
+      authorize: (id, body, k) => authorizeHandoff(rcc, id, body, k),
+      confirmPhysical: (id, body, k) => confirmPhysicalHandoff(rcc, id, body, k),
+      newKey: (p) => newIdempotencyKey(p), savePending: () => {}, markResolved: () => {},
+      isNetworkError: (x) => x instanceof ApiClientError && x.status === 0,
+    };
+    const ph = await runEnhancedPhysical(hp, { ...before, state: 'release_authorized', releaseCommitId: '00000000-0000-4000-8000-000000000001', visitId: c.visitId });
+    assert.equal(ph.ok, false, `${state}: ready-card physical must not succeed`);
+    if (!ph.ok) assert.equal(ph.message, `${VISIT_NOT_ACTIVE_COPY} ${NOTHING_RECORDED}`);
   }
   const deps: HandoffDeps = {
     authorize: (id, body, k) => authorizeHandoff(rcc, id, body, k),

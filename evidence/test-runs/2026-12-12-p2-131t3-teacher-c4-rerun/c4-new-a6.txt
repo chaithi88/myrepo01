@@ -1,0 +1,81 @@
+START 2026-12-12 01:18:12 CST
+d9ec4c6e Merge P2-131q QA: Backend c4 verification + NF-30 revert fixture fix (local only)
+
+> @rideguard/teacher-web@0.0.1 test:integration:terminal-visit
+> node --import tsx --test test/integration-terminal-visit-p2131a6.test.ts
+
+A6 PROBE cancelled: confirmPhysicalHandoff (no release commit on the row) -> 409 STUDENT_UNAVAILABLE Student is not available for car pickup
+▶ P2-131a6 live terminal-visit refusals (fresh Enhanced session per state)
+  ✖ cancelled: every teacher-web NF-33 route → 409 INVALID_TRANSITION, plain "not verified / nothing recorded", zero writes (163.392047ms)
+  ✔ pickup_resolved: same matrix (full product flow to authorize-exit) (205.692482ms)
+A6 COVERED (21):
+  cancelled: validateQrPresentation (was 200 WRONG_SCOPE)
+  cancelled: reserveVisitRelease
+  cancelled: recordDriverVerification
+  cancelled: confirmGuardianArrival
+  cancelled: authorizeHandoff
+  pickup_resolved: validateQrPresentation (was 200 WRONG_SCOPE)
+  pickup_resolved: reserveVisitRelease
+  pickup_resolved: commitReservation
+  pickup_resolved: recordDriverVerification
+  pickup_resolved: confirmGuardianArrival
+  pickup_resolved: authorizeHandoff
+  pickup_resolved: confirmPhysicalHandoff
+  pickup_resolved: ready-card authorize + physical helpers
+  exited: validateQrPresentation (was 200 WRONG_SCOPE)
+  exited: reserveVisitRelease
+  exited: commitReservation
+  exited: recordDriverVerification
+  exited: confirmGuardianArrival
+  exited: authorizeHandoff
+  exited: confirmPhysicalHandoff
+  exited: ready-card authorize + physical helpers
+A6 NOT-REACHED (3):
+  cancelled: commitReservation (no reservation was created on this visit)
+  reserveDelegationRelease / commitDelegationConsumption (all states): teacher-web calls them only via the QR+delegation panel; the seed delegation is date-bound to the seed school date (QA P2-131q notes the same) — not reached here
+  guardianTakeover: no teacher-web client
+  ✔ exited: same matrix (pickup_resolved visit exited by rcc) (75.629722ms)
+  ✔ prints coverage (0.337396ms)
+✖ P2-131a6 live terminal-visit refusals (fresh Enhanced session per state) (465.237356ms)
+ℹ tests 4
+ℹ suites 1
+ℹ pass 3
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 689.270972
+
+✖ failing tests:
+
+test at test/integration-terminal-visit-p2131a6.test.ts:2:13159
+✖ cancelled: every teacher-web NF-33 route → 409 INVALID_TRANSITION, plain "not verified / nothing recorded", zero writes (163.392047ms)
+  AssertionError [ERR_ASSERTION]: cancelled: confirmPhysicalHandoff got 409 STUDENT_UNAVAILABLE
+  + actual - expected
+  
+  + 'STUDENT_UNAVAILABLE'
+  - 'INVALID_TRANSITION'
+  
+      at matrix (/workspace/rideguard-wt-teacher-p2131t3/apps/teacher-web/test/integration-terminal-visit-p2131a6.test.ts:177:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-teacher-p2131t3/apps/teacher-web/test/integration-terminal-visit-p2131a6.test.ts:224:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'STUDENT_UNAVAILABLE',
+    expected: 'INVALID_TRANSITION',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+npm error Lifecycle script `test:integration:terminal-visit` failed with error:
+npm error code 1
+npm error path /workspace/rideguard-wt-teacher-p2131t3/apps/teacher-web
+npm error workspace @rideguard/teacher-web@0.0.1
+npm error location /workspace/rideguard-wt-teacher-p2131t3/apps/teacher-web
+npm error command failed
+npm error command sh -c node --import tsx --test test/integration-terminal-visit-p2131a6.test.ts
+exit 1
+END 2026-12-12 01:18:13 CST
