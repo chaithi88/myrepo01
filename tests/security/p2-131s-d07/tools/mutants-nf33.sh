@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # P2-131s-d07 NF-33 guard mutants + NF-33-STD fix candidate. Temp detached worktree (now 7908990b); one mutant at a time; restored after each; never committed.
 set -u; W=/workspace/rideguard-wt-security-p131s-d07; M=/workspace/rideguard-wt-security-p131s-d07-mutant; T=$W/tests/security/p2-131s-d07/tools
-E=$W/evidence/test-runs/2026-12-12-p2-131s-security-recheck-7908990b/mutants; mkdir -p $E; SUM=$E/SUMMARY.txt
-S=services/cloud-api/src/services; P=tests/security/p2-131s-d07/p2-131s-d07-nf33.test.mts
+E=$W/evidence/test-runs/2026-12-12-p2-131s-security-recheck-95074a29/mutants; mkdir -p $E; SUM=$E/SUMMARY.txt
+S=services/cloud-api/src/services; P=${PROBE_FILE:-tests/security/p2-131s-d07/p2-131s-d07-nf33.test.mts}
 DRV=$1; shift
 mut(){ python3 - "$M" "$@" <<'PY' || return 9
 import sys
@@ -74,4 +74,12 @@ PY
 canon1 markAbsent && run C4-MT8-markAbsent-no-canonical DETECT
 canon1 dismissOtherMethod && run C4-MT9-dismissOther-no-canonical DETECT
 canon1 revertDismissalDisposition && run C4-MT10-revert-no-canonical DETECT
+# --- c5 (95074a29) confirm-physical early guard keys on the bound visit (run with PROBE_FILE=.../p2-131s-95-confirm-cancelled.test.mts) ---
+C5_NEW="  if (row.visit_id) {
+    await refuseTerminalVisitInScope(db, actor.schoolId, String(row.visit_id), { sessionId: String(row.session_id) });"
+C5_OLD="  if (row.release_commit_id && String(row.release_commit_id) === body.releaseCommitId && row.visit_id) {
+    await refuseTerminalVisitInScope(db, actor.schoolId, String(row.visit_id), { sessionId: String(row.session_id) });"
+mut $S/dismissalService.ts "$C5_NEW" "$C5_OLD" && run C5-MT1-confirm-early-guard-back-to-commit-match DETECT
+mut $S/dismissalService.ts "$C5_NEW" "  if (false) {
+    await refuseTerminalVisitInScope(db, actor.schoolId, String(row.visit_id), { sessionId: String(row.session_id) });" && run C5-MT2-confirm-early-guard-removed DETECT
 echo "# done $(date '+%F %T %Z')" | tee -a $SUM

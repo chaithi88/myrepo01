@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# P2-131s-d07: product suites on 7908990b product code (my branch adds tests/evidence only), strictly sequential.
-set -u; W=/workspace/rideguard-wt-security-p131s-d07; cd $W; S=$W/evidence/test-runs/2026-12-12-p2-131s-security-recheck-7908990b/suites; mkdir -p $S; L=$S/SUITES-LOG.txt
+# P2-131s-d07: product suites on 95074a29 product code (my branch adds tests/evidence only), strictly sequential.
+set -u; W=/workspace/rideguard-wt-security-p131s-d07; cd $W; S=$W/evidence/test-runs/2026-12-12-p2-131s-security-recheck-95074a29/suites; mkdir -p $S; L=$S/SUITES-LOG.txt
 for v in $(env | grep -oE '^(RG_|DB_|CLOUD_)[A-Z_]*'); do unset $v; done
 ts(){ date '+%F %T %Z'; }; run(){ n=$1; shift; echo "[$(ts)] START $n" >> $L; "$@" > $S/$n.log 2>&1; rc=$?; echo "[$(ts)] END $n exit=$rc $(grep -aE '(ℹ|#) (tests|pass|fail|skipped|cancelled) [0-9]+' $S/$n.log | tail -5 | tr '\n' ' ')" >> $L; }
-echo "[$(ts)] runtime=$(git rev-parse --short HEAD) product-diff-vs-7908990b=$(git diff --stat 7908990b HEAD -- services packages database apps | wc -l)" >> $L
+echo "[$(ts)] runtime=$(git rev-parse --short HEAD) product-diff-vs-95074a29=$(git diff --stat 95074a29 HEAD -- services packages database apps | wc -l)" >> $L
 run tsc-cloud-api node_modules/.bin/tsc -p services/cloud-api/tsconfig.json --noEmit
 run cloud-api-tests-sqljs bash -c 'cd services/cloud-api && node --import tsx --test --test-concurrency=1 test/*.test.ts'
 run cloud-api-tests-pglite bash -c 'cd services/cloud-api && CLOUD_DB_DRIVER=pglite node --import tsx --test --test-concurrency=1 test/*.test.ts'

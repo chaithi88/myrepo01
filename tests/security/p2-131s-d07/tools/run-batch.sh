@@ -2,7 +2,7 @@
 # P2-131s-d07 sequential batch. usage: run-batch.sh <label> "<drivers>" "<probe basenames>" [target-worktree]
 # Target runtime defaults to this worktree (7908990b). Strictly sequential (OOM lesson).
 set -u; W=/workspace/rideguard-wt-security-p131s-d07; M="$W"; [ $# -ge 4 ] && M="$4"; cd $W; LABEL=$1; DRVS=$2; PROBES=$3
-OUT=evidence/test-runs/2026-12-12-p2-131s-security-recheck-7908990b/$LABEL; mkdir -p $OUT; SUM=$OUT/BATCH-SUMMARY.txt; echo "# batch $(date '+%F %T %Z') target=$(git -C $M rev-parse --short HEAD) probes-from=$(git -C $W rev-parse --short HEAD) drivers=$DRVS" >> $SUM
+OUT=evidence/test-runs/2026-12-12-p2-131s-security-recheck-95074a29/$LABEL; mkdir -p $OUT; SUM=$OUT/BATCH-SUMMARY.txt; echo "# batch $(date '+%F %T %Z') target=$(git -C $M rev-parse --short HEAD) probes-from=$(git -C $W rev-parse --short HEAD) drivers=$DRVS" >> $SUM
 for d in $DRVS; do for t in $PROBES; do
   P=""; for dir in p2-131s-d07 p2-131bc p2-125s7 p2-125s6 p2-125s5 p2-125s4 p2-125s3 p2-125s2 .; do [ -f tests/security/$dir/$t.test.mts ] && { P=tests/security/$dir/$t.test.mts; break; }; done
   [ -n "$P" ] || { echo "$d $t exit=NOTFOUND" >> $SUM; continue; }
