@@ -511,5 +511,5 @@ Chandra approved Option A of `RG016_GUARDIAN_ARRIVAL_PROPOSAL.md` (~9:30 PM CT 2
 
 ## P2-076b — Staff list of eligible guardians (additive read; contracts only)
 
-Teacher P2-078 had no staff API to list a student's guardians and used a synthetic seed-mirrored catalog. Contracted `GET /visits/{visitId}/students/{studentId}/guardians` (`listVisitStudentGuardians`; `pickup_staff` / `enhanced_verifier` at the visit's school): linked active guardians, names only; restricted guardians listed with opaque `restricted: true` and "See office", never `restrictionDetail`. No new error codes. ADR-012 and the guardian-arrival POST still govern arrival semantics. Q1–Q4 stay open. Not in product.
+Teacher P2-078 had no staff API to list a student's guardians and used a synthetic seed-mirrored catalog. Contracted `GET /visits/{visitId}/students/{studentId}/guardians` (`listVisitStudentGuardians`; `pickup_staff` / `enhanced_verifier` at the visit's school): linked active guardians, names only; restricted guardians listed with opaque `restricted: true` and "See office", never `restrictionDetail`. No new error codes. ADR-012 and the guardian-arrival POST still govern arrival semantics. P2-076-Q1–Q4 stay open. Not in product.
 

@@ -1,6 +1,6 @@
 # RG-016: Guardian arrival recording (decision proposal, P2-064)
 
-**Status:** ACCEPTED, Option A as written (Chandra, ~9:30 PM CT 2026-10-15; overrides an earlier reject). Contracts in TASK-P2-076 (ADR-012: `POST /visits/{visitId}/guardian-arrival`). **Implemented in cloud-api in P2-077** (with P2-077b list read), merged to main at `fececc5`, and refined by later merges (P2-081/082/083/084/084b). Not in the running demo. Local synthetic build only. RG-016 and SEC-004 stay open. Q1–Q4 in §7 remain open.
+**Status:** ACCEPTED, Option A as written (Chandra, ~9:30 PM CT 2026-10-15; overrides an earlier reject). Contracts in TASK-P2-076 (ADR-012: `POST /visits/{visitId}/guardian-arrival`). **Implemented in cloud-api in P2-077** (with P2-077b list read), merged to main at `fececc5`, and refined by later merges (P2-081/082/083/084/084b). Not in the running demo. Local synthetic build only. RG-016 and SEC-004 stay open. P2-076-Q1–Q4 in §7 remain open.
 
 **Grounded in:** `docs/architecture/RG016_SESSION_CLOSE_AND_RESOLUTIONS.md` (P2-059c §1), `evidence/handoffs/TASK-P2-059c.md`, `database/migrations/0016_p2_059c_visit_party.sql`, `services/cloud-api/src/services/authorizationProtocolService.ts` (`assertVisitFamilyMatch`, `recordDelegateVisitParty`), `services/cloud-api/src/auth/roles.ts`, `services/cloud-api/src/db/seed.ts`, specs 03, 05, 07, 08, 09, 18.
 
@@ -26,7 +26,7 @@ Why A: it uses the trust boundary the system already relies on (in-person staff,
 
 - **May confirm (write):** `pickup_staff` and `enhanced_verifier` at the visit's school. This is the same set as `QR_VALIDATE_ROLES`. Spec 18: pickup staff confirm handoff and enhanced verifiers do driver verification, so they're the people physically at the checkpoint.
 - **May not write:** `rcc_operator` (remote; spec 07 RCC "inspects arrival" but can't see the person; read only), `classroom_staff`, `school_admin`, `exception_operator`, `guardian`, delegate, `device_adapter`, display. These get 403 `ROLE_DENIED`. A user holding several roles (for example Oak RCC, who also has `pickup_staff`) confirms only through the pickup_staff role. The actor's role is recorded.
-- **How staff verify the person:** the school's existing in-person practice (the guardian roster shown to the checkpoint). This proposal defines no new identity method. See open question Q1.
+- **How staff verify the person:** the school's existing in-person practice (the guardian roster shown to the checkpoint). This proposal defines no new identity method. See open question P2-076-Q1.
 - **Proposed route (not added to OpenAPI):** `POST /v1/visits/{visitId}/guardian-arrival` with body `{ studentId, guardianUserId }` and `X-School-Id`. The server stamps actor and time; additional properties are rejected. No `expectedVersion`; `visit_party (visit_id, student_id)` uniqueness makes it idempotent.
 
 ### 3.2 Parent-reported vs confirmed checkpoint arrival
@@ -129,7 +129,7 @@ Oakridge Elementary (synthetic), Enhanced Security, today's Chicago session. See
 
 ## 7. Open questions
 
-- **Q1 Identity method:** what in-person check does staff perform before confirming (roster name, photo, ID)? This proposal assumes the school's existing practice and defines none.
+- **P2-076-Q1 Identity method:** what in-person check does staff perform before confirming (roster name, photo, ID)? This proposal assumes the school's existing practice and defines none.
 - **Q2 Restriction semantics:** which `guardian_student_relationship.permissions` value means "may pick up", and does any non-null `restriction_ref` block arrival recording, or only specific ones?
 - **Q3 QR overwrite:** should `POST /qr-presentations/validate` stop overwriting an existing guardian row (return `VISIT_PARTY_CONFLICT`), to match this proposal? That would change existing behavior and needs approval.
 - **Q4 Correction:** if staff confirm the wrong guardian, who may clear the row (for example school_admin with a reason)? Not proposed here; until decided, the visit stays as recorded.

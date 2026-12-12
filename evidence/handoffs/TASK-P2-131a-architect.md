@@ -35,13 +35,13 @@
 | `held` | no disposition actions (server refuses 409 `INVALID_TRANSITION`) | unchanged | `held` |
 | Visit `exited`, batch `clearing`/`closed` | — | RCC controls for rcc_operator: Exit visit, Begin clearing, Close batch; SessionClosePanel reconciliation flow | — |
 
-Rules: apps show the server outcome only; never infer collected/released from a disposition; no undo control (Q2); no RCC write control for dispositions (Q1); METHOD_MISMATCH shown as "Method differs from today's plan — change the plan first" (wording theirs). `broadStatus`/`parentStatus` meanings unchanged (item 7); `otherMethod` is additive. Labels above are suggestions.
+Rules: apps show the server outcome only; never infer collected/released from a disposition; no undo control (Q2); no RCC write control for dispositions (P2-131-Q1); METHOD_MISMATCH shown as "Method differs from today's plan — change the plan first" (wording theirs). `broadStatus`/`parentStatus` meanings unchanged (item 7); `otherMethod` is additive. Labels above are suggestions.
 
 ## 3. Open questions (asked of Chandra via Coordinator — not answered here)
 
 | ID | Question | Fail-closed default in the contract | Depends on it |
 |---|---|---|---|
-| **Q1** | May `school_admin` and/or `rcc_operator` also record absent/bus/walker from RCC? | `classroom_staff` only; others 403 `ROLE_DENIED` | role gates of mark-absent / dismiss-other-method; access-matrix rows; RCC write controls (none) |
+| **P2-131-Q1** | May `school_admin` and/or `rcc_operator` also record absent/bus/walker from RCC? | `classroom_staff` only; others 403 `ROLE_DENIED` | role gates of mark-absent / dismiss-other-method; access-matrix rows; RCC write controls (none) |
 | **Q2** | Who, if anyone, may correct a wrong disposition? | No correction route; terminal; reopen does not revert | no undo path anywhere |
 | **Q3** | Method differs from the live plan, or there is no plan? | 409 `METHOD_MISMATCH` (pending); use the existing plan-change workflow | dismiss-other-method plan check |
 
@@ -100,7 +100,7 @@ SEC-013 / SEC-012 evidence that cited Today `accessGranted: false` remains valid
 
 ## 7. P2-131a3 follow-up (reconciliation gaps; Thu 2026-12-03, 7:33 PM CST onward)
 
-Authority: Coordinator task 7:32 PM CT, based on RCC P2-131r (merged main `9d47b32c`); within t529u (visit-exit and batch-close as needed to reconcile the session) **as reported by Coordinator**. Branch `task/P2-131a3-reconciliation-gaps` from main `9d47b32c` (main had not moved, clean). Contracts / docs / handoff only; Q1, Q2, Q3 unchanged and fail-closed. 5432 untouched. Full reasoning: `docs/architecture/P2-131a3_RECONCILIATION_GAPS.md`; ADR-014 "P2-131a3 notes" (R5–R8).
+Authority: Coordinator task 7:32 PM CT, based on RCC P2-131r (merged main `9d47b32c`); within t529u (visit-exit and batch-close as needed to reconcile the session) **as reported by Coordinator**. Branch `task/P2-131a3-reconciliation-gaps` from main `9d47b32c` (main had not moved, clean). Contracts / docs / handoff only; P2-131-Q1, Q2, Q3 unchanged and fail-closed. 5432 untouched. Full reasoning: `docs/architecture/P2-131a3_RECONCILIATION_GAPS.md`; ADR-014 "P2-131a3 notes" (R5–R8).
 
 ### 7.1 Rulings
 
@@ -138,7 +138,7 @@ None required for keys. Constraint: do not add keys to `visitService.toDto` or `
 - **Q-VC1** May staff cancel a visit whose students are still `expected` because the pickup was abandoned? Default: no (only `all_students_non_car` / `false_detection`).
 - **Q-VC2** A `pickup_resolved` visit in a `held` batch, or a batch mixing cancelled and live visits, has no terminal path. Default: session stays unclosable; `details` names it.
 - **Q-LBL1** Student label on dismissal rows (Q-ID1/Q-ID2 undecided). Default: none; RCC keeps its client synthetic label.
-- Unchanged: Q1, Q2, Q3, SEC-004, RG-016, PRD-009.1 (Not met / OPEN), audit retention, custody, offline policy, QR bypass, delegate-without-QR, edge parity.
+- Unchanged: P2-131-Q1, Q2, Q3, SEC-004, RG-016, PRD-009.1 (Not met / OPEN), audit retention, custody, offline policy, QR bypass, delegate-without-QR, edge parity.
 
 ### 7.6 Not verified
 
@@ -164,11 +164,11 @@ Cited: OpenAPI `/dismissals/{dismissalId}/dismiss-other-method` **Check order** 
 
 `all_students_non_car` then covers a queued visit whose bound students are all absent or dismissed_other_method (queued is a cancel source; no always-blockers apply). Sibling case: the visit continues for the still-expected student; the absent student stays blocked by `STUDENT_UNAVAILABLE` on reserve, both commits, handoff and confirm-physical (decision 15), including after close, even with `visit_id` still set. Exit and batch close never change a dismissal and never release the absent student. Cancel of that visit is refused with `student_not_non_car` while the sibling is expected. Un-absent is Q2 (the revert route), not a silent unbind.
 
-## 9. Q1 / Q2 / Q3 approved and Security `6638d10b` (7:47 PM CST)
+## 9. P2-131-Q1 / Q2 / Q3 approved and Security `6638d10b` (7:47 PM CST)
 
 Authority: Chandra, 2026-12-03 7:47 PM CT, as reported by Coordinator (t529s2288). Security ACCEPT-with-conditions of `296ffa27` at `6638d10b` (`evidence/handoffs/TASK-P2-131-security-cancel-discard-review.md`).
 
-Q1: `school_admin` may record absent/bus/walker, school-scoped, required closed `reasonCode` (`parent_contacted_school`, `school_record`, `classroom_report`, `other_documented`). `classroom_staff` stays assigned-only; `reasonCode` optional (as-built `1902b424` does not require it). `rcc_operator` stays denied. Audit: `actorRole` + `staffReasonCode`.
+P2-131-Q1: `school_admin` may record absent/bus/walker, school-scoped, required closed `reasonCode` (`parent_contacted_school`, `school_record`, `classroom_report`, `other_documented`). `classroom_staff` stays assigned-only; `reasonCode` optional (as-built `1902b424` does not require it). `rcc_operator` stays denied. Audit: `actorRole` + `staffReasonCode`.
 
 Q2: `POST /dismissals/{id}/revert`, `school_admin` only, `absent`/`dismissed_other_method` → `expected`, required `recorded_in_error`|`plan_changed`. History kept. 409 `INVALID_STATE` + blockers (not `ALREADY_CONSUMED`) if any release exists on the school date. Binding kept only if the visit is still in `detected`..`loading`; unbound if `pickup_resolved`/`exited`/`cancelled` (must not revive a cancelled visit). Never grants pickup authority.
 
@@ -181,7 +181,7 @@ Security conditions addressed in the contract: 4.1 close/roster driven by `stude
 Full answers: `docs/architecture/P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md` §12. OPEN questions for Chandra (via Coordinator), with fail-closed defaults:
 
 - **Q-A1 (= Q-VC2).** Sanctioned terminal path for a `pickup_resolved` visit in a `held` batch, a batch mixing cancelled and live visits, or a visit with a held student? Default: none; session stays unclosable; `details` names it; no force-close.
-- **Q-A2 / Q-C4.** Close-blocking rows for students later deactivated, withdrawn, or (historically) unstaffed? Default: no override and no auto-exclude; the row stays and blocks close until a disposition is recorded. (After Q1, `school_admin` can record even without an assigned classroom.)
+- **Q-A2 / Q-C4.** Close-blocking rows for students later deactivated, withdrawn, or (historically) unstaffed? Default: no override and no auto-exclude; the row stays and blocks close until a disposition is recorded. (After P2-131-Q1, `school_admin` can record even without an assigned classroom.)
 - **Q-A3.** Should driver-verification, QR validate, presentation mint/renew, and guardian-arrival also return 409 `STUDENT_UNAVAILABLE`? Default (written as contract): **yes**; nothing written; no override.
 - **Q-A4** is technical unless Chandra wants auto-invalidation: leave a pre-existing commit in place (unusable); revert is refused while that release exists.
 
@@ -189,9 +189,9 @@ Technical (not sent to Chandra): Q-A5 CHECK `other_method IS NULL OR visit_id IS
 
 ### 10.1 Backend P2-131c delta list (against `p2-131-disposition-policy.ts` at `1902b424`)
 
-File: `services/cloud-api/src/policy/p2-131-disposition-policy.ts` (Backend tip `1902b424`, read-only). Today: `DISPOSITION_RECORD_ROLES = ['classroom_staff']`; comments still say Q1/Q2/Q3 OPEN; `DISPOSITION_AUDIT_REASONS` are action constants; `assertLivePlanMatchesMethod` / source states stay.
+File: `services/cloud-api/src/policy/p2-131-disposition-policy.ts` (Backend tip `1902b424`, read-only). Today: `DISPOSITION_RECORD_ROLES = ['classroom_staff']`; comments still say P2-131-Q1/Q2/Q3 OPEN; `DISPOSITION_AUDIT_REASONS` are action constants; `assertLivePlanMatchesMethod` / source states stay.
 
-1. **Policy file.** Update the file header: Q1/Q2/Q3 are approved (Chandra, 2026-12-03 7:47 PM CT, as reported by Coordinator (t529s2288)). Set `DISPOSITION_RECORD_ROLES = ['classroom_staff', 'school_admin']`. Add `DISPOSITION_REVERT_ROLES = ['school_admin']`. Add `DISPOSITION_STAFF_REASON_CODES = ['parent_contacted_school', 'school_record', 'classroom_report', 'other_documented']` and `DISPOSITION_REVERT_REASON_CODES = ['recorded_in_error', 'plan_changed']`. Keep `METHOD_MISMATCH_*` and `DISPOSITION_SOURCE_STATES` as they are. Add helpers: `reasonCode` required when `actor.role === 'school_admin'` on record routes (422 `VALIDATION` if missing or not in the enum); optional for `classroom_staff` (if present, must be in the enum). Do not require a reason in the schema sense for classroom (existing `{expectedVersion}` bodies stay valid).
+1. **Policy file.** Update the file header: P2-131-Q1/Q2/Q3 are approved (Chandra, 2026-12-03 7:47 PM CT, as reported by Coordinator (t529s2288)). Set `DISPOSITION_RECORD_ROLES = ['classroom_staff', 'school_admin']`. Add `DISPOSITION_REVERT_ROLES = ['school_admin']`. Add `DISPOSITION_STAFF_REASON_CODES = ['parent_contacted_school', 'school_record', 'classroom_report', 'other_documented']` and `DISPOSITION_REVERT_REASON_CODES = ['recorded_in_error', 'plan_changed']`. Keep `METHOD_MISMATCH_*` and `DISPOSITION_SOURCE_STATES` as they are. Add helpers: `reasonCode` required when `actor.role === 'school_admin'` on record routes (422 `VALIDATION` if missing or not in the enum); optional for `classroom_staff` (if present, must be in the enum). Do not require a reason in the schema sense for classroom (existing `{expectedVersion}` bodies stay valid).
 2. **`dismissalService.ts` record paths.** `requireRole(DISPOSITION_RECORD_ROLES)`. Call `assertAssignedClassroomForStaging` only for `classroom_staff` (skip for `school_admin`). Accept `reasonCode` in the body allowlist (`Set(['expectedVersion'])` + `reasonCode`; dismiss-other also `method`). **Do not change check precedence** (ruling 1: state then plan, already correct in `assertDispositionPreconditions`). **Do not clear `visit_id` on mark-absent** (ruling 2; the UPDATE already leaves it). Audit `actorRole` from the actor; set `afterState.staffReasonCode` when provided; action `reason` stays `marked_absent` / `dismissed_bus` / `dismissed_walker`. Outbox: `actorRole` enum, optional `staffReasonCode`.
 3. **`POST /v1/dismissals/:dismissalId/revert`.** New `revertDismissalDisposition`. Role `school_admin` only. Body `{expectedVersion, reasonCode}`. Check order exactly as OpenAPI. *(Visit binding, source states, and the "any release" blocker list in this bullet are **superseded by §11** / Q-A13–Q-A15. Do not keep a live visit binding on a successful revert.)* Domain command `revert_disposition`. Clear `other_method` (NULL). Do **not** invalidate reservations or commits (Q-A4). Audit + outbox `dismissal.disposition_reverted` per `audit-events.p2-131a4.json`. Idempotency as the other disposition writes. Never grants pickup authority.
 4. **Cancel `student_not_expected` (Security 4.2 / Q-A10b).** For `false_detection`, if any bound student is not still `expected`, 409 `INVALID_STATE` with `student_not_expected` (and any other applicable blockers). Refuse the whole cancel. Write nothing. No partial unbind. Mixed case (one expected + one absent) is a refusal.
@@ -256,7 +256,7 @@ Adopted: `POST /dismissals/{dismissalId}/revert` in OpenAPI, served as `POST /v1
 | ID | Verdict | Notes |
 |---|---|---|
 | Route | Adopted | `POST /v1/dismissals/{dismissalId}/revert` = Security placeholder. |
-| **Q-A12** | Same schema | One `MarkAbsentRequest` / `DismissOtherMethodRequest`. Same closed `reasonCode` enum. Required for `school_admin` (service 422). Optional for `classroom_staff`. Not two body types. Technical confirmation of Q1. |
+| **Q-A12** | Same schema | One `MarkAbsentRequest` / `DismissOtherMethodRequest`. Same closed `reasonCode` enum. Required for `school_admin` (service 422). Optional for `classroom_staff`. Not two body types. Technical confirmation of P2-131-Q1. |
 | **Q-A13** | Refuse 409 while a live visit is bound | Blocker `visit_binding_live`. Cancel (or exited) first. Successful revert always clears `visit_id` to NULL. A revert never re-binds. Overrides the P2-131a4 keep-live-binding effect. |
 | **Q-A14** | Refuse | `held`, retained, and `handed_over` → 409 `INVALID_TRANSITION`. Sources: `absent`, or `dismissed_other_method` with `other_method` in {bus, walker}. Security's default. |
 | **Q-A15** | Fail-closed default; **OPEN** for Chandra | Any reservation, commit, handover or QR-validate row for that student and school date, whatever its status (including expired, invalidated, consumed). Default ships. Chandra may narrow it. |
@@ -297,7 +297,7 @@ No new grants and no new deny rows. The `school_admin` / `revert_disposition` no
 
 ### OPEN remaining after this wave
 
-Q4 / PRD-009.1, Q-VC1, Q-VC2 / Q-A1, Q-LBL1, Q-A2/Q-C4, Q-A3, **Q-A15** (default ships; Chandra may narrow "any release"), **Q-C10** (pending; Q2 unchanged). Untouched: audit retention, custody, offline, old Q1/Q2/Q4, QR bypass, delegate-without-QR, SEC-004, RG-016, edge parity (Q-A9).
+Q4 / PRD-009.1, Q-VC1, Q-VC2 / Q-A1, Q-LBL1, Q-A2/Q-C4, Q-A3, **Q-A15** (default ships; Chandra may narrow "any release"), **Q-C10** (pending; Q2 unchanged). Untouched: audit retention, custody, offline, old P2-076-Q1/Q2/Q4, QR bypass, delegate-without-QR, SEC-004, RG-016, edge parity (Q-A9).
 
 ## 12. P2-131a5 — held batch: no discard, no member-visit cancel (Thu 2026-12-03, 8:19 PM CST)
 
@@ -341,7 +341,7 @@ Matrix notes only (no new grants or denials) in the separate matrix commit. Secu
 
 ### OPEN remaining after this wave
 
-Q4 / PRD-009.1, Q-VC1, **Q-VC2 / Q-A1** (still OPEN; this wave only tightens the fail-closed default), Q-LBL1, Q-A2/Q-C4, Q-A3, Q-A15, Q-C10. Untouched: audit retention, custody, offline, old Q1/Q2/Q4, QR bypass, delegate-without-QR, SEC-004, RG-016, edge parity (Q-A9).
+Q4 / PRD-009.1, Q-VC1, **Q-VC2 / Q-A1** (still OPEN; this wave only tightens the fail-closed default), Q-LBL1, Q-A2/Q-C4, Q-A3, Q-A15, Q-C10. Untouched: audit retention, custody, offline, old P2-076-Q1/Q2/Q4, QR bypass, delegate-without-QR, SEC-004, RG-016, edge parity (Q-A9).
 
 ## 13. P2-131a6 — NF-33 terminal visit must not authorize (Thu 2026-12-03, 9:28 PM CST)
 
@@ -382,7 +382,7 @@ Exact guard changes:
 
 ### OPEN remaining after this wave
 
-Q4 / PRD-009.1, Q-VC1, Q-VC2 / Q-A1, Q-LBL1, Q-A2/Q-C4, Q-A3, **Q-A15** (unchanged breadth; `visit_party_on_cancelled_visit` is additive), Q-C10. Untouched: audit retention, custody, offline, old Q1/Q2/Q4, QR bypass, delegate-without-QR, SEC-004, RG-016, edge parity (Q-A9).
+Q4 / PRD-009.1, Q-VC1, Q-VC2 / Q-A1, Q-LBL1, Q-A2/Q-C4, Q-A3, **Q-A15** (unchanged breadth; `visit_party_on_cancelled_visit` is additive), Q-C10. Untouched: audit retention, custody, offline, old P2-076-Q1/Q2/Q4, QR bypass, delegate-without-QR, SEC-004, RG-016, edge parity (Q-A9).
 
 ## 14. P2-131a7 — QA P2-131q a6 regressions (official3 133/1/5/4, canonical 109/12) (Sat 2026-12-12, 12:10 AM CST)
 
@@ -524,7 +524,7 @@ This list is wider than NF-30 and overlaps the P2-113 backlog (contract-wide can
 1. Standard mode, `authorizeHandoff` and `confirmPhysicalHandoff`, each × `cancelled`, `exited`, `pickup_resolved`: 409 `INVALID_TRANSITION`, zero writes (no dismissal change, audit, outbox or idempotency record). Include the NF-33 window: Standard cancel (`all_students_non_car`) or exit, Q2 revert, stage to `ready_for_pickup`, then handoff on the terminal visit. Cells that cannot be reached through product routes are declared not-run with the reason, as for the Enhanced matrix; use fixtures only where QA already does.
 2. Enhanced cells for the same two routes stay as they are (regression).
 3. Check order in Standard: terminal visit beats `STUDENT_UNAVAILABLE` and `NOT_ASSOCIATED`; not-found / scope still wins.
-4. NF-30: revert, mark-absent, dismiss-other-method with an upper- or mixed-case `dismissalId` on pg and PGlite: same status as lower-case; `idempotency_record.target` lower-case; lower then upper with the same key and body replays (one record, one audit row). sql.js: upper-case id stays 404.
+4. NF-30: revert, mark-absent, dismiss-other-method with an upper- or mixed-case `dismissalId` on pg and PGlite: same status as lower-case; `idempotency_record.target` lower-case; lower then upper with the same key and body replays (one record, one audit row). **P2-131a9 correction:** the same on sql.js: an upper- or mixed-case id gets the same status as the lower-case id (200 for a successful write), with a lower-case target. Parity across sql.js, PGlite and pg.
 5. The uncovered routes in 15.3 are not QA failures of this wave; report them as inventory only.
 
 ### 15.6 Files (this branch)
@@ -538,3 +538,36 @@ This list is wider than NF-30 and overlaps the P2-113 backlog (contract-wide can
 ### OPEN remaining after this wave
 
 No new product-policy question. Unchanged: Q4 / PRD-009.1, Q-VC1, Q-VC2 / Q-A1, Q-LBL1, Q-A2/Q-C4, Q-A3, Q-A15, Q-C10. P2-113 (contract-wide canonical ids) stays backlog.
+
+## 16. P2-131a9 — NF-30 sql.js parity, question-label relabel, Parent reverted-keeps-plan fixture (Sat 2026-12-12, from 1:12 AM CST)
+
+**Authority:** Coordinator, 1:12 AM CT. Branch `task/P2-131a9-nf30-sqljs-q1-relabel` from main `7908990b`; not merged; not pushed. Times are America/Chicago (CST).
+
+### 16.1 NF-30 on sql.js: parity confirmed; section 15.5.4 corrected
+
+Handoff section 15.4.2 stands: canonicalize a uuid-shaped `dismissalId` at entry, the same rule as the c3 routes, in every driver.
+
+**Verification (run here, read-only, sql.js and PGlite):** Backend tests `services/cloud-api/test/p2-131c3-nf33-nf30-nf31.test.ts` and `p2-131c4-terminal-all-modes-nf30.test.ts`: 42/42 pass. The c3 NF-30 test sends UPPER-case ids to exit, begin-clearing, close, cancel and discard and asserts 200, a lower-case replay with the same key, canonical audit/outbox ids and lower-case targets, on sql.js too. So the c3 routes **do** behave the same on sql.js: a cased id is accepted like the lower-case id. The c4 test asserts the same for mark-absent, dismiss-other-method and revert (fresh cased write 200, lower-case target).
+
+The old section 15.5.4 sentence saying sql.js keeps 404 for an upper-case id was wrong for the canonicalize-at-entry rule (it described the pre-fix behaviour). Corrected to: same status as the lower-case id on sql.js, PGlite and pg, lower-case target. The same wrong clause in the three OpenAPI disposition descriptions ("sql.js still does not find an upper-case id: existing 404") is corrected. The design doc had no such statement. No Backend delta.
+
+### 16.2 Question-label relabel (labels only; no approval status changed)
+
+- **P2-076-Q1**: the old P2-076 in-person ID-check question (ADR-012, `DECISIONS.md` open row), still UNAPPROVED.
+- **P2-131-Q1**: the Dec 3 disposition question (may `school_admin` / `rcc_operator` record dispositions), approved by Chandra 2026-12-03 7:47 PM CT as reported by Coordinator.
+
+Relabelled in `docs/architecture` (DECISIONS, design doc, P2-131a3, ARCHITECTURE_STATUS, P2-120d, P2-120g, ENHANCED_GUARDIAN_RESERVE_COMMIT_PROPOSAL, RG016_GUARDIAN_ARRIVAL_PROPOSAL, RG016_SESSION_CLOSE_AND_RESOLUTIONS), this handoff, and OpenAPI. The phrase "old" followed by the bare label became "old P2-076-Q1". Q2/Q3/Q4 labels are unchanged. Delivery files (`docs/delivery/decisions/2026-11-07-batch-1-17.md`, `docs/delivery/OPEN_DECISIONS.md`, `docs/delivery/tasks.csv`) are in a separate commit and are Coordinator files. Not edited (other owners): `docs/acceptance/P2-131q-PLAN.md`, `docs/security/*`.
+
+### 16.3 Parent fixture: reverted bus/walker child keeps its plan
+
+Compared `packages/contracts/fixtures/responses/parent-today-child.reverted-expected.response.json` (`pickupMethod: null`, `permissions: ["view"]`) with Parent's live fixtures `apps/parent-web/test/fixtures/parent-today-child.{bus,walker}-reverted-keeps-plan.live.json` (read only). As built, `getParentToday` sets `pickupMethod` from `pickup_plan.method` for the date and `permissions` from the guardian relationship; revert writes only the dismissal (`state = expected`, `other_method` and `visit_id` cleared). So a reverted bus/walker child keeps `pickupMethod` bus/walker, and its permissions are whatever the relationship had before, unchanged by the revert.
+
+**Ruling:** keep the official `reverted-expected` fixture as the **no-plan** reverted child (`pickupMethod: null` is valid when the child has no `pickup_plan` for the date), because Parent's own test asserts `pickupMethod: 'none'` on it (`apps/parent-web/test/dispositionRevertFixtures.test.ts:95`). Promote the two live cases into `packages/contracts/fixtures/responses/` as `parent-today-child.bus-reverted-keeps-plan.response.json` and `...walker-reverted-keeps-plan.response.json`, with the synthetic ids and name of the official fixture set (`44444444-...4431`, "Synthetic Student").
+
+**Permissions:** `ParentTodayChild.permissions` is an unconstrained string array; the contract defines no vocabulary. As built and seeded, an unrestricted active relationship carries `view_today`, `request_plan_change`, `create_delegation` (a restricted one `view_today`); `"view"` is not a value the server emits. The promoted fixtures use the seeded unrestricted set, which is what the live captures show, and permissions are relationship data, not a revert effect. Not a policy question, so nothing OPEN. The legacy official fixtures (`["view"]`) are left as they are; aligning their placeholder is a separate, optional clean-up.
+
+### 16.4 Deltas
+
+- Backend: none.
+- Parent (optional): may switch to the two promoted fixtures; the legacy fixture stays valid.
+- QA: NF-30 cells on sql.js expect parity with pg/PGlite (same status as lower-case), not 404. Backend c4 noted QA's revert NF-30 cells fail on a stale `expectedVersion` (fixture reads the version before mark-absent); that is QA's fixture fix.
