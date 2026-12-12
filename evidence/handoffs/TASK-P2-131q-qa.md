@@ -75,3 +75,10 @@ Branch `task/P2-131q-qa-a9`, QA commit `88709778`. Evidence: `evidence/test-runs
 `1a69e114` contains `d9ec4c6e`. contracts **320/0** confirmed.
 sql.js NF-30 cells encoded with a9 parity oracle; run in a separate explicit sql.js pass (`CLOUD_DB_DRIVER=sqljs`, refuses unset/pg): **3/0/0/0**. pg pass **101/0/14/25** exit 0. Closed-port failed loud. canonical **123/0/0/0**. official3 **138/0/5/0**. No failures.
 Q1 labels relabelled (labels only) in docs/acceptance/P2-131q-PLAN.md and cases.ts.
+
+## a10 fold-in — 2026-12-12 (CST), target main `8aecbb9c` (contains `1a69e114` and `72a78f52`)
+
+Branch `task/P2-131q-qa-a9`, QA tip `e206d661`. Evidence: `evidence/test-runs/2026-12-12-P2-131q-a9/a10/SUMMARY-a10.md`.
+Standard and Enhanced confirmPhysicalHandoff-cancelled made runnable per §17.5 (:617-619); old not-run reasons kept as history, marked superseded by a10 §17. Window confirm-physical stays not-run (:621). Delegation cancelled cell not added (no reservation exists on a cancelled visit).
+pg pass **101/2/14/23** exit 1: both failures are the a10 cells, 409 STUDENT_UNAVAILABLE with zero writes — expected-fail: awaiting Backend c5. Closed-port failed loud. sql.js pass **3/0/0/0**. contracts **321/0**. canonical **123/0/0/0**. official3 **138/0/5/0**.
+RCC c4 review (read-only): `a10/rcc-review/RCC-C4-REVIEW.md`.

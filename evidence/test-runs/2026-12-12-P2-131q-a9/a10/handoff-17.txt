@@ -1,0 +1,57 @@
+## 17. P2-131a10 — confirm-physical on a cancelled visit: terminal check keys on the bound visit (Sat 2026-12-12, from 1:19 AM CST)
+
+**Authority:** Coordinator, 1:19 AM CT, ruling option (b). Source: Teacher `task/P2-131t3-teacher-c4-rerun` at `5bcbb253`, live on `d9ec4c6e` (read only). Branch `task/P2-131a10-confirm-physical-terminal-order` from `task/P2-131a9-nf30-sqljs-q1-relabel` (`e64f4d18`); not merged; not pushed. Contracts, design doc and this handoff only. Times are America/Chicago (CST).
+
+### 17.1 Finding and where the check sits (read-only, `dismissalService.ts` at `e64f4d18`; `services/` identical to `d9ec4c6e`)
+
+Teacher saw confirm-physical-handoff on a **cancelled** visit return 409 `STUDENT_UNAVAILABLE`, not `INVALID_TRANSITION`, in Standard (probe) and Enhanced (a6 suite). Confirmed in code:
+
+- `confirmPhysicalHandoff` (:721): after `getDismissalScoped`, the early guard (:731-733) is `if (row.release_commit_id && String(row.release_commit_id) === body.releaseCommitId && row.visit_id) await refuseTerminalVisitInScope(...)`. It is **keyed on the commit match**.
+- A cancelled visit never has a commit (cancel is refused while a commit or reservation is live), and cancel keeps `visit_id` on a bound row that is not `expected` (`visitService` cancel unbinds only `expected` rows, and only for `false_detection`). So the guard is skipped and `assertStudentAvailable` (:734) answers first when the student is `absent` / `dismissed_other_method` on the school date. If the student were available, the next refusal would be `RELEASE_COMMIT_MISMATCH` (:735-739).
+- The in-transaction guard (:787) does key on `vid = inTx.visit_id` alone, but it runs inside `applyTransition`, after both of those checks. It cannot fix the early order.
+- QA's not-run reason (`tests/acceptance/p2-131q/a8.ts` :129-130) expected `RELEASE_COMMIT_MISMATCH`; the live answer for an absent student is `STUDENT_UNAVAILABLE`. Both are wrong under the ruling; both are zero-write.
+
+### 17.2 Ruling (Coordinator option (b))
+
+INV-TERMINAL-VISIT-NO-AUTH (a6) and the section 15 / a8 precedence put the terminal refusal before `STUDENT_UNAVAILABLE` and `NOT_ASSOCIATED`. On `confirmPhysicalHandoff` the terminal check keys on **the visit the row is bound to** (`student_dismissal.visit_id`), and on any visit the request names. The request names no visit (`ConfirmPhysicalHandoffRequest` is `expectedVersion` + `releaseCommitId`), so the bound visit is the only key. If that visit is `cancelled`, `exited` or `pickup_resolved`: **409 `INVALID_TRANSITION`** (`Visit is <state>`), **zero writes**, in **Standard and Enhanced**, **before** any availability, commit-match, disassociation or association check, whether or not `releaseCommitId` matches and whether or not the row has a commit. If the row is bound to **no visit** (`visit_id` null), or its visit is not found in this school and session, the existing order stands unchanged (silent guard, as `refuseTerminalVisitInScope` already behaves).
+
+### 17.3 Exact Backend delta (do not implement here)
+
+File `services/cloud-api/src/services/dismissalService.ts`, function `confirmPhysicalHandoff`:
+
+1. **Early guard (:731-733).** Replace
+   `if (row.release_commit_id && String(row.release_commit_id) === body.releaseCommitId && row.visit_id) { await refuseTerminalVisitInScope(db, actor.schoolId, String(row.visit_id), { sessionId: String(row.session_id) }); }`
+   with
+   `if (row.visit_id) { await refuseTerminalVisitInScope(db, actor.schoolId, String(row.visit_id), { sessionId: String(row.session_id) }); }`
+   Keep it directly after `getDismissalScoped` and before `assertStudentAvailable` (:734). Update the comment at :729-730 ("the commit matches and its visit ...") to say the bound visit.
+2. **Order after the change:** dismissal not-found / scope (and route role gate, idempotent replay) → **terminal bound visit → 409 `INVALID_TRANSITION`** → `STUDENT_UNAVAILABLE` → `RELEASE_COMMIT_MISMATCH` → `VISIT_DISASSOCIATED` → transition / `VERSION_CONFLICT` → in tx: `VISIT_DISASSOCIATED`, lock, terminal re-check (:787, already keyed on `visit_id`, unchanged), `STUDENT_UNAVAILABLE`, `ALREADY_CONSUMED`, `AUTHORIZATION_INVALID`, compare-and-swap.
+3. **Error:** 409 `INVALID_TRANSITION`, message `Visit is <state>` (`cancelled` / `exited` / `pickup_resolved`), the same `ErrorBody` as the other NF-33 routes. Nothing written: no dismissal change, audit, outbox or idempotency record.
+4. **In-tx guard (:787):** no change.
+5. **No other route.** Sibling review (read-only): `authorizeHandoff` keys on the body `visitId` (:610); `confirmGuardianArrival` and `guardianTakeover` go through `assertArrivalContext` on the path visit (`guardianArrivalService.ts` :269); `recordDriverVerification` (`verificationService.ts` :62), `validateQrPresentation` (`authorizationProtocolService.ts` :506) and `reserveVisitRelease` (:1202) key on the path/body visit; `commitReservation` keys on the reservation's visit (:1371). `reserveDelegationRelease` (:696-700) and `commitDelegationConsumption` (:926) gate the early guard on the delegation matching the student / reservation; that keeps their not-found / mismatch precedence and is not commit keying. **No sibling has commit-only keying.**
+
+### 17.4 Tests Backend should add (sql.js, PGlite, pg)
+
+1. **Standard, cancelled, product routes:** visit with the student bound, mark-absent, cancel `all_students_non_car`; confirm-physical with any `releaseCommitId` → 409 `INVALID_TRANSITION` `Visit is cancelled`, zero writes (dismissal state/version, audit, outbox, idempotency). Same with dismiss-other-method (bus/walker) instead of mark-absent.
+2. **Enhanced, cancelled, same product-route sequence** → 409 `INVALID_TRANSITION`, zero writes.
+3. **Commit mismatch on a cancelled bound row:** a fixture row bound to the cancelled visit with a null or non-matching `release_commit_id`, student not absent → 409 `INVALID_TRANSITION`, not `RELEASE_COMMIT_MISMATCH`.
+4. **Exited / pickup_resolved** with the row bound and no matching commit (fixture if needed) → 409 `INVALID_TRANSITION`. Existing matching-commit cells stay green.
+5. **Unbound row** (`visit_id` null) whose student is absent → existing 409 `STUDENT_UNAVAILABLE`; unbound and available with a non-matching commit → existing 409 `RELEASE_COMMIT_MISMATCH`.
+6. **Precedence unchanged:** unknown dismissal → 404; live visit with matching commit on a ready row → 200 (regression); a disassociated visit that is not terminal keeps its existing `VISIT_DISASSOCIATED`.
+
+### 17.5 QA delta (tests are QA-owned; not edited here)
+
+Now runnable through product routes, expected **409 `INVALID_TRANSITION`** (`Visit is cancelled`), zero writes:
+- `Q131q-15.5.1-std-confirmPhysicalHandoff-cancelled` (Standard; mark-absent or dismiss-other-method, cancel `all_students_non_car`, confirm-physical with any `releaseCommitId`).
+- `Q131q-13.2.1-confirmPhysicalHandoff-cancelled` (Enhanced; same sequence).
+
+Stays **not-run**: `Q131q-15.5.1-std-window-confirmPhysicalHandoff`. After cancel → Q2 revert the row is unbound (`visit_id` null) and a later visit rebinds it, so the bound visit is never the cancelled one; confirm-physical names no visit. Its existing order applies (unchanged).
+
+Teacher cells (Teacher-owned): the updated cancelled confirm-physical assertion in `integration-terminal-visit-p2131a6.test.ts` and `integration-terminal-visit-c4-standard-probe.test.ts` should pass once the delta lands.
+
+### 17.6 Files (this branch)
+
+`packages/contracts/openapi/openapi.yaml` (handoff shared NF-33 paragraph and `confirmPhysicalHandoff` 409 description: bound-visit key, order), `packages/contracts/scripts/validate-schemas.mjs` (block "P2-131a10"), design doc section 15 table row and new section 17, this section. Existing `confirm-physical-handoff.terminal-visit*.error.json` fixtures are unchanged (same code and message).
+
+### OPEN remaining after this wave
+
+No new product-policy question. Unchanged: Q4 / PRD-009.1, Q-VC1, Q-VC2 / Q-A1, Q-LBL1, Q-A2/Q-C4, Q-A3, Q-A15, Q-C10.

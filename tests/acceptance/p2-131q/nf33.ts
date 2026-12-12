@@ -342,9 +342,11 @@ function unreachableReason(op: AuthOp, state: TerminalState): string | undefined
   if (op === 'commitReservation') {
     return 'not reachable via product routes: a live reservation blocks cancel (release_reservation_live); no product expire path is used here';
   }
-  if (op === 'confirmPhysicalHandoff') {
-    return 'not reachable via product routes: confirm-physical-handoff needs a releaseCommitId, and a live commit blocks cancel (release_committed); cancel is not a source from pickup_resolved';
-  }
+  // History (kept): before a10 confirmPhysicalHandoff-cancelled was not-run — 'not reachable via product routes:
+  // confirm-physical-handoff needs a releaseCommitId, and a live commit blocks cancel (release_committed); cancel is
+  // not a source from pickup_resolved'. Superseded by a10 §17 (handoff TASK-P2-131a-architect.md §17.2 :590,
+  // §17.5 :617, :619): mark-absent, cancel all_students_non_car, confirm-physical with any releaseCommitId ->
+  // 409 INVALID_TRANSITION, zero writes. Runnable since a10; expected to fail until Backend c5 lands (§17.3).
   return undefined;
 }
 
@@ -388,7 +390,8 @@ async function fire(h: Harness, op: AuthOp, ctx: TerminalCtx) {
         h,
         `/v1/dismissals/${ctx.dismissalId}/confirm-physical-handoff`,
         RCC,
-        { expectedVersion: ctx.dismissalVersion, releaseCommitId: ctx.releaseCommitId },
+        // cancelled bound row has no commit: "any releaseCommitId" (a10 §17.5 :618-619) -> a fresh synthetic uuid.
+        { expectedVersion: ctx.dismissalVersion, releaseCommitId: ctx.releaseCommitId ?? (ctx.state === 'cancelled' ? randomUUID() : undefined) },
         idem,
       );
   }
@@ -407,7 +410,7 @@ async function runMatrixCell(h: Harness, op: AuthOp, state: TerminalState): Prom
   if (op === 'commitReservation' && !ctx.reservationId) {
     return { id, outcome: 'not-run', reason: 'not reachable via product routes: no reservationId on this terminal fixture' };
   }
-  if (op === 'confirmPhysicalHandoff' && !ctx.releaseCommitId) {
+  if (op === 'confirmPhysicalHandoff' && !ctx.releaseCommitId && !(state === 'cancelled' && ctx.dismissalId)) {
     return { id, outcome: 'not-run', reason: 'not reachable via product routes: no releaseCommitId on this terminal fixture' };
   }
   const before = await snapWrites(h);
@@ -417,7 +420,10 @@ async function runMatrixCell(h: Harness, op: AuthOp, state: TerminalState): Prom
   const body = String(r.body);
   const is409IT = r.statusCode === 409 && /INVALID_TRANSITION/.test(body);
   const is200WrongScope = r.statusCode === 200 && /WRONG_SCOPE/.test(body);
-  const notes = `setup=[${ctx.setupNotes.join('; ')}] got=${cm(r)} writes=${changed.join(',') || 'none'}`;
+  const notes = `setup=[${ctx.setupNotes.join('; ')}] got=${cm(r)} writes=${changed.join(',') || 'none'}${op === 'confirmPhysicalHandoff' && state === 'cancelled' ? ' message=' + (() => { try { return String(r.json().message); } catch { return '?'; } })() : ''}`;
+  if (op === 'confirmPhysicalHandoff' && state === 'cancelled' && is409IT && !/Visit is cancelled/.test(body)) {
+    return { id, outcome: 'failed', detail: `409 INVALID_TRANSITION but message is not "Visit is cancelled" (a10 §17.2 :590). ${notes}` };
+  }
   if (op === 'validateQrPresentation' && is200WrongScope) {
     return { id, outcome: 'failed', detail: `QR validate returned 200 WRONG_SCOPE; contract requires 409 INVALID_TRANSITION. ${notes}` };
   }
