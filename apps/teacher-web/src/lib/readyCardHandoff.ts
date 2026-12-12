@@ -11,7 +11,7 @@
  *   Step 2 is enabled only from server state (release_authorized + releaseCommitId), never
  *   from local state, so it also recovers after a reload. Neither step ever calls the other.
  */
-import { formatGuardianPickupRefusal } from './guardianPickup';
+import { formatGuardianPickupRefusal, NOTHING_RECORDED, VISIT_NOT_ACTIVE_COPY } from './guardianPickup';
 import { handoffBlockedByActiveHold } from './pickupHoldVisibility';
 import type { DismissalDto, OperatingMode } from './types';
 
@@ -21,6 +21,22 @@ export interface PendingRecord {
   dismissalId: string;
   startedAt: string;
   status: 'pending';
+}
+
+/**
+ * P2-131a6 / NF-33: error text for a failed STANDARD single-confirm (authorize / physical).
+ * A terminal visit (409 INVALID_TRANSITION) gets the fixed "not verified / nothing recorded"
+ * copy; every other refusal keeps the earlier `CODE: message` text. Never a success state.
+ */
+export function standardHandoffErrorMessage(e: unknown): string {
+  const err = e as { status?: unknown; code?: unknown; message?: unknown } | null;
+  if (err && typeof err.code === 'string') {
+    if (err.status === 409 && err.code === 'INVALID_TRANSITION') {
+      return `${VISIT_NOT_ACTIVE_COPY} ${NOTHING_RECORDED}`;
+    }
+    return `${err.code}: ${String(err.message ?? '')}`;
+  }
+  return e instanceof Error ? e.message : 'Handoff failed';
 }
 
 /** Injected so the page uses the real API and tests use fakes. */

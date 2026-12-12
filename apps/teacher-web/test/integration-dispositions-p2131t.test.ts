@@ -135,10 +135,11 @@ describe('P2-131t live: classroom dispositions (requires Backend P2-131b)', () =
     }
   });
 
-  it('wrong role: pickup_staff/rcc_operator and school_admin → 403 ROLE_DENIED, nothing recorded', async () => {
+  it('wrong role: rcc_operator → 403 ROLE_DENIED; school_admin without reasonCode → 422 VALIDATION (Q1/Q-A12: admin may record, reasonCode required); nothing recorded', async () => {
     const d = await rowFor(S, SYNTHETIC_IDS.studentBob);
     await refused(markDismissalAbsent(rcc, d, newIdempotencyKey('it131-rcc')), 403, ['ROLE_DENIED'], 'rcc mark-absent');
-    await refused(dismissOtherMethod(admin, d, 'bus', newIdempotencyKey('it131-adm')), 403, ['ROLE_DENIED'], 'admin bus');
+    // P2-131a4: school_admin is no longer role-denied (RCC-side recording, approved Q1); without the required reasonCode it is refused 422.
+    await refused(dismissOtherMethod(admin, d, 'bus', newIdempotencyKey('it131-adm')), 422, ['VALIDATION'], 'admin bus without reasonCode');
     await unchanged(S, d, 'wrong role');
   });
 

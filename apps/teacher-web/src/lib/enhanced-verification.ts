@@ -5,7 +5,7 @@
  * Vehicle match ≠ driver identity.
  */
 
-import { GUARDIAN_PICKUP_NOT_MEMBER, NOTHING_RECORDED } from './guardianPickup';
+import { GUARDIAN_PICKUP_NOT_MEMBER, NOTHING_RECORDED, VISIT_NOT_ACTIVE_COPY } from './guardianPickup';
 
 /** P2-093c: CROSS_SCHOOL_DENIED = not a member of the selected school (X-School-Id). */
 export const CROSS_SCHOOL_DENIED_NOT_MEMBER_COPY = `${GUARDIAN_PICKUP_NOT_MEMBER} ${NOTHING_RECORDED}`;
@@ -142,6 +142,9 @@ export function formatEnhancedDenial(code: string, message?: string): string {
       // P2-112t: neutral copy (since P2-111 also covers "pass student not on this visit").
       // P2-112t2: fixed copy only; the server message is never appended.
       return WRONG_SCOPE_COPY;
+    case 'INVALID_TRANSITION':
+      // P2-131a6 / NF-33: terminal visit (cancelled/exited/pickup_resolved) → 409, was 200 WRONG_SCOPE for QR validate.
+      return `${VISIT_NOT_ACTIVE_COPY} ${NOTHING_RECORDED}`;
     case 'CROSS_SCHOOL_DENIED':
       // P2-093c: X-School-Id membership check (same N1 copy as guardianPickup); another school's records are a 404.
       return CROSS_SCHOOL_DENIED_NOT_MEMBER_COPY;

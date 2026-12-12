@@ -296,6 +296,16 @@ export const GUARDIAN_PICKUP_NOT_MEMBER =
  * Network errors are an unknown outcome — never claimed as nothing recorded.
  * Server message text is not echoed (no restriction detail can leak).
  */
+/**
+ * P2-131a6 / NF-33 (INV-TERMINAL-VISIT-NO-AUTH): a visit that is cancelled, exited or
+ * pickup_resolved can never authorize anything. The server answers 409 INVALID_TRANSITION
+ * (QR validate included — it used to be 200 WRONG_SCOPE) and writes nothing. Fixed copy only;
+ * the server message ("Visit is cancelled") is never appended. No success state, no
+ * "verified" wording, and no suggestion that anything was authorized.
+ */
+export const VISIT_NOT_ACTIVE_COPY =
+  'Not verified — this visit is no longer active (cancelled, exited or already resolved), or the record is not in a state that allows this step. Refresh the board.';
+
 export function formatGuardianPickupRefusal(status: number, code: string): string {
   if (status === 0 || code === 'NETWORK_ERROR') {
     return 'Unknown outcome — network error. Retrying this step reuses the same Idempotency-Key, so it cannot record twice.';
@@ -325,7 +335,10 @@ export function formatGuardianPickupRefusal(status: number, code: string): strin
     NOT_ASSOCIATED: 'Student is not associated with this visit.',
     VERSION_CONFLICT: 'Version conflict — refresh and retry.',
     STALE_VERSION: 'Version conflict — refresh and retry.',
-    INVALID_TRANSITION: 'Not allowed from the current state — refresh.',
+    INVALID_TRANSITION: VISIT_NOT_ACTIVE_COPY,
+    // P2-131a: absent / bus / walker today blocks every pickup step.
+    STUDENT_UNAVAILABLE:
+      'Student unavailable — recorded absent, bus or walker today, so no car pickup can be recorded.',
     RELEASE_COMMIT_MISMATCH: 'Release commit does not match the authorized release — refresh.',
     IDEMPOTENCY_KEY_REUSE: 'Request key reused with a different body — refresh and retry.',
   };

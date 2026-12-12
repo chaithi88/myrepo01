@@ -55,6 +55,7 @@ import {
   runEnhancedAuthorize,
   runEnhancedPhysical,
   runStandardReadyCardHandoff,
+  standardHandoffErrorMessage,
   type HandoffDeps,
 } from '@/lib/readyCardHandoff';
 import {
@@ -189,12 +190,7 @@ export default function PickupPage() {
       setConfirmFor(null);
       if (mode === 'ENHANCED_SECURITY') setEnhancedPhysicalDone(true);
     } catch (e) {
-      const msg =
-        e instanceof ApiClientError
-          ? `${e.code}: ${e.message}`
-          : e instanceof Error
-            ? e.message
-            : 'Handoff failed';
+      const msg = standardHandoffErrorMessage(e);
       setCardErrors((m) => ({ ...m, [dismissal.dismissalId]: msg }));
       await refresh();
     } finally {
