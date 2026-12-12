@@ -105,7 +105,7 @@ Staff names, reason text, `reasonCode` / `staffReasonCode`, `actorRole`, and rev
 
 ## Contract gaps outside Parent paths (flagged, not changed)
 1. Official reverted fixture has `pickupMethod: null` (Alice-shaped, no plan). A child who had a bus/walker plan and is then reverted would keep that plan on the server; there is no official "reverted, plan still bus/walker" ParentTodayChild fixture.
-2. Q-C10 is still pending (no visible "reverted-from" mark, and Parent does not add one).
+2. ~~Q-C10 is still pending~~ — Q-C10 closed as skipped (Coordinator, follow-up 5, 2026-12-12); Q2 stays as approved. Parent shows no "reverted-from" mark.
 3. Backend Avery Synthetic guardian (`211b90bc`) is not merged; live recheck of revert is deferred until Coordinator pings.
 4. Still no parent-mobile work this wave (contract does not require it).
 
@@ -141,5 +141,45 @@ Suites on code commit f4f035b9 (12:42 AM CT): parent-web 135/135, parent-mobile 
 
 Gaps outside Parent paths (flagged, not changed):
 1. Architect: promote the two `*-reverted-keeps-plan.live.json` fixtures into `packages/contracts/fixtures/responses/` (the official `reverted-expected` fixture has `pickupMethod: null` and `permissions: ["view"]`, unlike live `view_today`, `request_plan_change`, `create_delegation`).
-2. Q-C10 is still pending (no visible "reverted-from" mark; Parent adds none).
+2. ~~Q-C10 is still pending~~ — Q-C10 closed as skipped (Coordinator, follow-up 5, 2026-12-12); Q2 stays as approved. Parent shows no "reverted-from" mark.
 3. `ajv` and `js-yaml` are not declared in parent-web package.json; the test uses the hoisted root copies (same as the contracts validator). Coordinator may want an explicit devDependency.
+
+---
+
+## Addendum — follow-up 5: c4 rerun on main d9ec4c6e (Sat 2026-12-12, 1:17–1:20 AM CT)
+Branch `task/P2-131p5-c4-rerun`, local only, NOT merged, NOT pushed. Evidence: `evidence/test-runs/2026-12-12-p2-131p-c4-rerun/`.
+**Q-C10 is closed as skipped** (Coordinator, follow-up 5); Q2 stays as approved. Earlier "Q-C10 still pending" lines above are struck through.
+
+**Dependencies:** `apps/parent-web/package.json` devDependencies now declare `ajv: ^8.20.0` and `js-yaml: ^4.3.2` (the versions hoisted at the root; no workspace package declared either before).
+Root `package-lock.json`: +2 lines, 0 removed, only inside the `apps/parent-web` devDependencies entry. No package versions, `node_modules/ajv` / `node_modules/js-yaml` entries or other workspaces changed. `npm ci` passes; `ajv` and `js-yaml` resolve from `apps/parent-web`.
+
+**Live rerun** (throwaway pg :55498, cloud-api :4201, parent-web :3204 Avery Synthetic and :3205 Avery Quinn). Same outcome as follow-up 4:
+
+| Step | Alice (no plan) | Bob (bus plan) | Riley (walker plan) | Jordan (car, ready_for_pickup) |
+|---|---|---|---|---|
+| Baseline Today | Expected, no badge, Self-report + Plan change | same, "Method: Bus" | same, "Method: Walker" | "Pickup in progress / Ready for pickup", both buttons |
+| Record | Teacher absent 200 | Teacher bus 200 | school_admin walker + reasonCode 200 | Teacher absent 409 INVALID_TRANSITION (state ready_for_pickup) |
+| UI after record | Absent badge, Self-report hidden | Bus badge, Self-report hidden | Walker badge, Self-report hidden | unchanged |
+| Car visit while recorded | 409 STUDENT_UNAVAILABLE | 409 | 409 | n/a |
+| school_admin Q2 revert | 200 -> expected | 200 | 200 | revert 409 INVALID_TRANSITION (not a disposition) |
+| UI after revert | no badge, Expected, both buttons back, "Method: No method" | no badge, Expected, "Method: Bus", both back | no badge, Expected, "Method: Walker", both back | unchanged |
+| Car visit after revert | 201 queued | 201 | 201 | n/a |
+
+- Both guardian tokens: 403 ROLE_DENIED on mark-absent, dismiss-other-method and revert. Teacher and RCC: 403 on revert. Denied attempts wrote nothing.
+- Leaks: none in parent/today JSON or the DOM (staff ids, reason codes, revert/actor text).
+- Page load: 0 non-GET requests on all 6 loads; 0 page errors.
+- The six live-shaped fixture payloads from follow-up 4 are identical to this rerun's live output.
+- No Parent defect found; no Parent code change.
+
+**c4 409 INVALID_TRANSITION observed** (observation only, Backend untouched; `c4-terminal-probe.*`):
+- On today's Enhanced session, Jordan's seeded visit is `queued`, so handoff by RCC stopped at 403 DRIVER_VERIFICATION_REQUIRED (Jordan stayed ready_for_pickup) and no terminal-visit case arose there.
+- Standard session (future date 2026-12-14), Jordan car visit: mark-absent, cancel visit (`all_students_non_car`), Q2 revert to expected, mark-absent again, then RCC handoff on the cancelled visit -> **409 INVALID_TRANSITION "Visit is cancelled"** (c4). Jordan stayed `absent`, visit stayed `cancelled`.
+- Same sequence in an Enhanced session (2026-12-15) -> same 409 INVALID_TRANSITION "Visit is cancelled".
+- confirm-physical-handoff with a non-matching random releaseCommitId -> 409 STUDENT_UNAVAILABLE (commit mismatch is checked first; the terminal guard applies only when the commit matches). Not exercised with a real commit.
+- Other 409 INVALID_TRANSITION seen: Teacher absent on Jordan (ready_for_pickup), admin revert on Jordan, double revert on Bob. These are state-machine refusals, not c4.
+
+Suites on code commit cc9b5463 (1:19 AM CT): parent-web 135/135, parent-mobile 20/20, delegate-web 53/53; tsc 0 errors for all three.
+
+Gaps outside Parent paths:
+1. Architect: promote the Parent-owned `*-reverted-keeps-plan.live.json` fixtures into `packages/contracts` (still open from follow-up 4).
+2. Terminal-visit confirm-physical-handoff refusal with a matching commit was not exercised live (Backend/QA c4 evidence covers it).

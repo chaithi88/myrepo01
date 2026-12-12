@@ -135,7 +135,7 @@ Versions were selected at bootstrap against currently installed Node v20; NestJS
 | Effect | The row satisfies **only** the family-match (c1) input. Enhanced reserve/commit and physical-handoff preconditions are otherwise unchanged. |
 | Non-goals | Arrival grants no pickup authority, confirms no handoff, clears/bypasses no hold, authorizes no exit, marks nobody collected, grants no role. No parent write (parent self-report never writes `visit_party`). No QR bypass for delegates (deferred). No GPS, geofence, hardware, bay or per-student auth expansion. Standard/Enhanced only; Standard unchanged. Synthetic data only. |
 | Security | No new trust boundary: same in-person staff roles as QR validate. School scope and synthetic bearer (SEC-003) unchanged. |
-| Open | Q1 in-person ID check practice; Q2 restriction values; Q3 **closed by Chandra decision 1 / P2-120a** (refuse 409 VISIT_PARTY_CONFLICT; no overwrite); Q4 who corrects a mistaken confirmation. Event `visit.party_recorded` deferred. Optional additive columns `source`, `actor_role` recommended to Backend. |
+| Open | P2-076-Q1 in-person ID check practice; Q2 restriction values; Q3 **closed by Chandra decision 1 / P2-120a** (refuse 409 VISIT_PARTY_CONFLICT; no overwrite); Q4 who corrects a mistaken confirmation. Event `visit.party_recorded` deferred. Optional additive columns `source`, `actor_role` recommended to Backend. |
 | Evidence | `packages/contracts/openapi/openapi.yaml` (`/visits/{visitId}/guardian-arrival`, `GuardianArrivalRequest`, `GuardianArrivalResponse`); `evidence/handoffs/TASK-P2-076.md`. |
 
 ## ADR-013 — Chandra decision batch 1–17 architecture deltas (local synthetic)
@@ -146,7 +146,7 @@ Versions were selected at bootstrap against currently installed Node v20; NestJS
 | Date | 2026-11-07 |
 | Owner | RG Architect |
 | Reviewers | RG Coordinator; RG Backend (implements required deltas); RG Security (verifies NF-14 and RF-5 use points) |
-| Scope | Local synthetic. Standard and Enhanced only. No GPS, geofence, hardware or QR bypass. Still **UNAPPROVED**: Q1, Q2, Q4, custody policy, QR bypass, delegate-without-QR. Items 3 (AUD-R retention), 7, 8, 9, 13, 17 are out of this ADR's contract work (proposal or ops tracks). |
+| Scope | Local synthetic. Standard and Enhanced only. No GPS, geofence, hardware or QR bypass. Still **UNAPPROVED**: P2-076-Q1, Q2, Q4, custody policy, QR bypass, delegate-without-QR. Items 3 (AUD-R retention), 7, 8, 9, 13, 17 are out of this ADR's contract work (proposal or ops tracks). |
 | Problem | OPEN rows (Q3, C1, RF-5, PF-2, Standard confirm split, rcc_operator Hold/Retain, reopen reasons, NF-14, Q5, session policy, O2 takeover) blocked contract closure and safe Backend work. |
 | Decision | Record the accepted deltas below. Each OpenAPI note marks **(a) as-built documentation** or **(b) NEW required behavior** (contract ahead of implementation). Exact codes, statuses and check order are in `packages/contracts/openapi/openapi.yaml` and `evidence/handoffs/TASK-P2-120a.md`. |
 
@@ -230,7 +230,7 @@ Pass types **P1–P8** and enforcement points **E1–E18** are inventoried in `d
 
 ### Non-goals / still open
 
-- Q1, Q2, Q4, custody (D08), QR bypass, delegate-without-QR.
+- P2-076-Q1, Q2, Q4, custody (D08), QR bypass, delegate-without-QR.
 - AUD-R retention duration/access/delete (item 3) — proposal track P2-122a; do not purge.
 - RG-016 next-wave bus/walker/absent/visit-exit/batch/indoor (item 9) — proposal track P2-121a.
 - parentStatus label (7), edge parity (8), demo token cleanup (13), worktree cleanup (17).
@@ -245,7 +245,7 @@ Pass types **P1–P8** and enforcement points **E1–E18** are inventoried in `d
 | Date | 2026-12-03 |
 | Owner | RG Architect |
 | Reviewers | RG Coordinator; RG Backend (P2-131b/c implement); RG Security (P2-131s); RG QA (P2-131q) |
-| Scope | Local synthetic. Standard and Enhanced only. No GPS, geofence, hardware or QR bypass. Out: bus routing, transport logistics, vehicle identification, new custody authority, displays, native, website, SMS, identity, analytics, publishing, cloud, pilot, live hardware. Untouched: audit retention, custody, offline policy, old Q1/Q2/Q4, QR bypass, delegate-without-QR; SEC-004 open; edge parity deferred. |
+| Scope | Local synthetic. Standard and Enhanced only. No GPS, geofence, hardware or QR bypass. Out: bus routing, transport logistics, vehicle identification, new custody authority, displays, native, website, SMS, identity, analytics, publishing, cloud, pilot, live hardware. Untouched: audit retention, custody, offline policy, old P2-076-Q1/Q2/Q4, QR bypass, delegate-without-QR; SEC-004 open; edge parity deferred. |
 | Problem | Session close is enforced but not achievable through product APIs: no route writes `absent`, bus/walker, visit `exited`, or batch `clearing`/`closed`; students without a car visit have no dismissal row. |
 | Decision | See `docs/architecture/P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md` and `packages/contracts` (OpenAPI paths, events, `audit/audit-events.p2-131a.json`). Summary below. |
 
@@ -263,7 +263,7 @@ Pass types **P1–P8** and enforcement points **E1–E18** are inventoried in `d
 
 | ID | Question | Fail-closed default |
 |----|----------|---------------------|
-| Q1 | May `school_admin` and/or `rcc_operator` also record dispositions from RCC? | **Approved (Chandra, 2026-12-03 7:47 PM CT, as reported by Coordinator (t529s2288)):** `school_admin` may also record, school-scoped, with a required closed `reasonCode`. `classroom_staff` stays assigned-only; `reasonCode` optional for them. `rcc_operator` stays denied. |
+| P2-131-Q1 | May `school_admin` and/or `rcc_operator` also record dispositions from RCC? | **Approved (Chandra, 2026-12-03 7:47 PM CT, as reported by Coordinator (t529s2288)):** `school_admin` may also record, school-scoped, with a required closed `reasonCode`. `classroom_staff` stays assigned-only; `reasonCode` optional for them. `rcc_operator` stays denied. |
 | Q2 | Who, if anyone, may correct a wrong disposition? | **Approved (same authority):** `school_admin` may revert absent/bus/walker to `expected` via `POST /dismissals/{id}/revert` (closed reason, history kept, refused if any release exists on the school date). Never grants pickup authority; never revives a cancelled visit. |
 | Q3 | Method differs from the live plan, or no plan? | **Approved (same authority):** 409 `METHOD_MISMATCH`; use the existing plan-change workflow. |
 
@@ -287,7 +287,7 @@ Also for Coordinator to route (R4): whether the classroom record counts as the a
 
 | # | Ruling |
 |---|--------|
-| R9 | **Q1 approved, Q2 approved, Q3 approved** as in the table above. Closed enums only; no free text. |
+| R9 | **P2-131-Q1 approved, Q2 approved, Q3 approved** as in the table above. Closed enums only; no free text. |
 | R10 | **Check precedence (ruling 1):** `INVALID_TRANSITION` before `METHOD_MISMATCH` was already the contract and matches Backend `1902b424`. No Backend change. |
 | R11 | **mark-absent keeps `visitId` (ruling 2).** Intended; `all_students_non_car` depends on the binding; sibling visits continue; absent student stays blocked by `STUDENT_UNAVAILABLE` on reserve/commit/handoff/confirm. Exit/batch must not release them. No Backend change for the binding. |
 | R12 | Security `6638d10b`: close/roster driven by `student_dismissal` (not leftover `visit_student` / `Visit.studentIds`); `student_not_expected` refuses a whole `false_detection` cancel (no partial unbind); discard re-checks membership in-transaction. |

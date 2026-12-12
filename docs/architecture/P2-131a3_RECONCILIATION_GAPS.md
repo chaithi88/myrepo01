@@ -4,7 +4,7 @@
 |---|---|
 | Owner | RG Architect |
 | Authority | Chandra **t529u** (Thu 2026-12-03 6:49 PM CT), **as reported by Coordinator** (covers visit-exit and batch-close as needed to reconcile the session). Task from Coordinator Thu 2026-12-03 7:32 PM CT, based on RCC **P2-131r** (merged main `9d47b32c`). |
-| Scope | Contracts and docs only. Additive. Local synthetic. No push, no `github` remote, 5432 demo DB untouched. Q1, Q2, Q3 (P2-131a) stay OPEN with their fail-closed defaults. |
+| Scope | Contracts and docs only. Additive. Local synthetic. No push, no `github` remote, 5432 demo DB untouched. P2-131-Q1, Q2, Q3 (P2-131a) stay OPEN with their fail-closed defaults. |
 | Evidence read | `evidence/handoffs/TASK-P2-131r-rcc.md`; cloud-api `snapshotService`, `visitService`, `batchService`, `sessionService`, `dismissalService`; domain `vehicleVisit.ts`, `batch.ts`; `database/schema.sql`; `docs/delivery/OPEN_DECISIONS.md`; CHANDRA_DECISIONS files; recorded snapshots under `evidence/test-runs`. |
 
 ## 1. Problem (RCC P2-131r)

@@ -3792,6 +3792,78 @@ for (const [fixtureName, payloadSchemaName] of Object.entries(fixtureMap)) {
   });
 }
 
+// P2-131a9: NF-30 sql.js parity wording, Q1 relabel, Parent reverted-keeps-plan fixtures.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const dir = join(root, 'fixtures', 'responses');
+  const repo = join(root, '..', '..');
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-131a9 ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-131a9 ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  const sch = (n) => { const v = ajv.getSchema(`rideguard-openapi#/components/schemas/${n}`); if (!v) throw new Error(`schema ${n} not registered`); return v; };
+  const fx = (f) => loadJson(join(dir, f));
+
+  run('NF-30 disposition routes: cased id has the same status as lower-case on every driver incl. sql.js', () => {
+    for (const p of ['/dismissals/{dismissalId}/mark-absent', '/dismissals/{dismissalId}/dismiss-other-method', '/dismissals/{dismissalId}/revert']) {
+      const d = flat(doc.paths[p]?.post?.description);
+      if (!d.includes('P2-131a9 correction')) throw new Error(`${p} lacks correction`);
+      if (!d.includes('same status as the lower-case id on every driver, sql.js included')) throw new Error(`${p} lacks parity`);
+      if (d.includes('sql.js still does not find an upper-case id')) throw new Error(`${p} still says sql.js 404`);
+    }
+    const ho = readFileSync(join(repo, 'evidence', 'handoffs', 'TASK-P2-131a-architect.md'), 'utf8');
+    if (ho.includes('sql.js: upper-case id stays 404')) throw new Error('handoff 15.5.4 still says sql.js 404');
+    if (!ho.includes('Parity across sql.js, PGlite and pg')) throw new Error('handoff parity missing');
+  });
+  run('Q1 labels: no ambiguous bare Q1 left in Architect docs, handoff, OpenAPI', () => {
+    const files = ['docs/architecture/DECISIONS.md', 'docs/architecture/P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md', 'docs/architecture/ARCHITECTURE_STATUS.md', 'evidence/handoffs/TASK-P2-131a-architect.md', 'packages/contracts/openapi/openapi.yaml', 'docs/delivery/decisions/2026-11-07-batch-1-17.md'];
+    for (const f of files) {
+      const t = readFileSync(join(repo, f), 'utf8');
+      const m = t.match(/(?<![\w-])Q1(?![0-9A-Za-z_])/g);
+      if (m) throw new Error(`${f} still has ${m.length} bare Q1`);
+    }
+    const adr = readFileSync(join(repo, 'docs/architecture/DECISIONS.md'), 'utf8');
+    if (!adr.includes('P2-076-Q1 in-person ID check practice')) throw new Error('ADR-012 open row');
+    if (!/\| P2-131-Q1 \| May/.test(adr)) throw new Error('ADR-014 Q1 row');
+    if (!adr.includes('**Approved (Chandra, 2026-12-03 7:47 PM CT')) throw new Error('approval status text changed');
+  });
+  run('Parent reverted-keeps-plan fixtures: plan kept, relationship permissions, revert changes only the dismissal', () => {
+    const v = sch('ParentTodayChild');
+    for (const [f, m] of [['parent-today-child.bus-reverted-keeps-plan.response.json', 'bus'], ['parent-today-child.walker-reverted-keeps-plan.response.json', 'walker']]) {
+      const c = fx(f);
+      if (!v(c)) throw new Error(`${f}: ${ajv.errorsText(v.errors)}`);
+      if (c.pickupMethod !== m) throw new Error(`${f} pickupMethod ${c.pickupMethod}`);
+      if (c.dismissalState !== 'expected' || c.broadStatus !== 'expected' || c.otherMethod != null) throw new Error(`${f} not an ordinary expected child`);
+      if (JSON.stringify(c.permissions) !== JSON.stringify(['view_today', 'request_plan_change', 'create_delegation'])) throw new Error(`${f} permissions`);
+      if ('accessGranted' in c) throw new Error(`${f} accessGranted`);
+    }
+    const old = fx('parent-today-child.reverted-expected.response.json');
+    if (!v(old) || old.dismissalState !== 'expected') throw new Error('legacy reverted fixture');
+    return 'bus + walker';
+  });
+}
+
+
+// P2-131a10: confirm-physical terminal check keys on the bound visit, not the commit.
+{
+  const yaml = require('js-yaml');
+  const doc = yaml.load(readFileSync(openapiPath, 'utf8'));
+  const repo = join(root, '..', '..');
+  const run = (name, fn) => { try { const r = fn(); console.log(`PASS P2-131a10 ${name}${r ? `: ${r}` : ''}`); passed += 1; } catch (err) { console.error(`FAIL P2-131a10 ${name}: ${err.message}`); failed += 1; } };
+  const flat = (x) => (x ?? '').replace(/\s+/g, ' ');
+  run('confirm-physical: terminal bound visit refused before STUDENT_UNAVAILABLE / RELEASE_COMMIT_MISMATCH, commit not required', () => {
+    const r409 = doc.paths['/dismissals/{dismissalId}/confirm-physical-handoff']?.post?.responses?.['409'];
+    const d = flat(r409?.description);
+    for (const k of ['P2-131a10', 'keys on the visit the dismissal row is bound to', 'whether or not `releaseCommitId` matches', 'before `STUDENT_UNAVAILABLE`, `RELEASE_COMMIT_MISMATCH`', 'If the row is bound to no visit']) if (!d.includes(k)) throw new Error('409 description lacks: ' + k);
+    const shared = flat(doc.paths['/dismissals/{dismissalId}/handoff']?.post?.description);
+    if (!shared.includes('P2-131a10')) throw new Error('shared NF-33 paragraph lacks P2-131a10 note');
+    const design = readFileSync(join(repo, 'docs/architecture/P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md'), 'utf8');
+    if (!design.includes('## 17. P2-131a10')) throw new Error('design doc lacks section 17');
+    const ho = readFileSync(join(repo, 'evidence/handoffs/TASK-P2-131a-architect.md'), 'utf8');
+    for (const k of ['## 17. P2-131a10', '17.3 Exact Backend delta', '17.5 QA delta', 'if (row.visit_id) { await refuseTerminalVisitInScope']) if (!ho.includes(k)) throw new Error('handoff lacks: ' + k);
+    return 'OpenAPI, design doc, handoff';
+  });
+}
+
 console.log(`---\npassed=${passed} failed=${failed}`);
 
 

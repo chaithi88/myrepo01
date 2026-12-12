@@ -196,7 +196,7 @@ current provisional contract, not a new policy decision by Architect.
   **Q-C refusal audits**. No settings, error, role or deletion change decided here.
 - Invitation revoke: no production transition/route; future design requires its own approval,
   actor and atomic audit event. Direct SQL fixtures do not grant that approval.
-- Q-VH1, Q-RF5-A/B, PF-2 guardian-on-foot, Q1/Q2/Q4, custody, QR bypass and delegate-without-QR
+- Q-VH1, Q-RF5-A/B, PF-2 guardian-on-foot, P2-076-Q1/Q2/Q4, custody, QR bypass and delegate-without-QR
   remain unapproved/open as before. No GPS, geofence or hardware bypass.
 
 ## 7. Verification limits

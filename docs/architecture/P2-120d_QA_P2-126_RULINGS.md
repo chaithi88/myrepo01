@@ -5,7 +5,7 @@
 **Scope:** Rulings / docs only. No Backend, QA, Security, RCC, or Coordinator file edits. No new routes. Invitation-revoke HTTP is a Coordinator board proposal — **not designed here**.
 **Oracle inputs:** QA evidence `/workspace/rideguard-wt-qa-p2126/evidence/test-runs/2026-11-07-P2-126/` (`QUESTIONS.md`, `SUMMARY.md`, `DEPENDENCIES.md`, `RF5-CROSSPRODUCT-GAPS.json`); OpenAPI on this tip; specs under `/workspace/RideGuard_AI_Agent_Build_Package/specs/`; `docs/security/RF-5-inventory.md` @ `ac6fc9a5`; Backend read-only at `a2227ecb`.
 
-Still UNAPPROVED / fail-closed only: Q1, Q2, Q4, custody, QR bypass, delegate-without-QR, **Q-RF5-A/B**, **PF-2 guardian-on-foot**. Do not invent policy.
+Still UNAPPROVED / fail-closed only: P2-076-Q1, Q2, Q4, custody, QR bypass, delegate-without-QR, **Q-RF5-A/B**, **PF-2 guardian-on-foot**. Do not invent policy.
 
 ---
 

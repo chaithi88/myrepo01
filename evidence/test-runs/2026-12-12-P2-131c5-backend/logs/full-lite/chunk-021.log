@@ -1,0 +1,80 @@
+▶ P2-131c3 NF-33 / NF-30 / NF-31 (sqljs)
+  ✔ INV-TERMINAL-VISIT-NO-AUTH: every Enhanced authorization write on a cancelled visit is 409 INVALID_TRANSITION with zero writes (151.238209ms)
+  ✔ INV-TERMINAL-VISIT-NO-AUTH: every Enhanced authorization write on a exited visit is 409 INVALID_TRANSITION with zero writes (156.480289ms)
+  ✔ INV-TERMINAL-VISIT-NO-AUTH: every Enhanced authorization write on a pickup_resolved visit is 409 INVALID_TRANSITION with zero writes (155.035418ms)
+  ✔ role check precedes the terminal-visit check (ROLE_DENIED), and WRONG_SCOPE stays for unknown visits (15.49933ms)
+  ✔ C2W-STALE-PARTY: arrival -> mark-absent -> cancel -> revert is 409 visit_party_on_cancelled_visit; the stale link never authorizes (55.05076ms)
+  ✔ test S kept: revert after cancel with no party is 200 and clears visit_id; the stale visit_student then refuses reserve/verify/QR (57.656625ms)
+  ✔ revert blockers: checkpoint_confirm party on a cancelled visit -> visit_party_on_cancelled_visit only; qr_validate party -> both, in enum order (31.328154ms)
+  ✔ NF-30: UPPER-case path ids on exit, begin-clearing, close, cancel and discard store canonical lower-case ids and target (36.732861ms)
+  ✔ NF-31: batch.closed audit reason batch_closed_exit_confirmed; payload validates against the closed schema (visitIds sorted, no visitCount) (2.017806ms)
+✔ P2-131c3 NF-33 / NF-30 / NF-31 (sqljs) (764.822874ms)
+▶ P2-131c3 NF-33 / NF-30 / NF-31 (pglite)
+  ✔ INV-TERMINAL-VISIT-NO-AUTH: every Enhanced authorization write on a cancelled visit is 409 INVALID_TRANSITION with zero writes (322.735932ms)
+  ✔ INV-TERMINAL-VISIT-NO-AUTH: every Enhanced authorization write on a exited visit is 409 INVALID_TRANSITION with zero writes (460.005802ms)
+  ✔ INV-TERMINAL-VISIT-NO-AUTH: every Enhanced authorization write on a pickup_resolved visit is 409 INVALID_TRANSITION with zero writes (423.890376ms)
+  ✔ role check precedes the terminal-visit check (ROLE_DENIED), and WRONG_SCOPE stays for unknown visits (75.499268ms)
+  ✔ C2W-STALE-PARTY: arrival -> mark-absent -> cancel -> revert is 409 visit_party_on_cancelled_visit; the stale link never authorizes (154.506906ms)
+  ✔ test S kept: revert after cancel with no party is 200 and clears visit_id; the stale visit_student then refuses reserve/verify/QR (134.68195ms)
+  ✔ revert blockers: checkpoint_confirm party on a cancelled visit -> visit_party_on_cancelled_visit only; qr_validate party -> both, in enum order (153.087468ms)
+  ✔ NF-30: UPPER-case path ids on exit, begin-clearing, close, cancel and discard store canonical lower-case ids and target (216.035483ms)
+  ✔ NF-31: batch.closed audit reason batch_closed_exit_confirmed; payload validates against the closed schema (visitIds sorted, no visitCount) (2.6687ms)
+✔ P2-131c3 NF-33 / NF-30 / NF-31 (pglite) (4064.563541ms)
+▶ P2-131c4 Standard terminal handoff + NF-30 disposition ids (sqljs)
+  ✔ Standard cancel->revert window: handoff on the cancelled visit while absent -> 409 INVALID_TRANSITION before STUDENT_UNAVAILABLE, zero writes (44.302108ms)
+  ✔ Standard cancel->revert window: dismissal ready on a later visit, handoff citing the cancelled visit -> 409 INVALID_TRANSITION before NOT_ASSOCIATED, zero writes (27.982514ms)
+  ✔ Standard cancel->revert window: confirm-physical with a fixture commit on the cancelled visit -> 409 INVALID_TRANSITION, zero writes (16.4649ms)
+  ✔ Standard exited: handoff and confirm-physical -> 409 INVALID_TRANSITION, zero writes (36.413368ms)
+  ✔ Standard pickup_resolved: handoff and confirm-physical -> 409 INVALID_TRANSITION, zero writes (29.442948ms)
+  ✔ Standard: not-found still wins over the terminal check (unknown visit -> 404); live Standard handoff still 200 (11.148878ms)
+  ✔ NF-30 mark-absent upper-case id: fresh write stores lower-case target; lower->cased same key replays same response, one record, no duplicate audit (23.467656ms)
+  ✔ NF-30 mark-absent mixed-case id: fresh write stores lower-case target; lower->cased same key replays same response, one record, no duplicate audit (18.323821ms)
+  ✔ NF-30 dismiss-other-method upper-case id: fresh write stores lower-case target; lower->cased same key replays same response, one record, no duplicate audit (16.749475ms)
+  ✔ NF-30 dismiss-other-method mixed-case id: fresh write stores lower-case target; lower->cased same key replays same response, one record, no duplicate audit (17.665886ms)
+  ✔ NF-30 revert upper-case id: fresh write stores lower-case target; lower->cased same key replays same response, one record, no duplicate audit (21.925391ms)
+  ✔ NF-30 revert mixed-case id: fresh write stores lower-case target; lower->cased same key replays same response, one record, no duplicate audit (18.892071ms)
+✔ P2-131c4 Standard terminal handoff + NF-30 disposition ids (sqljs) (417.999471ms)
+▶ P2-131c4 Standard terminal handoff + NF-30 disposition ids (pglite)
+  ✔ Standard cancel->revert window: handoff on the cancelled visit while absent -> 409 INVALID_TRANSITION before STUDENT_UNAVAILABLE, zero writes (120.294417ms)
+  ✔ Standard cancel->revert window: dismissal ready on a later visit, handoff citing the cancelled visit -> 409 INVALID_TRANSITION before NOT_ASSOCIATED, zero writes (128.963968ms)
+  ✔ Standard cancel->revert window: confirm-physical with a fixture commit on the cancelled visit -> 409 INVALID_TRANSITION, zero writes (86.640704ms)
+  ✔ Standard exited: handoff and confirm-physical -> 409 INVALID_TRANSITION, zero writes (167.253155ms)
+  ✔ Standard pickup_resolved: handoff and confirm-physical -> 409 INVALID_TRANSITION, zero writes (151.05285ms)
+  ✔ Standard: not-found still wins over the terminal check (unknown visit -> 404); live Standard handoff still 200 (73.824534ms)
+  ✔ NF-30 mark-absent upper-case id: fresh write stores lower-case target; lower->cased same key replays same response, one record, no duplicate audit (84.281214ms)
+  ✔ NF-30 mark-absent mixed-case id: fresh write stores lower-case target; lower->cased same key replays same response, one record, no duplicate audit (103.345827ms)
+  ✔ NF-30 dismiss-other-method upper-case id: fresh write stores lower-case target; lower->cased same key replays same response, one record, no duplicate audit (95.565624ms)
+  ✔ NF-30 dismiss-other-method mixed-case id: fresh write stores lower-case target; lower->cased same key replays same response, one record, no duplicate audit (88.840671ms)
+  ✔ NF-30 revert upper-case id: fresh write stores lower-case target; lower->cased same key replays same response, one record, no duplicate audit (119.611635ms)
+  ✔ NF-30 revert mixed-case id: fresh write stores lower-case target; lower->cased same key replays same response, one record, no duplicate audit (130.992869ms)
+✔ P2-131c4 Standard terminal handoff + NF-30 disposition ids (pglite) (3307.777964ms)
+▶ P2-131c5 confirm-physical terminal bound visit (sqljs)
+  ✔ STANDARD cancelled via absent: confirm-physical with a random or non-matching releaseCommitId -> 409 INVALID_TRANSITION "Visit is cancelled", zero writes (43.782806ms)
+  ﹣ STANDARD cancelled via bus: confirm-physical with a random or non-matching releaseCommitId -> 409 INVALID_TRANSITION "Visit is cancelled", zero writes (0.207523ms) # SKIP
+  ﹣ STANDARD cancelled via walker: confirm-physical with a random or non-matching releaseCommitId -> 409 INVALID_TRANSITION "Visit is cancelled", zero writes (0.086605ms) # SKIP
+  ✔ ENHANCED_SECURITY cancelled via absent: confirm-physical with a random or non-matching releaseCommitId -> 409 INVALID_TRANSITION "Visit is cancelled", zero writes (22.206501ms)
+  ﹣ ENHANCED_SECURITY cancelled via bus: confirm-physical with a random or non-matching releaseCommitId -> 409 INVALID_TRANSITION "Visit is cancelled", zero writes (0.198298ms) # SKIP
+  ﹣ ENHANCED_SECURITY cancelled via walker: confirm-physical with a random or non-matching releaseCommitId -> 409 INVALID_TRANSITION "Visit is cancelled", zero writes (0.070425ms) # SKIP
+  ✔ §17.4.3 fixture: bound to cancelled visit, student not absent, no commit -> 409 INVALID_TRANSITION, not RELEASE_COMMIT_MISMATCH (20.011438ms)
+  ✔ §17.4.5 unbound row: absent student keeps STUDENT_UNAVAILABLE; available unbound row keeps RELEASE_COMMIT_MISMATCH (12.631012ms)
+  ✔ §17.4.6 unknown dismissal -> 404; live Standard flow: confirm-physical 200, replay 200 (35.70367ms)
+✔ P2-131c5 confirm-physical terminal bound visit (sqljs) (269.896024ms)
+▶ P2-131c5 confirm-physical terminal bound visit (pglite)
+  ✔ STANDARD cancelled via absent: confirm-physical with a random or non-matching releaseCommitId -> 409 INVALID_TRANSITION "Visit is cancelled", zero writes (120.656228ms)
+  ﹣ STANDARD cancelled via bus: confirm-physical with a random or non-matching releaseCommitId -> 409 INVALID_TRANSITION "Visit is cancelled", zero writes (0.183112ms) # SKIP
+  ﹣ STANDARD cancelled via walker: confirm-physical with a random or non-matching releaseCommitId -> 409 INVALID_TRANSITION "Visit is cancelled", zero writes (0.05731ms) # SKIP
+  ✔ ENHANCED_SECURITY cancelled via absent: confirm-physical with a random or non-matching releaseCommitId -> 409 INVALID_TRANSITION "Visit is cancelled", zero writes (103.619814ms)
+  ﹣ ENHANCED_SECURITY cancelled via bus: confirm-physical with a random or non-matching releaseCommitId -> 409 INVALID_TRANSITION "Visit is cancelled", zero writes (0.254195ms) # SKIP
+  ﹣ ENHANCED_SECURITY cancelled via walker: confirm-physical with a random or non-matching releaseCommitId -> 409 INVALID_TRANSITION "Visit is cancelled", zero writes (0.059775ms) # SKIP
+  ✔ §17.4.3 fixture: bound to cancelled visit, student not absent, no commit -> 409 INVALID_TRANSITION, not RELEASE_COMMIT_MISMATCH (77.253817ms)
+  ✔ §17.4.5 unbound row: absent student keeps STUDENT_UNAVAILABLE; available unbound row keeps RELEASE_COMMIT_MISMATCH (55.608298ms)
+  ✔ §17.4.6 unknown dismissal -> 404; live Standard flow: confirm-physical 200, replay 200 (164.661623ms)
+✔ P2-131c5 confirm-physical terminal bound visit (pglite) (2656.950821ms)
+ℹ tests 60
+ℹ suites 6
+ℹ pass 52
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 8
+ℹ todo 0
+ℹ duration_ms 12551.649543

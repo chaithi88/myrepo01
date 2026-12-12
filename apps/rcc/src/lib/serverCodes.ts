@@ -149,6 +149,10 @@ export const NON_CONFLICT_409 = new Set([
   'SESSION_CLOSED',
   'SESSION_NOT_ACTIVE',
   'IDEMPOTENCY_KEY_REUSE',
+  // P2-131a6 / a8 (NF-33, Backend c4): 409 INVALID_TRANSITION on the handoff / confirm-physical-handoff
+  // routes the RCC calls when the visit is terminal (cancelled, exited, pickup_resolved). A refusal of
+  // that one request with zero writes; a refresh does not change it, and nothing is retried.
+  'INVALID_TRANSITION',
 ]);
 
 export function isRefusalNotConflict(status: number, code: string): boolean {
