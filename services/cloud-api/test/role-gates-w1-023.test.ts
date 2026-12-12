@@ -12,6 +12,7 @@ import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import type { FastifyInstance } from 'fastify';
 import { authHeaders } from './helpers/authHeaders.js';
+import { terminalizeSessionDismissals } from './helpers/startProvisionedRows.js';
 
 /** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
 function schoolDateOffset(days: number): string {
@@ -322,6 +323,8 @@ describe('TASK-W1-023 / SEC-001 role gates', () => {
       body: { expectedVersion: 1 },
     });
     assert.equal(start.statusCode, 200, start.body);
+    // P2-131b: start provisions expected rows; this test is the close role gate, not roster completeness.
+    await terminalizeSessionDismissals(db, sessionId);
 
     const classClose = await inject('POST', `/v1/sessions/${sessionId}/close`, {
       actorId: IDS.userOakTeacher,

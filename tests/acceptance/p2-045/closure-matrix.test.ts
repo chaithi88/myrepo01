@@ -50,6 +50,24 @@ async function visitWithStudent(sessionId: string, studentId: string) {
 async function createCase(actor: string, body: Record<string, unknown>) {
   return call('POST', '/v1/exceptions', actor, { severity: 'high', reason: 'P2-045 synthetic case', ...body });
 }
+/**
+ * P2-131a7 handoff §14.6 item 1: settle the provisioned roster (ADR-014 R2) through product routes before the close
+ * under test, so close reaches the step the original oracle targets (HELD_STAFF_REQUIRED / RECONCILIATION_INCOMPLETE /
+ * ACKNOWLEDGEMENT_INCOMPLETE). Every `expected` row not in `keepExpected` is recorded `absent` by classroom_staff
+ * (POST /dismissals/{id}/mark-absent); the version is read from the row itself. No manual DB writes.
+ */
+async function settleExpected(sessionId: string, keepExpected: string[] = []): Promise<number> {
+  const rows = await h.db.all<{ id: string; student_id: string; version: number; state: string }>(
+    `SELECT id, student_id, version, state FROM student_dismissal WHERE session_id = ? ORDER BY id`, [sessionId]);
+  let settled = 0;
+  for (const r of rows) {
+    if (r.state !== 'expected' || keepExpected.includes(r.student_id)) continue;
+    const m = await call('POST', `/v1/dismissals/${r.id}/mark-absent`, IDS.userOakTeacher, { expectedVersion: Number(r.version) });
+    assert.equal(m.status, 200, `settle ${r.student_id}: ${JSON.stringify(m.body)}`);
+    settled += 1;
+  }
+  return settled;
+}
 const RECON = () => randomUUID();
 const ack = (caseId: string) => ({ caseId, reasonForRemainingOpen: 'awaiting_follow_up', nextFollowUp: 'next_school_day' });
 
@@ -84,7 +102,10 @@ describe('1 A2 server enforcement', { concurrency: 1 }, () => {
     const hold = await call('POST', `/v1/dismissals/${dismissalId}/hold`, QA.pickupOnly, { expectedVersion: dismissalVersion, reason: 'synthetic hold' });
     assert.equal(hold.status, 200, JSON.stringify(hold.body));
     assert.equal(hold.body.responsibleStaffId, null);
-    expectCode(await close(), 409, 'HELD_STAFF_REQUIRED', '1', 'close with held student without named staff');
+    // Precedence (§14.1 step 3 before step 4): held without staff + other rows still expected -> DISPOSITION_INCOMPLETE.
+    expectCode(await close(), 409, 'DISPOSITION_INCOMPLETE', '1', 'held without staff while other provisioned rows are still expected');
+    await settleExpected(sessionId);
+    expectCode(await close(), 409, 'HELD_STAFF_REQUIRED', '1', 'close with held student without named staff (other rows settled)');
     const s = await sessionRow(sessionId);
     assert.equal(s?.status, 'active');
     assert.equal(Number(s?.version), version);
@@ -99,6 +120,7 @@ describe('1 A2 server enforcement', { concurrency: 1 }, () => {
     const hold = await call('POST', `/v1/dismissals/${dismissalId}/hold`, QA.pickupOnly, { expectedVersion: dismissalVersion, reason: 'hold', responsibleStaffId: QA.heldStaff });
     assert.equal(hold.status, 200, JSON.stringify(hold.body));
     assert.equal(hold.body.responsibleStaffId, QA.heldStaff);
+    await settleExpected(sessionId);
     for (const id of [RECON(), '00000000-0000-4000-8000-000000000000']) {
       const r = await call('POST', `/v1/sessions/${sessionId}/close`, QA.adminA, { expectedVersion: version, reconciliationReportId: id, unresolvedCaseAcknowledgements: [] });
       expectCode(r, 409, 'RECONCILIATION_INCOMPLETE', '1', `close with queued visit, recon id ${id}`);
@@ -112,6 +134,7 @@ describe('1 A2 server enforcement', { concurrency: 1 }, () => {
     assert.equal(c.status, 201, JSON.stringify(c.body));
     assert.equal(c.body.ownerUserId ?? null, null);
     const close = (acks: unknown[]) => call('POST', `/v1/sessions/${sessionId}/close`, QA.adminA, { expectedVersion: version, reconciliationReportId: RECON(), unresolvedCaseAcknowledgements: acks });
+    await settleExpected(sessionId);
     expectCode(await close([]), 409, 'ACKNOWLEDGEMENT_INCOMPLETE', '1', 'unresolved case, no acknowledgement');
     expectCode(await close([ack(c.body.exceptionId)]), 409, 'ACKNOWLEDGEMENT_INCOMPLETE', '1', 'unresolved case without named owner, with acknowledgement');
     // Client-supplied actor/timestamp on an ack is rejected (RG016:34; additionalProperties false).
@@ -144,13 +167,16 @@ describe('1 A2 server enforcement', { concurrency: 1 }, () => {
   it('1d valid close by school_admin; acknowledgement does not clear hold, resolve, or mark collected (RG016:36, 40)', async () => {
     const { sessionId, version } = await newSession();
     S.sessionId = sessionId;
-    const v = await visitWithStudent(sessionId, IDS.studentAlice);
+    // P2-131a7 §14.6 item 1: hold the provisioned (unbound) row through the product route, so no queued visit is left
+    // unreconciled; the previous fixture created a visit and forced it to exited with a direct UPDATE.
+    const d0 = await h.db.get<{ id: string; version: number }>(`SELECT id, version FROM student_dismissal WHERE session_id = ? AND student_id = ?`, [sessionId, IDS.studentAlice]);
+    assert.ok(d0, 'Alice provisioned row missing');
+    const v = { dismissalId: String(d0!.id), dismissalVersion: Number(d0!.version), visitId: '' };
     S.dismissalId = v.dismissalId;
     S.visitId = v.visitId;
     const hold = await call('POST', `/v1/dismissals/${v.dismissalId}/hold`, QA.pickupOnly, { expectedVersion: v.dismissalVersion, reason: 'hold', responsibleStaffId: QA.heldStaff });
     assert.equal(hold.status, 200, JSON.stringify(hold.body));
-    // FIXTURE (no cloud-api route moves a visit to exited; exit is observed by edge). Documented in SUMMARY.
-    await h.db.run(`UPDATE vehicle_visit SET state = 'exited' WHERE id = ?`, [v.visitId]);
+    await settleExpected(sessionId);
     const c = await createCase(QA.creator, { sessionId, type: 'stalled_vehicle', ownerUserId: QA.owner });
     assert.equal(c.status, 201, JSON.stringify(c.body));
     S.caseId = c.body.exceptionId;
@@ -251,6 +277,7 @@ describe('1 A2 server enforcement', { concurrency: 1 }, () => {
     }
     expectCode(await call('POST', `/v1/sessions/${sessionId}/close`, QA.adminA, { reconciliationReportId: RECON(), unresolvedCaseAcknowledgements: [] }), 409, 'VERSION_REQUIRED', '3', 'close without expectedVersion');
     expectCode(await call('POST', `/v1/sessions/${sessionId}/close`, QA.adminA, { ...body, expectedVersion: version - 1 }), 409, 'STALE_VERSION', '3', 'close with stale expectedVersion');
+    await settleExpected(sessionId); // §14.6 item 1: roster settled so the reopen checks below get a real 200 close
     const ok = await call('POST', `/v1/sessions/${sessionId}/close`, QA.adminA, body);
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
     const v2 = Number(ok.body.session.version);
@@ -261,6 +288,44 @@ describe('1 A2 server enforcement', { concurrency: 1 }, () => {
     expectCode(await call('POST', `/v1/sessions/${sessionId}/reopen`, QA.adminA, { reason: 'x' }), 409, 'VERSION_REQUIRED', '3', 'reopen without expectedVersion');
     expectCode(await call('POST', `/v1/sessions/${sessionId}/reopen`, QA.adminA, { expectedVersion: v2 - 1, reason: 'Reconciliation found a late correction' }), 409, 'STALE_VERSION', '3', 'reopen with stale expectedVersion');
     assert.equal((await sessionRow(sessionId))?.status, 'closed');
+  });
+  // ---------------------------------------------------------------- P2-131a7 §14.6 item 2 additions
+  it('P2-131a7 DISPOSITION_INCOMPLETE: fresh session, provisioned expected rows, valid ack list -> 409 with remaining list; unchanged', async () => {
+    const { sessionId, version } = await newSession();
+    const before = await sessionRow(sessionId);
+    const expectedRows = await h.db.all<{ student_id: string }>(`SELECT student_id FROM student_dismissal WHERE session_id = ? AND state = 'expected'`, [sessionId]);
+    assert.ok(expectedRows.length >= 1, 'no provisioned expected rows');
+    const r = await call('POST', `/v1/sessions/${sessionId}/close`, QA.adminA, { expectedVersion: version, reconciliationReportId: RECON(), unresolvedCaseAcknowledgements: [] });
+    rec('a7', 'fresh-session DISPOSITION_INCOMPLETE', `409 DISPOSITION_INCOMPLETE; remainingCount ${expectedRows.length}`, { status: r.status, code: r.code, details: r.body?.details });
+    assert.equal(r.status, 409, JSON.stringify(r.body));
+    assert.equal(r.code, 'DISPOSITION_INCOMPLETE', JSON.stringify(r.body));
+    assert.equal(Number(r.body.details?.remainingCount), expectedRows.length, JSON.stringify(r.body.details));
+    const rem = r.body.details?.remainingStudents ?? [];
+    assert.equal(rem.length, expectedRows.length);
+    for (const x of rem) assert.equal(x.state, 'expected', JSON.stringify(x));
+    const after = await sessionRow(sessionId);
+    assert.equal(after?.status, before?.status);
+    assert.equal(Number(after?.version), Number(before?.version));
+    assert.equal(await count(h.db, `SELECT COUNT(*) AS c FROM session_closure_report WHERE session_id = ?`, [sessionId]), 0);
+  });
+
+  it('P2-131a7 precedence: one held row without staff plus one still expected row -> DISPOSITION_INCOMPLETE (not HELD_STAFF_REQUIRED)', async () => {
+    const { sessionId, version } = await newSession();
+    const bob = await h.db.get<{ id: string; version: number }>(`SELECT id, version FROM student_dismissal WHERE session_id = ? AND student_id = ?`, [sessionId, IDS.studentBob]);
+    assert.ok(bob);
+    const hold = await call('POST', `/v1/dismissals/${bob!.id}/hold`, QA.pickupOnly, { expectedVersion: Number(bob!.version), reason: 'unnamed hold' });
+    assert.equal(hold.status, 200, JSON.stringify(hold.body));
+    assert.equal(hold.body.responsibleStaffId ?? null, null);
+    // settle all expected rows except Alice, so exactly one expected row remains
+    await settleExpected(sessionId, [IDS.studentAlice]);
+    const states = await h.db.all<{ student_id: string; state: string }>(`SELECT student_id, state FROM student_dismissal WHERE session_id = ? ORDER BY student_id`, [sessionId]);
+    assert.equal(states.filter((s) => s.state === 'expected').length, 1, JSON.stringify(states));
+    assert.equal(states.filter((s) => s.state === 'held').length, 1, JSON.stringify(states));
+    const r = await call('POST', `/v1/sessions/${sessionId}/close`, QA.adminA, { expectedVersion: version, reconciliationReportId: RECON(), unresolvedCaseAcknowledgements: [] });
+    rec('a7', 'precedence held-unnamed + expected', '409 DISPOSITION_INCOMPLETE', { status: r.status, code: r.code });
+    assert.equal(r.status, 409, JSON.stringify(r.body));
+    assert.equal(r.code, 'DISPOSITION_INCOMPLETE', JSON.stringify(r.body));
+    assert.equal((await sessionRow(sessionId))?.status, 'active');
   });
 });
 

@@ -110,7 +110,7 @@ Architect **P2-000** OpenAPI for parent/guardian/delegation was not merged on th
 | POST | `/v1/invitations/accept` | `guardian` | One-time accept of invite token — does **not** create relationship (SEC-013) |
 | POST | `/v1/invitations/:id/approve` | `school_admin` | Approve → creates relationship; self-approve forbidden |
 | POST | `/v1/invitations/:id/deny` | `school_admin` | Deny open invitation |
-| GET | `/v1/parent/today` | `guardian` | Today for linked + pending-own children only; pending has `accessGranted: false`; `?schoolDate=YYYY-MM-DD` |
+| GET | `/v1/parent/today` | `guardian` | Today for linked + pending-own children only; pending is `relationshipStatus: pending-school-approval`; `?schoolDate=YYYY-MM-DD` |
 
 Auth: signed synthetic Bearer JWT + `X-School-Id` (TASK-P2-018). No cross-family data. P2-004 Enhanced reserve/commit implemented (see below). Not G1 / live-school.
 
@@ -333,6 +333,21 @@ Contract: `docs/architecture/EXCEPTIONS_CONTRACTS.md`. Synthetic signed bearer o
 Resolve does not write signal state and does not accept bay fields. Oak `userOakRcc` stays `rcc_operator` + `pickup_staff` (no seeded `exception_operator`). P2-036b seeds `userOakExceptionCover` (`33333333-3333-4333-8333-3333333333a6`) as `pickup_staff` only, with `membership.version` 1, so RCC can read `GET /v1/me` before a school_admin grant. That seed row does not include `exception_operator`.
 
 Preserved TCP databases skip seed when the tenant already exists. `database/backfill/p2_039_user_oak_exception_cover.sql` inserts that same user and `pickup_staff` membership only if absent (`ON CONFLICT DO NOTHING`). It does not grant `exception_operator` and does not reseed. Run `npm run backfill:oak-exception-cover -w @rideguard/cloud-api` against `CLOUD_DATABASE_URL` (Postgres only; refuses `--force` and `--reset`).
+
+
+## P2-131 dispositions, cancel, discard, and revert
+
+Contract: ADR-014 / P2-131a3 / P2-131a4 / P2-131a4b / P2-131a5. Recording or reverting a disposition never releases a student, clears holds, resolves cases, or grants authority. Local synthetic only.
+
+| Method | Path | Roles | Notes |
+|--------|------|-------|-------|
+| POST | `/v1/visits/:visitId/cancel` | `rcc_operator` | Server-verified `reasonCode` (`all_students_non_car` \| `false_detection`); Idempotency-Key; never a release. `false_detection` unbinds expected dismissals; leftover `visit_student` is historical. A visit in a `held` batch is 409 `INVALID_STATE` / `batch_held` (with `student_held` when a bound student is also held); nothing is written. |
+| POST | `/v1/batches/:batchId/discard` | `rcc_operator` | Close a batch whose member visits are all cancelled (or none), from `forming`\|`locked`\|`staging`\|`loading`\|`release_ready` only. A `held` batch is 409 `INVALID_TRANSITION` (even when every member is cancelled); zero writes. Body `{expectedVersion}` only; no physical exit. Idempotency-Key. Q-A1 stays OPEN: no force-close. |
+| POST | `/v1/dismissals/:dismissalId/mark-absent` | `classroom_staff` (assigned classroom) or `school_admin` (school-scoped, required closed `reasonCode`) | Does not clear `visit_id`. |
+| POST | `/v1/dismissals/:dismissalId/dismiss-other-method` | same as mark-absent | `method` bus\|walker; 409 `METHOD_MISMATCH` when the live plan differs, is missing, or the row is visit-bound. |
+| POST | `/v1/dismissals/:dismissalId/revert` | `school_admin` only | Body `{expectedVersion, reasonCode}` (`recorded_in_error` \| `plan_changed`). Always clears `visit_id` and `other_method`. Refuses a live visit binding and any same-date release. |
+
+Q-A3 fail-closed: driver-verification, QR validate, presentation mint/renew, and guardian-arrival return 409 `STUDENT_UNAVAILABLE` for an absent / bus / walker student and write nothing. The same refusal already applies to reserve, both commits, handoff, confirm-physical, and visit create.
 
 ## Gaps
 

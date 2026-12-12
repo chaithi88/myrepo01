@@ -22,6 +22,8 @@ const UNASSIGNED_STAFF = '33333333-3333-4333-8333-333333333398';
 const STUDENT_ROOM_202 = '44444444-4444-4444-8444-444444444491';
 const STUDENT_NO_ROOM = '44444444-4444-4444-8444-444444444492';
 const STUDENT_ROOM_303 = '44444444-4444-4444-8444-444444444493';
+/** P2-131b: start provisions expected rows for every active Oak student in room-101. */
+const ROOM_101_STUDENTS = [IDS.studentAlice, IDS.studentBob, IDS.studentJordan, IDS.studentRiley];
 
 let db: DbClient;
 let app: FastifyInstance;
@@ -178,8 +180,10 @@ describe('TASK-P2-030a classroom assignment', () => {
     });
     assert.equal(list.statusCode, 200, list.body);
     const dismissals = list.json().dismissals as Array<{ studentId: string; classroomId: string | null }>;
-    assert.deepEqual(dismissals.map((d) => d.studentId), [IDS.studentAlice]);
-    assert.deepEqual(dismissals.map((d) => d.classroomId), ['room-101']);
+    // P2-131b: start-time rows for every active room-101 student, not only the queued Alice row.
+    assert.deepEqual(dismissals.map((d) => d.studentId).sort(), [...ROOM_101_STUDENTS].sort());
+    assert.ok(dismissals.every((d) => d.classroomId === 'room-101'));
+    assert.ok(!dismissals.some((d) => [STUDENT_ROOM_202, STUDENT_NO_ROOM, STUDENT_ROOM_303].includes(d.studentId)));
 
     const snap = await inject('GET', `/v1/sessions/${sessionId}/snapshot`, {
       actorId: IDS.userOakTeacher,
@@ -191,8 +195,8 @@ describe('TASK-P2-030a classroom assignment', () => {
     assert.equal(body.classroomScope.classroomId, 'room-101');
     assert.deepEqual(body.classroomAssignments, [{ classroomId: 'room-101' }]);
     assert.deepEqual(
-      body.dismissals.map((d: { studentId: string }) => d.studentId),
-      [IDS.studentAlice],
+      body.dismissals.map((d: { studentId: string }) => d.studentId).sort(),
+      [...ROOM_101_STUDENTS].sort(),
     );
     const visitStudents = (body.visits as Array<{ studentIds: string[] }>).flatMap((v) => v.studentIds);
     assert.deepEqual(visitStudents, [IDS.studentAlice]);
@@ -248,7 +252,9 @@ describe('TASK-P2-030a classroom assignment', () => {
     const ids101 = (room101.json().dismissals as Array<{ studentId: string; dismissalId: string }>).map(
       (d) => d.studentId,
     );
-    assert.deepEqual(ids101, [IDS.studentAlice]);
+    // P2-131b: room-101 now includes every start-provisioned Oak student in that room.
+    assert.deepEqual(ids101.slice().sort(), [...ROOM_101_STUDENTS].sort());
+    assert.ok(!ids101.includes(STUDENT_ROOM_202));
 
     const room202 = await inject('GET', `/v1/sessions/${sessionId}/snapshot?classroomId=room-202`, {
       actorId: IDS.userOakTeacher,
@@ -360,6 +366,13 @@ describe('TASK-P2-030a classroom assignment', () => {
     const byStudent = Object.fromEntries(rows.map((r) => [r.studentId, r.classroomId]));
     assert.equal(byStudent[IDS.studentAlice], 'room-101');
     assert.equal(byStudent[STUDENT_ROOM_202], 'room-202');
+    assert.equal(byStudent[IDS.studentBob], 'room-101');
+    assert.equal(byStudent[IDS.studentJordan], 'room-101');
+    assert.equal(byStudent[IDS.studentRiley], 'room-101');
+    assert.equal(byStudent[STUDENT_NO_ROOM], null);
+    assert.equal(byStudent[STUDENT_ROOM_303], 'room-303');
+    // P2-131b: start provisions all 4 seed Oak students plus the 3 test-local actives.
+    assert.equal(rows.length, 7);
     const snap = await inject('GET', `/v1/sessions/${sessionId}/snapshot?classroomId=room-202`, {
       actorId: IDS.userOakRcc,
       schoolId: IDS.schoolOak,
@@ -367,6 +380,6 @@ describe('TASK-P2-030a classroom assignment', () => {
     assert.equal(snap.statusCode, 200, snap.body);
     assert.equal(snap.json().classroomScope.mode, 'broader_role');
     assert.equal(snap.json().classroomScope.classroomId, null);
-    assert.equal(snap.json().dismissals.length, 2);
+    assert.equal(snap.json().dismissals.length, 7);
   });
 });

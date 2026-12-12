@@ -112,17 +112,33 @@ after(async () => {
   await h?.close();
 });
 
+/**
+ * P2-131a7 handoff §14.6 item 1: settle the provisioned roster (ADR-014 R2) via product routes: every `expected`
+ * row is recorded `absent` by classroom_staff. Held rows are terminal and untouched. No manual DB writes.
+ */
+async function settleExpected(sessionId: string): Promise<void> {
+  const rows = await h.db.all<{ id: string; version: number; state: string }>(
+    `SELECT id, version, state FROM student_dismissal WHERE session_id = ? ORDER BY id`, [sessionId]);
+  for (const r of rows) {
+    if (r.state !== 'expected') continue;
+    const m = await call('POST', `/v1/dismissals/${r.id}/mark-absent`, IDS.userOakTeacher, { expectedVersion: Number(r.version) });
+    assert.equal(m.status, 200, `settle: ${JSON.stringify(m.body)}`);
+  }
+}
+
 describe('P2-045 Postgres-path cases (hold with named staff; close with named held staff)', { concurrency: 1 }, () => {
   let sessionId = '';
   let version = 0;
   let dismissalId = '';
-  let visitId = '';
 
   it('hold with responsibleStaffId (valid named staff) succeeds, echoes it, and persists', async () => {
     ({ sessionId, version } = await newSession(sessionDateNamed));
-    const v = await visitWithStudent(sessionId, IDS.studentAlice);
+    // P2-131a7 §14.6 item 1: hold the provisioned unbound row (no queued visit), so the later close needs no
+    // direct UPDATE of the visit state. Hold response/persistence oracles unchanged.
+    const d0 = await h.db.get<{ id: string; version: number }>(`SELECT id, version FROM student_dismissal WHERE session_id = ? AND student_id = ?`, [sessionId, IDS.studentAlice]);
+    assert.ok(d0, 'Alice provisioned row missing');
+    const v = { dismissalId: String(d0!.id), version: Number(d0!.version), visitId: '' };
     dismissalId = v.dismissalId;
-    visitId = v.visitId;
     const bad = await call('POST', `/v1/dismissals/${dismissalId}/hold`, QA.pickupOnly, { expectedVersion: v.version, reason: 'hold', responsibleStaffId: IDS.userOakGuardianAvery });
     rec('hold naming a guardian', '422 RESPONSIBLE_STAFF_INVALID (not 5xx)', { status: bad.status, code: bad.code });
     assert.equal(bad.status, 422, JSON.stringify(bad.body));
@@ -142,8 +158,7 @@ describe('P2-045 Postgres-path cases (hold with named staff; close with named he
   });
 
   it('close with a named held student succeeds (valid close), report records the held disposition, staff persists', async () => {
-    // FIXTURE (no cloud-api route exits a visit; edge observes exit) — same as closure-matrix 1d.
-    await h.db.run(`UPDATE vehicle_visit SET state = 'exited' WHERE id = ?`, [visitId]);
+    await settleExpected(sessionId);
     const r = await call('POST', `/v1/sessions/${sessionId}/close`, QA.adminA, {
       expectedVersion: version, reconciliationReportId: randomUUID(), unresolvedCaseAcknowledgements: [],
     });
@@ -169,10 +184,12 @@ describe('P2-045 Postgres-path cases (hold with named staff; close with named he
 
   it('control: close with an unnamed held student is 409 HELD_STAFF_REQUIRED (not 5xx)', async () => {
     const { sessionId: s2, version: v2 } = await newSession(sessionDateUnnamed);
-    const v = await visitWithStudent(s2, IDS.studentBob);
+    const d0 = await h.db.get<{ id: string; version: number }>(`SELECT id, version FROM student_dismissal WHERE session_id = ? AND student_id = ?`, [s2, IDS.studentBob]);
+    assert.ok(d0, 'Bob provisioned row missing');
+    const v = { dismissalId: String(d0!.id), version: Number(d0!.version) };
     const hold = await call('POST', `/v1/dismissals/${v.dismissalId}/hold`, QA.pickupOnly, { expectedVersion: v.version, reason: 'unnamed' });
     assert.equal(hold.status, 200, JSON.stringify(hold.body));
-    await h.db.run(`UPDATE vehicle_visit SET state = 'exited' WHERE id = ?`, [v.visitId]); // FIXTURE as above
+    await settleExpected(s2);
     const r = await call('POST', `/v1/sessions/${s2}/close`, QA.adminA, { expectedVersion: v2, reconciliationReportId: randomUUID(), unresolvedCaseAcknowledgements: [] });
     rec('close with unnamed held', '409 HELD_STAFF_REQUIRED', { status: r.status, code: r.code });
     assert.equal(r.status, 409, JSON.stringify(r.body));

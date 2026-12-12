@@ -19,6 +19,7 @@ import {seedSyntheticFixture, SEED_SCHOOL_DATE} from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
+import { reuseOrInsertDismissal } from './helpers/startProvisionedRows.js';
 
 /** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
 function schoolDateOffset(days: number): string {
@@ -78,13 +79,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
     }
     async function newDismissal(studentId: string = IDS.studentAlice): Promise<string> {
       const sid = await newSession();
-      const id = randomUUID();
-      await db.run(
-        `INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, visit_id, state, version)
-         VALUES (?, ?, ?, ?, ?, NULL, 'ready_for_pickup', 1)`,
-        [id, IDS.tenant, IDS.schoolOak, sid, studentId],
-      );
-      return id;
+      return reuseOrInsertDismissal(db, { sessionId: sid, studentId, state: 'ready_for_pickup' });
     }
     async function stored(id: string) {
       const r = await db.get<Record<string, unknown>>(

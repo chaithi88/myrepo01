@@ -1,0 +1,390 @@
+start 2026-12-12 00:13:55 CST driver=sqljs+pglite (pre-fix repro)
+▶ P2-131c3 NF-33 / NF-30 / NF-31 (sqljs)
+  ✖ INV-TERMINAL-VISIT-NO-AUTH: every Enhanced authorization write on a cancelled visit is 409 INVALID_TRANSITION with zero writes (58.075652ms)
+  ✖ INV-TERMINAL-VISIT-NO-AUTH: every Enhanced authorization write on a exited visit is 409 INVALID_TRANSITION with zero writes (55.170526ms)
+  ✖ INV-TERMINAL-VISIT-NO-AUTH: every Enhanced authorization write on a pickup_resolved visit is 409 INVALID_TRANSITION with zero writes (47.505626ms)
+  ✔ role check precedes the terminal-visit check (ROLE_DENIED), and WRONG_SCOPE stays for unknown visits (28.343242ms)
+  ✖ C2W-STALE-PARTY: arrival -> mark-absent -> cancel -> revert is 409 visit_party_on_cancelled_visit; the stale link never authorizes (22.456112ms)
+  ✖ test S kept: revert after cancel with no party is 200 and clears visit_id; the stale visit_student then refuses reserve/verify/QR (19.819761ms)
+  ✖ revert blockers: checkpoint_confirm party on a cancelled visit -> visit_party_on_cancelled_visit only; qr_validate party -> both, in enum order (19.292746ms)
+  ✖ NF-30: UPPER-case path ids on exit, begin-clearing, close, cancel and discard store canonical lower-case ids and target (22.840835ms)
+  ✖ NF-31: batch.closed audit reason batch_closed_exit_confirmed; payload validates against the closed schema (visitIds sorted, no visitCount) (0.936493ms)
+  ✖ p2048b: hold response validates against the closed HoldDismissalResponse schema (no otherMethod) (6.253511ms)
+✖ P2-131c3 NF-33 / NF-30 / NF-31 (sqljs) (433.254898ms)
+▶ P2-131c3 NF-33 / NF-30 / NF-31 (pglite)
+  ✖ INV-TERMINAL-VISIT-NO-AUTH: every Enhanced authorization write on a cancelled visit is 409 INVALID_TRANSITION with zero writes (90.496868ms)
+  ✖ INV-TERMINAL-VISIT-NO-AUTH: every Enhanced authorization write on a exited visit is 409 INVALID_TRANSITION with zero writes (216.151115ms)
+  ✖ INV-TERMINAL-VISIT-NO-AUTH: every Enhanced authorization write on a pickup_resolved visit is 409 INVALID_TRANSITION with zero writes (177.141586ms)
+  ✔ role check precedes the terminal-visit check (ROLE_DENIED), and WRONG_SCOPE stays for unknown visits (72.659447ms)
+  ✖ C2W-STALE-PARTY: arrival -> mark-absent -> cancel -> revert is 409 visit_party_on_cancelled_visit; the stale link never authorizes (81.204709ms)
+  ✖ test S kept: revert after cancel with no party is 200 and clears visit_id; the stale visit_student then refuses reserve/verify/QR (102.538603ms)
+  ✖ revert blockers: checkpoint_confirm party on a cancelled visit -> visit_party_on_cancelled_visit only; qr_validate party -> both, in enum order (66.582305ms)
+  ✖ NF-30: UPPER-case path ids on exit, begin-clearing, close, cancel and discard store canonical lower-case ids and target (117.191496ms)
+  ✖ NF-31: batch.closed audit reason batch_closed_exit_confirmed; payload validates against the closed schema (visitIds sorted, no visitCount) (1.091316ms)
+  ✖ p2048b: hold response validates against the closed HoldDismissalResponse schema (no otherMethod) (23.662197ms)
+✖ P2-131c3 NF-33 / NF-30 / NF-31 (pglite) (3369.251241ms)
+ℹ tests 20
+ℹ suites 2
+ℹ pass 2
+ℹ fail 18
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4418.901688
+
+✖ failing tests:
+
+test at test/p2-131c3-nf33-nf30-nf31.test.ts:3:2496
+✖ INV-TERMINAL-VISIT-NO-AUTH: every Enhanced authorization write on a cancelled visit is 409 INVALID_TRANSITION with zero writes (58.075652ms)
+  AssertionError [ERR_ASSERTION]: reserveVisitRelease on cancelled: {"code":"STUDENT_UNAVAILABLE","message":"Student is not available for car pickup","requestId":"req_mxk0rk0c_vzqps6"}
+  + actual - expected
+  
+  + '409/STUDENT_UNAVAILABLE'
+  - '409/INVALID_TRANSITION'
+         ^
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-131c3/services/cloud-api/test/p2-131c3-nf33-nf30-nf31.test.ts:342:18)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '409/STUDENT_UNAVAILABLE',
+    expected: '409/INVALID_TRANSITION',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/p2-131c3-nf33-nf30-nf31.test.ts:3:2496
+✖ INV-TERMINAL-VISIT-NO-AUTH: every Enhanced authorization write on a exited visit is 409 INVALID_TRANSITION with zero writes (55.170526ms)
+  AssertionError [ERR_ASSERTION]: reserveVisitRelease on exited: {"code":"ALREADY_CONSUMED","message":"A release is already committed for this visit and student","requestId":"req_mxk0rk22_byv1eo"}
+  + actual - expected
+  
+  + '409/ALREADY_CONSUMED'
+  - '409/INVALID_TRANSITION'
+         ^
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-131c3/services/cloud-api/test/p2-131c3-nf33-nf30-nf31.test.ts:342:18)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '409/ALREADY_CONSUMED',
+    expected: '409/INVALID_TRANSITION',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/p2-131c3-nf33-nf30-nf31.test.ts:3:2496
+✖ INV-TERMINAL-VISIT-NO-AUTH: every Enhanced authorization write on a pickup_resolved visit is 409 INVALID_TRANSITION with zero writes (47.505626ms)
+  AssertionError [ERR_ASSERTION]: reserveVisitRelease on pickup_resolved: {"code":"ALREADY_CONSUMED","message":"A release is already committed for this visit and student","requestId":"req_mxk0rk3e_j1is6m"}
+  + actual - expected
+  
+  + '409/ALREADY_CONSUMED'
+  - '409/INVALID_TRANSITION'
+         ^
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-131c3/services/cloud-api/test/p2-131c3-nf33-nf30-nf31.test.ts:342:18)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '409/ALREADY_CONSUMED',
+    expected: '409/INVALID_TRANSITION',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/p2-131c3-nf33-nf30-nf31.test.ts:3:4626
+✖ C2W-STALE-PARTY: arrival -> mark-absent -> cancel -> revert is 409 visit_party_on_cancelled_visit; the stale link never authorizes (22.456112ms)
+  AssertionError [ERR_ASSERTION]: {"dismissalId":"80650ec9-e08e-4dfa-883c-4b865c7fd71d","sessionId":"4787e789-86e6-4f15-82e8-1c8fd500a926","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":null,"state":"expected","releaseCommitId":null,"version":4,"classroomId":"room-101","otherMethod":null}
+  + actual - expected
+  
+  + '200/ok'
+  - '409/INVALID_STATE'
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-131c3/services/cloud-api/test/p2-131c3-nf33-nf30-nf31.test.ts:371:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '200/ok',
+    expected: '409/INVALID_STATE',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/p2-131c3-nf33-nf30-nf31.test.ts:3:5641
+✖ test S kept: revert after cancel with no party is 200 and clears visit_id; the stale visit_student then refuses reserve/verify/QR (19.819761ms)
+  AssertionError [ERR_ASSERTION]: {"code":"VISIT_MISMATCH","message":"No arriving party recorded for this visit and student","requestId":"req_mxk0rk5b_scexlx"}
+  + actual - expected
+  
+  + '409/VISIT_MISMATCH'
+  - '409/INVALID_TRANSITION'
+         ^
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-131c3/services/cloud-api/test/p2-131c3-nf33-nf30-nf31.test.ts:399:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '409/VISIT_MISMATCH',
+    expected: '409/INVALID_TRANSITION',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/p2-131c3-nf33-nf30-nf31.test.ts:3:6851
+✖ revert blockers: checkpoint_confirm party on a cancelled visit -> visit_party_on_cancelled_visit only; qr_validate party -> both, in enum order (19.292746ms)
+  AssertionError [ERR_ASSERTION]: {"dismissalId":"1fd75a3e-5bb5-4d20-bb7a-0813a41b38b0","sessionId":"986b4abb-8dda-4900-9e1a-6267d79ac53d","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":null,"state":"expected","releaseCommitId":null,"version":4,"classroomId":"room-101","otherMethod":null}
+  + actual - expected
+  
+  + '200/ok'
+  - '409/INVALID_STATE'
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-131c3/services/cloud-api/test/p2-131c3-nf33-nf30-nf31.test.ts:429:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '200/ok',
+    expected: '409/INVALID_STATE',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/p2-131c3-nf33-nf30-nf31.test.ts:4:724
+✖ NF-30: UPPER-case path ids on exit, begin-clearing, close, cancel and discard store canonical lower-case ids and target (22.840835ms)
+  AssertionError [ERR_ASSERTION]: {"code":"VISIT_NOT_FOUND","message":"Visit not found in school scope","requestId":"req_mxk0rk6m_o0suk7"}
+  
+  404 !== 200
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-131c3/services/cloud-api/test/p2-131c3-nf33-nf30-nf31.test.ts:462:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 404,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/p2-131c3-nf33-nf30-nf31.test.ts:4:5015
+✖ NF-31: batch.closed audit reason batch_closed_exit_confirmed; payload validates against the closed schema (visitIds sorted, no visitCount) (0.936493ms)
+  AssertionError [ERR_ASSERTION]: run after the NF-30 close
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-131c3/services/cloud-api/test/p2-131c3-nf33-nf30-nf31.test.ts:508:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/p2-131c3-nf33-nf30-nf31.test.ts:4:6823
+✖ p2048b: hold response validates against the closed HoldDismissalResponse schema (no otherMethod) (6.253511ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-131c3/services/cloud-api/test/p2-131c3-nf33-nf30-nf31.test.ts:542:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/p2-131c3-nf33-nf30-nf31.test.ts:3:2496
+✖ INV-TERMINAL-VISIT-NO-AUTH: every Enhanced authorization write on a cancelled visit is 409 INVALID_TRANSITION with zero writes (90.496868ms)
+  AssertionError [ERR_ASSERTION]: reserveVisitRelease on cancelled: {"code":"STUDENT_UNAVAILABLE","message":"Student is not available for car pickup","requestId":"req_mxk0rm47_a0o390"}
+  + actual - expected
+  
+  + '409/STUDENT_UNAVAILABLE'
+  - '409/INVALID_TRANSITION'
+         ^
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-131c3/services/cloud-api/test/p2-131c3-nf33-nf30-nf31.test.ts:342:18)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '409/STUDENT_UNAVAILABLE',
+    expected: '409/INVALID_TRANSITION',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/p2-131c3-nf33-nf30-nf31.test.ts:3:2496
+✖ INV-TERMINAL-VISIT-NO-AUTH: every Enhanced authorization write on a exited visit is 409 INVALID_TRANSITION with zero writes (216.151115ms)
+  AssertionError [ERR_ASSERTION]: reserveVisitRelease on exited: {"code":"ALREADY_CONSUMED","message":"A release is already committed for this visit and student","requestId":"req_mxk0rm9x_xcw9w4"}
+  + actual - expected
+  
+  + '409/ALREADY_CONSUMED'
+  - '409/INVALID_TRANSITION'
+         ^
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-131c3/services/cloud-api/test/p2-131c3-nf33-nf30-nf31.test.ts:342:18)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '409/ALREADY_CONSUMED',
+    expected: '409/INVALID_TRANSITION',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/p2-131c3-nf33-nf30-nf31.test.ts:3:2496
+✖ INV-TERMINAL-VISIT-NO-AUTH: every Enhanced authorization write on a pickup_resolved visit is 409 INVALID_TRANSITION with zero writes (177.141586ms)
+  AssertionError [ERR_ASSERTION]: reserveVisitRelease on pickup_resolved: {"code":"ALREADY_CONSUMED","message":"A release is already committed for this visit and student","requestId":"req_mxk0rmf1_br90zk"}
+  + actual - expected
+  
+  + '409/ALREADY_CONSUMED'
+  - '409/INVALID_TRANSITION'
+         ^
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-131c3/services/cloud-api/test/p2-131c3-nf33-nf30-nf31.test.ts:342:18)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '409/ALREADY_CONSUMED',
+    expected: '409/INVALID_TRANSITION',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/p2-131c3-nf33-nf30-nf31.test.ts:3:4626
+✖ C2W-STALE-PARTY: arrival -> mark-absent -> cancel -> revert is 409 visit_party_on_cancelled_visit; the stale link never authorizes (81.204709ms)
+  AssertionError [ERR_ASSERTION]: {"dismissalId":"393b1d85-ac06-4b3c-a002-b70675652eb2","sessionId":"d7b38fdc-f774-4859-a277-acd73b916c81","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":null,"state":"expected","releaseCommitId":null,"version":4,"classroomId":"room-101","otherMethod":null}
+  + actual - expected
+  
+  + '200/ok'
+  - '409/INVALID_STATE'
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-131c3/services/cloud-api/test/p2-131c3-nf33-nf30-nf31.test.ts:371:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '200/ok',
+    expected: '409/INVALID_STATE',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/p2-131c3-nf33-nf30-nf31.test.ts:3:5641
+✖ test S kept: revert after cancel with no party is 200 and clears visit_id; the stale visit_student then refuses reserve/verify/QR (102.538603ms)
+  AssertionError [ERR_ASSERTION]: {"code":"VISIT_MISMATCH","message":"No arriving party recorded for this visit and student","requestId":"req_mxk0rmll_l5ll3e"}
+  + actual - expected
+  
+  + '409/VISIT_MISMATCH'
+  - '409/INVALID_TRANSITION'
+         ^
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-131c3/services/cloud-api/test/p2-131c3-nf33-nf30-nf31.test.ts:399:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '409/VISIT_MISMATCH',
+    expected: '409/INVALID_TRANSITION',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/p2-131c3-nf33-nf30-nf31.test.ts:3:6851
+✖ revert blockers: checkpoint_confirm party on a cancelled visit -> visit_party_on_cancelled_visit only; qr_validate party -> both, in enum order (66.582305ms)
+  AssertionError [ERR_ASSERTION]: {"dismissalId":"25f028e5-b868-4f1d-9d7e-b91aa74be754","sessionId":"097bbe9c-0ce9-4245-82a1-ebe76023cebf","schoolId":"22222222-2222-4222-8222-222222222201","studentId":"44444444-4444-4444-8444-444444444404","visitId":null,"state":"expected","releaseCommitId":null,"version":4,"classroomId":"room-101","otherMethod":null}
+  + actual - expected
+  
+  + '200/ok'
+  - '409/INVALID_STATE'
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-131c3/services/cloud-api/test/p2-131c3-nf33-nf30-nf31.test.ts:429:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '200/ok',
+    expected: '409/INVALID_STATE',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/p2-131c3-nf33-nf30-nf31.test.ts:4:724
+✖ NF-30: UPPER-case path ids on exit, begin-clearing, close, cancel and discard store canonical lower-case ids and target (117.191496ms)
+  AssertionError [ERR_ASSERTION]: same key + lower-case id replays (one canonical target): {"code":"VERSION_CONFLICT","message":"expected version 5 but aggregate is at 6","requestId":"req_mxk0rmrl_gp94j7"}
+  
+  409 !== 200
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-131c3/services/cloud-api/test/p2-131c3-nf33-nf30-nf31.test.ts:464:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 409,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/p2-131c3-nf33-nf30-nf31.test.ts:4:5015
+✖ NF-31: batch.closed audit reason batch_closed_exit_confirmed; payload validates against the closed schema (visitIds sorted, no visitCount) (1.091316ms)
+  AssertionError [ERR_ASSERTION]: run after the NF-30 close
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-131c3/services/cloud-api/test/p2-131c3-nf33-nf30-nf31.test.ts:508:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/p2-131c3-nf33-nf30-nf31.test.ts:4:6823
+✖ p2048b: hold response validates against the closed HoldDismissalResponse schema (no otherMethod) (23.662197ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-131c3/services/cloud-api/test/p2-131c3-nf33-nf30-nf31.test.ts:542:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+exit=1 end 2026-12-12 00:14:00 CST

@@ -9,8 +9,11 @@ import type { DbClient } from '../db/client.js';
 import type { ActorContext } from '../auth/actor.js';
 import { ApiError } from '../util/errors.js';
 import { assertRequestTextMaxLength } from '../util/textLimits.js';
-import { getSessionScoped } from './sessionService.js';
-import { insertRawAuditEvent } from '../util/rawAudit.js';
+import { getSessionScoped, assertSessionAcceptsLiveWrites } from './sessionService.js';
+import { insertRawAuditEvent, insertRawOutboxEvent } from '../util/rawAudit.js';
+import { beginIdempotent, createIdempotentInTx } from './idempotency.js';
+import { isVisitExitTerminalState } from '../policy/p2-131-disposition-policy.js';
+import { lockStudentRelease } from './studentDateRelease.js';
 
 export interface VisitRow {
   id: string;
@@ -565,12 +568,32 @@ export async function createAndQueueVisit(
 
     for (const studentId of body.studentIds) {
       await db.run(`INSERT INTO visit_student (visit_id, student_id) VALUES (?, ?)`, [visitId, studentId]);
-      // INV-01: one dismissal per student per session
-      const existingDismissal = await db.get<{ id: string }>(
-        `SELECT id FROM student_dismissal WHERE session_id = ? AND student_id = ?`,
+      // INV-01 / P2-131b R2: a start-provisioned expected row (visit null) is bound;
+      // an already-final absent/dismissed_other_method row blocks car pickup.
+      const existingDismissal = await db.get<{ id: string; state: string; visit_id: string | null }>(
+        `SELECT id, state, visit_id FROM student_dismissal WHERE session_id = ? AND student_id = ?`,
         [body.sessionId, studentId],
       );
       if (existingDismissal) {
+        const st = String(existingDismissal.state);
+        if (st === 'absent' || st === 'dismissed_other_method') {
+          throw new ApiError(409, 'STUDENT_UNAVAILABLE', 'Student is not available for car pickup');
+        }
+        if (st === 'expected' && existingDismissal.visit_id == null) {
+          const bind = await db.run(
+            `UPDATE student_dismissal SET visit_id = ?, version = version + 1
+             WHERE id = ? AND school_id = ? AND state = 'expected' AND visit_id IS NULL`,
+            [visitId, existingDismissal.id, actor.schoolId],
+          );
+          if (Number(bind.changes) !== 1) {
+            throw new ApiError(
+              409,
+              'DISMISSAL_EXISTS',
+              'Student already has a dismissal record for this session (INV-01)',
+            );
+          }
+          continue;
+        }
         throw new ApiError(
           409,
           'DISMISSAL_EXISTS',
@@ -819,4 +842,556 @@ export async function listVisits(
     [sessionId, actor.schoolId],
   );
   return Promise.all(rows.map((r) => toVisitDto(db, r)));
+}
+
+const VISIT_EXIT_EFFECT_FLAGS = {
+  releasesStudent: false,
+  clearsHolds: false,
+  resolvesCases: false,
+  grantsGuardianAuthority: false,
+  writesSignalState: false,
+} as const;
+
+async function visitMemberBatch(
+  db: DbClient,
+  actor: ActorContext,
+  visitId: string,
+): Promise<{ id: string; state: string; version: number } | undefined> {
+  return await db.get<{ id: string; state: string; version: number }>(
+    `SELECT b.id, b.state, b.version FROM batch_visit bv
+     JOIN batch b ON b.id = bv.batch_id
+     WHERE bv.visit_id = ? AND b.school_id = ? AND b.tenant_id = ?`,
+    [visitId, actor.schoolId, actor.tenantId],
+  );
+}
+
+/**
+ * P2-131c: rcc_operator confirms physical exit (pickup_resolved → exited).
+ * Changes no dismissal and writes no signal.
+ */
+/** P2-131c3 NF-30: lower-case a uuid-shaped path id; anything else is returned unchanged (existing 404s). */
+function canonicalUuidPathId(id: string): string {
+  return typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? id.toLowerCase() : id;
+}
+
+export async function exitVisit(
+  db: DbClient,
+  actor: ActorContext,
+  visitId: string,
+  raw: unknown,
+  idempotencyKey: string,
+) {
+  // P2-131c3 NF-30: canonical lower-case id for the idempotency target, audit entityId, outbox aggregateId
+  // and payload (DB row ids are lower-case uuids; pg compares uuid case-insensitively).
+  visitId = canonicalUuidPathId(visitId);
+  const route = 'POST /v1/visits/:visitId/exit';
+  const idem = {
+    actorId: actor.actorId,
+    route,
+    target: visitId,
+    key: idempotencyKey,
+    requestBody: raw,
+  };
+  const early = await beginIdempotent(db, idem);
+  if (early) return early.body;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new ApiError(422, 'VALIDATION', 'exit body must be a JSON object');
+  }
+  const body = raw as Record<string, unknown>;
+  for (const key of Object.keys(body)) {
+    if (key !== 'expectedVersion' && key !== 'physicalExitConfirmed') {
+      throw new ApiError(422, 'VALIDATION', `Unexpected field ${key}`);
+    }
+  }
+  if (typeof body.expectedVersion !== 'number' || !Number.isInteger(body.expectedVersion) || body.expectedVersion < 1) {
+    throw new ApiError(422, 'VALIDATION', 'expectedVersion must be a positive integer');
+  }
+  if (typeof body.physicalExitConfirmed !== 'boolean') {
+    throw new ApiError(422, 'VALIDATION', 'physicalExitConfirmed must be a boolean');
+  }
+  if (body.physicalExitConfirmed !== true) {
+    throw new ApiError(400, 'EXIT_NOT_CONFIRMED', 'physicalExitConfirmed must be true');
+  }
+  const expectedVersion = body.expectedVersion;
+
+  const preflight = async () => {
+    const row = await getVisitScoped(db, actor, visitId);
+    const session = await getSessionScoped(db, actor, String(row.session_id));
+    assertSessionAcceptsLiveWrites(session);
+    if (Number(row.version) !== expectedVersion) {
+      throw new ApiError(
+        409,
+        'VERSION_CONFLICT',
+        `expected version ${expectedVersion} but aggregate is at ${row.version}`,
+      );
+    }
+    const result = transitionVehicleVisit(
+      row.state as VehicleVisitState,
+      'exit',
+      {
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        sessionId: String(row.session_id),
+        actorId: actor.actorId,
+        expectedVersion,
+        currentVersion: Number(row.version),
+        idempotencyKey,
+        mode: session.mode as OperatingMode,
+      },
+    );
+    if (!result.ok) {
+      throw new ApiError(409, result.code, result.message);
+    }
+    const batch = await visitMemberBatch(db, actor, visitId);
+    if (!batch || (String(batch.state) !== 'exit_authorized' && String(batch.state) !== 'clearing')) {
+      throw new ApiError(409, 'INVALID_STATE', 'Visit is not in an exit-authorized or clearing batch');
+    }
+    const bound = await db.all<{ id: string; state: string }>(
+      `SELECT id, state FROM student_dismissal WHERE visit_id = ? AND school_id = ? AND tenant_id = ?`,
+      [visitId, actor.schoolId, actor.tenantId],
+    );
+    if (bound.some((d) => !isVisitExitTerminalState(String(d.state)))) {
+      throw new ApiError(
+        409,
+        'BATCH_UNRESOLVED',
+        'All visit dispositions must be resolved before exit authorization (INV-07)',
+      );
+    }
+    return { row, session, result, batch };
+  };
+
+  await preflight();
+  const done = await createIdempotentInTx(
+    db,
+    { ...idem, status: 200 },
+    async () => {
+      const { row, session, result, batch } = await preflight();
+      const run = await db.run(
+        `UPDATE vehicle_visit SET state = ?, version = ?
+         WHERE id = ? AND school_id = ? AND version = ? AND state = ?`,
+        [result.to, result.version, visitId, actor.schoolId, expectedVersion, String(row.state)],
+      );
+      if (run.changes !== 1) {
+        throw new ApiError(409, 'STALE_VERSION', 'Visit changed before exit');
+      }
+      const occurredAt = new Date().toISOString();
+      const auditId = uuidv4();
+      await insertRawAuditEvent(db, {
+        id: auditId,
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        actorId: actor.actorId,
+        action: 'visit.exited',
+        entityType: 'vehicle_visit',
+        entityId: visitId,
+        reason: 'visit_exit_confirmed',
+        stateVersion: result.version,
+        sessionId: String(row.session_id),
+        recordedAt: occurredAt,
+        beforeState: { state: String(row.state), version: Number(row.version) },
+        afterState: {
+          state: result.to,
+          version: result.version,
+          batchId: batch.id,
+          physicalExitConfirmed: true,
+          actorRole: 'rcc_operator',
+        },
+      });
+      await insertRawOutboxEvent(db, {
+        eventId: uuidv4(),
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        sessionId: String(row.session_id),
+        aggregateId: visitId,
+        aggregateVersion: result.version,
+        eventType: 'visit.exited',
+        payload: {
+          sessionId: String(row.session_id),
+          schoolId: actor.schoolId,
+          tenantId: actor.tenantId,
+          actorId: actor.actorId,
+          actorRole: 'rcc_operator',
+          auditId,
+          expectedVersion,
+          version: result.version,
+          occurredAt,
+          visitId,
+          batchId: batch.id,
+          fromState: 'pickup_resolved',
+          toState: 'exited',
+          physicalExitConfirmed: true,
+          reasonCode: 'visit_exit_confirmed',
+          ...VISIT_EXIT_EFFECT_FLAGS,
+        },
+      });
+      return await toVisitDto(db, await getVisitScoped(db, actor, visitId));
+    },
+    (created) => created,
+  );
+  return done.body;
+}
+
+
+const VISIT_CANCEL_SOURCES = new Set([
+  'detected',
+  'needs_resolution',
+  'queued',
+  'assigned_to_batch',
+  'loading',
+]);
+
+const VISIT_CANCEL_BLOCKER_ORDER = [
+  'student_held',
+  'batch_held',
+  'physical_handoff_recorded',
+  'release_committed',
+  'release_reservation_live',
+  'staging_in_progress',
+  'student_not_non_car',
+  'student_not_expected',
+  'not_disassociated',
+] as const;
+
+const STAGING_IN_PROGRESS = new Set(['staging_requested', 'staging_acknowledged', 'ready_for_pickup']);
+
+const VISIT_CANCEL_EFFECT_FLAGS = {
+  releasesStudent: false,
+  clearsHolds: false,
+  resolvesCases: false,
+  grantsGuardianAuthority: false,
+  writesSignalState: false,
+} as const;
+
+type VisitCancelReason = 'all_students_non_car' | 'false_detection';
+type VisitCancelBlocker = { code: (typeof VISIT_CANCEL_BLOCKER_ORDER)[number]; studentId?: string };
+
+function asTime(value: unknown): number {
+  if (value instanceof Date) return value.getTime();
+  const n = Date.parse(String(value ?? ''));
+  return Number.isFinite(n) ? n : 0;
+}
+
+function sortCancelBlockers(blockers: VisitCancelBlocker[]): VisitCancelBlocker[] {
+  const rank = new Map(VISIT_CANCEL_BLOCKER_ORDER.map((c, i) => [c, i]));
+  return [...blockers].sort((a, b) => {
+    const d = (rank.get(a.code) ?? 99) - (rank.get(b.code) ?? 99);
+    if (d !== 0) return d;
+    return (a.studentId ?? '') < (b.studentId ?? '') ? -1 : (a.studentId ?? '') > (b.studentId ?? '') ? 1 : 0;
+  });
+}
+
+function throwVisitCancelBlocked(blockers: VisitCancelBlocker[]): never {
+  const ordered = sortCancelBlockers(blockers);
+  const onlyNotExpected = ordered.every((b) => b.code === 'student_not_expected');
+  const onlyBatchHeld = ordered.every((b) => b.code === 'batch_held');
+  const onlyHeldKinds = ordered.every((b) => b.code === 'batch_held' || b.code === 'student_held');
+  const hasBatchHeld = ordered.some((b) => b.code === 'batch_held');
+  const hasStudentHeld = ordered.some((b) => b.code === 'student_held');
+  const message = onlyNotExpected
+    ? 'Visit cannot be cancelled as false_detection while a bound student is not expected'
+    : onlyBatchHeld
+      ? 'Visit cannot be cancelled while its batch is held'
+      : hasBatchHeld && hasStudentHeld && onlyHeldKinds
+        ? 'Visit cannot be cancelled while its batch is held or a student is held'
+        : 'Visit cannot be cancelled while a student is held, committed, in reservation or staging';
+  throw new ApiError(409, 'INVALID_STATE', message, undefined, { blockers: ordered });
+}
+
+async function boundStudentIdsForVisit(
+  db: DbClient,
+  actor: ActorContext,
+  visitId: string,
+): Promise<string[]> {
+  const fromVisit = await db.all<{ student_id: string }>(
+    `SELECT student_id FROM visit_student WHERE visit_id = ?`,
+    [visitId],
+  );
+  const fromDismissal = await db.all<{ student_id: string }>(
+    `SELECT student_id FROM student_dismissal WHERE visit_id = ? AND school_id = ? AND tenant_id = ?`,
+    [visitId, actor.schoolId, actor.tenantId],
+  );
+  const ids = new Set<string>();
+  for (const r of fromVisit) ids.add(String(r.student_id));
+  for (const r of fromDismissal) ids.add(String(r.student_id));
+  return [...ids].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+async function evaluateVisitCancelBlockers(
+  db: DbClient,
+  actor: ActorContext,
+  visit: VisitRow,
+  reason: VisitCancelReason,
+  transactionTime: Date,
+): Promise<VisitCancelBlocker[]> {
+  const blockers: VisitCancelBlocker[] = [];
+  const studentIds = await boundStudentIdsForVisit(db, actor, String(visit.id));
+  const sessionId = String(visit.session_id);
+
+  // P2-131a5: a member visit of a held batch is blocked (no studentId). Unbatched visits are unchanged.
+  const heldBatch = await db.get<{ id: string }>(
+    `SELECT b.id FROM batch b
+     JOIN batch_visit bv ON bv.batch_id = b.id
+     WHERE bv.visit_id = ? AND b.school_id = ? AND b.tenant_id = ? AND b.state = 'held'`,
+    [visit.id, actor.schoolId, actor.tenantId],
+  );
+  if (heldBatch) blockers.push({ code: 'batch_held' });
+
+  if (reason === 'false_detection') {
+    const dis = await db.get<{ id: string }>(
+      `SELECT id FROM visit_disassociation WHERE visit_id = ? AND school_id = ? LIMIT 1`,
+      [visit.id, actor.schoolId],
+    );
+    if (!dis) blockers.push({ code: 'not_disassociated' });
+  }
+
+  if (reason === 'all_students_non_car' && studentIds.length === 0) {
+    blockers.push({ code: 'student_not_non_car' });
+  }
+
+  for (const studentId of studentIds) {
+    const dismissal = await db.get<{
+      state: string;
+      release_commit_id: string | null;
+    }>(
+      `SELECT state, release_commit_id FROM student_dismissal
+       WHERE session_id = ? AND student_id = ? AND school_id = ? AND tenant_id = ?`,
+      [sessionId, studentId, actor.schoolId, actor.tenantId],
+    );
+    const state = dismissal ? String(dismissal.state) : '';
+    if (state === 'held') blockers.push({ code: 'student_held', studentId });
+    if (state === 'handed_over') blockers.push({ code: 'physical_handoff_recorded', studentId });
+
+    const reservations = await db.all<{ release_commit_id: string | null; expires_at: unknown }>(
+      `SELECT release_commit_id, expires_at FROM release_reservation
+       WHERE session_id = ? AND student_id = ? AND school_id = ?`,
+      [sessionId, studentId, actor.schoolId],
+    );
+    const committedRes = reservations.some((r) => r.release_commit_id != null);
+    const liveRes = reservations.some(
+      (r) => r.release_commit_id == null && asTime(r.expires_at) > transactionTime.getTime(),
+    );
+    if (state === 'release_authorized' || (dismissal && dismissal.release_commit_id != null) || committedRes) {
+      blockers.push({ code: 'release_committed', studentId });
+    }
+    if (liveRes) blockers.push({ code: 'release_reservation_live', studentId });
+    if (STAGING_IN_PROGRESS.has(state)) blockers.push({ code: 'staging_in_progress', studentId });
+    if (reason === 'all_students_non_car' && state !== 'absent' && state !== 'dismissed_other_method') {
+      blockers.push({ code: 'student_not_non_car', studentId });
+    }
+    if (reason === 'false_detection' && state !== 'expected') {
+      blockers.push({ code: 'student_not_expected', studentId });
+    }
+  }
+  return sortCancelBlockers(blockers);
+}
+
+/**
+ * P2-131c / P2-131a3: rcc_operator cancels a visit that is not a live pickup.
+ * S1: visit_student / Visit.studentIds stay historical; close and unresolved
+ * are driven by student_dismissal only (rows are not deleted).
+ * S2: false_detection with any bound student not still expected is refused
+ * in full with student_not_expected; no partial unbind.
+ */
+export async function cancelVisit(
+  db: DbClient,
+  actor: ActorContext,
+  visitId: string,
+  raw: unknown,
+  idempotencyKey: string,
+) {
+  // P2-131c3 NF-30: canonical lower-case id for the idempotency target, audit entityId, outbox aggregateId
+  // and payload (DB row ids are lower-case uuids; pg compares uuid case-insensitively).
+  visitId = canonicalUuidPathId(visitId);
+  const route = 'POST /v1/visits/:visitId/cancel';
+  const idem = {
+    actorId: actor.actorId,
+    route,
+    target: visitId,
+    key: idempotencyKey,
+    requestBody: raw,
+  };
+  const early = await beginIdempotent(db, idem);
+  if (early) return early.body;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new ApiError(422, 'VALIDATION', 'cancel body must be a JSON object');
+  }
+  const body = raw as Record<string, unknown>;
+  for (const key of Object.keys(body)) {
+    if (key !== 'expectedVersion' && key !== 'reasonCode') {
+      throw new ApiError(422, 'VALIDATION', `Unexpected field ${key}`);
+    }
+  }
+  if (typeof body.expectedVersion !== 'number' || !Number.isInteger(body.expectedVersion) || body.expectedVersion < 1) {
+    throw new ApiError(422, 'VALIDATION', 'expectedVersion must be a positive integer');
+  }
+  if (body.reasonCode !== 'all_students_non_car' && body.reasonCode !== 'false_detection') {
+    throw new ApiError(422, 'VALIDATION', 'reasonCode must be all_students_non_car or false_detection');
+  }
+  const expectedVersion = body.expectedVersion;
+  const reasonCode: VisitCancelReason = body.reasonCode;
+
+  const preflight = async () => {
+    const row = await getVisitScoped(db, actor, visitId);
+    const session = await getSessionScoped(db, actor, String(row.session_id));
+    assertSessionAcceptsLiveWrites(session);
+    if (Number(row.version) !== expectedVersion) {
+      throw new ApiError(
+        409,
+        'VERSION_CONFLICT',
+        `expected version ${expectedVersion} but aggregate is at ${row.version}`,
+      );
+    }
+    const result = transitionVehicleVisit(row.state as VehicleVisitState, 'cancel', {
+      tenantId: actor.tenantId,
+      schoolId: actor.schoolId,
+      sessionId: String(row.session_id),
+      actorId: actor.actorId,
+      expectedVersion,
+      currentVersion: Number(row.version),
+      idempotencyKey,
+      mode: session.mode as OperatingMode,
+    });
+    if (!result.ok) {
+      throw new ApiError(409, result.code, result.message);
+    }
+    const blockers = await evaluateVisitCancelBlockers(db, actor, row, reasonCode, new Date());
+    if (blockers.length > 0) throwVisitCancelBlocked(blockers);
+    return { row, session, result };
+  };
+
+  await preflight();
+  const done = await createIdempotentInTx(
+    db,
+    { ...idem, status: 200 },
+    async () => {
+      const { row, session, result } = await preflight();
+      const studentIds = await boundStudentIdsForVisit(db, actor, visitId);
+      for (const studentId of studentIds) {
+        await lockStudentRelease(db, actor.schoolId, studentId);
+      }
+      const fresh = await getVisitScoped(db, actor, visitId);
+      const sessionFresh = await getSessionScoped(db, actor, String(fresh.session_id));
+      assertSessionAcceptsLiveWrites(sessionFresh);
+      if (Number(fresh.version) !== expectedVersion) {
+        throw new ApiError(
+          409,
+          'STALE_VERSION',
+          `expected version ${expectedVersion} but aggregate is at ${fresh.version}`,
+        );
+      }
+      const retried = transitionVehicleVisit(fresh.state as VehicleVisitState, 'cancel', {
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        sessionId: String(fresh.session_id),
+        actorId: actor.actorId,
+        expectedVersion,
+        currentVersion: Number(fresh.version),
+        idempotencyKey,
+        mode: sessionFresh.mode as OperatingMode,
+      });
+      if (!retried.ok) throw new ApiError(409, retried.code, retried.message);
+      const blockers = await evaluateVisitCancelBlockers(db, actor, fresh, reasonCode, new Date());
+      if (blockers.length > 0) throwVisitCancelBlocked(blockers);
+
+      const expectedDismissals =
+        reasonCode === 'false_detection'
+          ? await db.all<{ id: string; version: number }>(
+              `SELECT id, version FROM student_dismissal
+               WHERE visit_id = ? AND school_id = ? AND tenant_id = ? AND state = 'expected'`,
+              [visitId, actor.schoolId, actor.tenantId],
+            )
+          : [];
+
+      const run = await db.run(
+        `UPDATE vehicle_visit SET state = ?, version = ?
+         WHERE id = ? AND school_id = ? AND version = ? AND state = ?`,
+        [retried.to, retried.version, visitId, actor.schoolId, expectedVersion, String(fresh.state)],
+      );
+      if (run.changes !== 1) {
+        const now = await getVisitScoped(db, actor, visitId);
+        if (!VISIT_CANCEL_SOURCES.has(String(now.state))) {
+          throw new ApiError(409, 'INVALID_TRANSITION', `Visit moved to '${now.state}' before cancel`);
+        }
+        throw new ApiError(409, 'STALE_VERSION', 'Visit changed before cancel');
+      }
+
+      let unboundDismissalCount = 0;
+      if (reasonCode === 'false_detection') {
+        for (const d of expectedDismissals) {
+          const unbound = await db.run(
+            `UPDATE student_dismissal SET visit_id = NULL, version = ?
+             WHERE id = ? AND school_id = ? AND version = ? AND state = 'expected' AND visit_id = ?`,
+            [Number(d.version) + 1, d.id, actor.schoolId, d.version, visitId],
+          );
+          if (unbound.changes !== 1) {
+            throw new ApiError(409, 'STALE_VERSION', 'Dismissal changed before false_detection unbind');
+          }
+          unboundDismissalCount += 1;
+        }
+      }
+      // S1: leave visit_student rows in place as historical Visit.studentIds.
+
+      const batch = await visitMemberBatch(db, actor, visitId);
+      const occurredAt = new Date().toISOString();
+      const auditId = uuidv4();
+      const studentCount = studentIds.length;
+      await insertRawAuditEvent(db, {
+        id: auditId,
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        actorId: actor.actorId,
+        action: 'visit.cancelled',
+        entityType: 'vehicle_visit',
+        entityId: visitId,
+        reason: reasonCode,
+        stateVersion: retried.version,
+        sessionId: String(fresh.session_id),
+        recordedAt: occurredAt,
+        beforeState: { state: String(fresh.state), version: Number(fresh.version) },
+        afterState: {
+          state: retried.to,
+          version: retried.version,
+          batchId: batch?.id ?? null,
+          reasonCode,
+          studentCount,
+          unboundDismissalCount,
+          actorRole: 'rcc_operator',
+        },
+      });
+      await insertRawOutboxEvent(db, {
+        eventId: uuidv4(),
+        tenantId: actor.tenantId,
+        schoolId: actor.schoolId,
+        sessionId: String(fresh.session_id),
+        aggregateId: visitId,
+        aggregateVersion: retried.version,
+        eventType: 'visit.cancelled',
+        payload: {
+          sessionId: String(fresh.session_id),
+          schoolId: actor.schoolId,
+          tenantId: actor.tenantId,
+          actorId: actor.actorId,
+          actorRole: 'rcc_operator',
+          auditId,
+          expectedVersion,
+          version: retried.version,
+          occurredAt,
+          visitId,
+          batchId: batch?.id ?? null,
+          fromState: String(fresh.state),
+          toState: 'cancelled',
+          reasonCode,
+          studentCount,
+          unboundDismissalCount,
+          ...VISIT_CANCEL_EFFECT_FLAGS,
+        },
+      });
+      void session;
+      void row;
+      void result;
+      return await toVisitDto(db, await getVisitScoped(db, actor, visitId));
+    },
+    (created) => created,
+  );
+  return done.body;
 }

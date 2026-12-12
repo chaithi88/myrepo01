@@ -26,6 +26,7 @@ import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { applySqliteAdditiveColumns } from '../src/db/sqlite-additive-columns.js';
 import { authHeaders } from './helpers/authHeaders.js';
+import { reuseOrInsertDismissal } from './helpers/startProvisionedRows.js';
 
 /** Days after the seeded school-local date. UTC date-only math so DST cannot skip or duplicate a day. */
 function schoolDateOffset(days: number): string {
@@ -143,13 +144,8 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       state: string,
       extra: { heldStaff?: string | null } = {},
     ): Promise<string> {
-      const id = randomUUID();
-      await db.run(
-        `INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, visit_id, state, version, held_responsible_staff_id)
-         VALUES (?, ?, ?, ?, ?, NULL, ?, 1, ?)`,
-        [id, IDS.tenant, IDS.schoolOak, sessionId, studentId, state, extra.heldStaff ?? null],
-      );
-      return id;
+      // P2-131b: reuse the start-provisioned expected row when present.
+      return reuseOrInsertDismissal(db, { sessionId, studentId, state, heldStaff: extra.heldStaff ?? null });
     }
     async function stored(id: string) {
       const r = await db.get<Record<string, unknown>>(

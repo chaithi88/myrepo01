@@ -22,6 +22,7 @@ import { seedSyntheticFixture, SEED_SCHOOL_DATE } from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
+import { reuseOrInsertDismissal, terminalizeSessionDismissals } from './helpers/startProvisionedRows.js';
 
 
 function schoolDateOffset(days: number): string {
@@ -250,6 +251,7 @@ for (const driver of ['sqljs', 'pglite'] as const) {
       sessionId = create.json().sessionId;
       const start = await inject('POST', `/v1/sessions/${sessionId}/start`, ADMIN, { expectedVersion: 1 });
       assert.equal(start.statusCode, 200, start.body);
+      await terminalizeSessionDismissals(db, sessionId);
       sessionVersion = 2;
 
       const close = await inject('POST', `/v1/sessions/${sessionId}/close`, ADMIN, {

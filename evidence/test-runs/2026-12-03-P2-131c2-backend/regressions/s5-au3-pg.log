@@ -1,0 +1,141 @@
+[P2-049 TCP-PG GUARD OK] {"task":"P2-125s2","file":"/workspace/rideguard-wt-backend-P2-131c2/tests/security/p2-125s5/p2-125s5-au3.test.mts","requestedDriver":"pg","resolvedDriver":"pg","storeClass":"PgStore","poolHost":"127.0.0.1","poolPort":55951,"urlHost":"127.0.0.1","urlPort":55951,"url":"postgresql://rg131c2:***@127.0.0.1:55951/rg_sec_p2125s2_9e91e230f0fb4658","version":"PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit","inet_server_addr":"127.0.0.1/32","inet_server_port":55951,"current_database":"rg_sec_p2125s2_9e91e230f0fb4658","seededTenants":1,"schemaApplied":["database/schema.sql","0002_w1_006_observation_metadata.sql","0003_p2_002_guardian_invitations.sql","0004_p2_004_release_reservation.sql","0005_p2_010_delegation_claim.sql","0006_p2_014_invitation_accept_token.sql","0007_p2_017_import_jobs.sql","0008_p2_020a_pickup_plan_change.sql","0009_p2_029a_pickup_plan_cancel_reason.sql","0010_p2_030a_staff_classroom_assignment.sql","0011_p2_031b_exceptions_api.sql","0012_p2_039_idempotency_response_status.sql","0013_p2_042_session_close.sql","0014_p2_042d_b1_resolution_proposal.sql","0015_p2_050b_dismissal_hold_detail.sql","0016_p2_059c_visit_party.sql","0017_p2_077_visit_party_source.sql","0018_p2_088_release_reservation_party.sql","0019_p2_123d_session_release_recovery.sql","0020_p2_131_dismissal_other_method.sql"],"at":"2026-12-04T02:40:16.951Z"}
+R2[pg/fixed] opened pg root=/workspace/rideguard-wt-backend-P2-131c2/services/cloud-api
+▶ P2-125s5 AU-3 recheck [pg/fixed]
+  ✖ F same transaction: forced audit failure (insert, and commit on pg/PGlite) leaves every table unchanged; control writes exactly 1 row (74.067092ms)
+R2[pg/fixed] R session.started refusal 409/VERSION_CONFLICT wrote=none
+R2[pg/fixed] K session.started ok=200/ok rows=1 replay=200/ok rowsAfterReplay=1 after={"status":"active","version":2,"schoolDate":"2035-01-04","mode":"STANDARD","policyRevision":1,"actorRole":"school_admin","rosterRowsProvisioned":4}
+  ✖ K/R/P: one row per success with catalog keys, reason, actor, session_id; refusals write nothing; replay writes no second row (46.166431ms)
+  ✖ C canonical ids: UPPER path/body ids are refused without a row, or the row is canonical; audit row iff state changed (39.547526ms)
+R2[pg/fixed] BAD(0)=[]
+  ✖ X races: exactly one row for the winner, 0 5xx (27.707409ms)
+✖ P2-125s5 AU-3 recheck [pg/fixed] (469.502592ms)
+ℹ tests 4
+ℹ suites 1
+ℹ pass 0
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 673.549444
+
+✖ failing tests:
+
+test at tests/security/p2-125s5/p2-125s5-au3.test.mts:1:11465
+✖ F same transaction: forced audit failure (insert, and commit on pg/PGlite) leaves every table unchanged; control writes exactly 1 row (74.067092ms)
+  error: duplicate key value violates unique constraint "student_dismissal_session_id_student_id_key"
+      at /workspace/rideguard-wt-backend-P2-131c2/node_modules/pg-pool/index.js:45:11
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async PgStore.run (/workspace/rideguard-wt-backend-P2-131c2/services/cloud-api/src/db/pg-store.ts:73:17)
+      at async ready (/workspace/rideguard-wt-backend-P2-131c2/tests/security/p2-125s5/p2-125s5-au3.test.mts:48:3)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-131c2/tests/security/p2-125s5/p2-125s5-au3.test.mts:115:17)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    length: 351,
+    severity: 'ERROR',
+    code: '23505',
+    detail: 'Key (session_id, student_id)=(3cb32333-6888-4a70-aa7c-3d4613ea9f82, 44444444-4444-4444-8444-444444444404) already exists.',
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: 'public',
+    table: 'student_dismissal',
+    column: undefined,
+    dataType: undefined,
+    constraint: 'student_dismissal_session_id_student_id_key',
+    file: 'nbtinsert.c',
+    line: '673',
+    routine: '_bt_check_unique'
+  }
+
+test at tests/security/p2-125s5/p2-125s5-au3.test.mts:1:12497
+✖ K/R/P: one row per success with catalog keys, reason, actor, session_id; refusals write nothing; replay writes no second row (46.166431ms)
+  error: duplicate key value violates unique constraint "student_dismissal_session_id_student_id_key"
+      at /workspace/rideguard-wt-backend-P2-131c2/node_modules/pg-pool/index.js:45:11
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async PgStore.run (/workspace/rideguard-wt-backend-P2-131c2/services/cloud-api/src/db/pg-store.ts:73:17)
+      at async ready (/workspace/rideguard-wt-backend-P2-131c2/tests/security/p2-125s5/p2-125s5-au3.test.mts:48:3)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-131c2/tests/security/p2-125s5/p2-125s5-au3.test.mts:129:17)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    length: 351,
+    severity: 'ERROR',
+    code: '23505',
+    detail: 'Key (session_id, student_id)=(1b7a1c66-d1ea-467c-85bf-a7a65d0bc86b, 44444444-4444-4444-8444-444444444404) already exists.',
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: 'public',
+    table: 'student_dismissal',
+    column: undefined,
+    dataType: undefined,
+    constraint: 'student_dismissal_session_id_student_id_key',
+    file: 'nbtinsert.c',
+    line: '673',
+    routine: '_bt_check_unique'
+  }
+
+test at tests/security/p2-125s5/p2-125s5-au3.test.mts:1:15650
+✖ C canonical ids: UPPER path/body ids are refused without a row, or the row is canonical; audit row iff state changed (39.547526ms)
+  error: duplicate key value violates unique constraint "student_dismissal_session_id_student_id_key"
+      at /workspace/rideguard-wt-backend-P2-131c2/node_modules/pg-pool/index.js:45:11
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async PgStore.run (/workspace/rideguard-wt-backend-P2-131c2/services/cloud-api/src/db/pg-store.ts:73:17)
+      at async ready (/workspace/rideguard-wt-backend-P2-131c2/tests/security/p2-125s5/p2-125s5-au3.test.mts:48:3)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-131c2/tests/security/p2-125s5/p2-125s5-au3.test.mts:165:17)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    length: 351,
+    severity: 'ERROR',
+    code: '23505',
+    detail: 'Key (session_id, student_id)=(d8489077-35bb-4015-9fb6-11055ef15ab3, 44444444-4444-4444-8444-444444444404) already exists.',
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: 'public',
+    table: 'student_dismissal',
+    column: undefined,
+    dataType: undefined,
+    constraint: 'student_dismissal_session_id_student_id_key',
+    file: 'nbtinsert.c',
+    line: '673',
+    routine: '_bt_check_unique'
+  }
+
+test at tests/security/p2-125s5/p2-125s5-au3.test.mts:1:17278
+✖ X races: exactly one row for the winner, 0 5xx (27.707409ms)
+  error: duplicate key value violates unique constraint "student_dismissal_session_id_student_id_key"
+      at /workspace/rideguard-wt-backend-P2-131c2/node_modules/pg-pool/index.js:45:11
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async PgStore.run (/workspace/rideguard-wt-backend-P2-131c2/services/cloud-api/src/db/pg-store.ts:73:17)
+      at async ready (/workspace/rideguard-wt-backend-P2-131c2/tests/security/p2-125s5/p2-125s5-au3.test.mts:48:3)
+      at async handed (/workspace/rideguard-wt-backend-P2-131c2/tests/security/p2-125s5/p2-125s5-au3.test.mts:52:37)
+      at async TestContext.<anonymous> (/workspace/rideguard-wt-backend-P2-131c2/tests/security/p2-125s5/p2-125s5-au3.test.mts:185:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    length: 351,
+    severity: 'ERROR',
+    code: '23505',
+    detail: 'Key (session_id, student_id)=(68aa9578-46e0-4037-9aec-9edb2c938883, 44444444-4444-4444-8444-444444444404) already exists.',
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: 'public',
+    table: 'student_dismissal',
+    column: undefined,
+    dataType: undefined,
+    constraint: 'student_dismissal_session_id_student_id_key',
+    file: 'nbtinsert.c',
+    line: '673',
+    routine: '_bt_check_unique'
+  }
+# EXIT 1 2026-12-03 20:40:17 CST

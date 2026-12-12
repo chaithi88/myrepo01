@@ -17,6 +17,7 @@ import { SEED_SCHOOL_DATE } from '../src/db/seed.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
 import { openTestDb, type TestDriver } from './helpers/testDrivers.js';
+import { reuseOrInsertDismissal, terminalizeSessionDismissals } from './helpers/startProvisionedRows.js';
 
 const drivers: TestDriver[] = (process.env.RG_P2094_DRIVERS ?? 'sqljs,pglite')
   .split(',').map((d) => d.trim()).filter((d): d is TestDriver => d === 'sqljs' || d === 'pglite' || d === 'pg');
@@ -59,11 +60,11 @@ for (const driver of drivers) {
       assert.equal(c.statusCode, 201, c.body);
       const id = c.json().sessionId as string;
       assert.equal((await inject('POST', `/v1/sessions/${id}/start`, { expectedVersion: 1 })).statusCode, 200);
+      await terminalizeSessionDismissals(db, id);
       return id;
     }
     const addDismissal = (sessionId: string, studentId: string, st: string) =>
-      db.run(`INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, state, version) VALUES (?, ?, ?, ?, ?, ?, 1)`,
-        [randomUUID(), IDS.tenant, IDS.schoolOak, sessionId, studentId, st]);
+      reuseOrInsertDismissal(db, { sessionId, studentId, state: st });
     function assertGeneric500(res: Awaited<ReturnType<typeof close>>, what: string) {
       assert.equal(res.statusCode, 500, `${what}: ${res.body}`);
       const b = res.json();

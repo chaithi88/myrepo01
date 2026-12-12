@@ -10,14 +10,15 @@ type Cmd =
   | 'begin_clearing'
   | 'close'
   | 'hold'
-  | 'resume_forming';
+  | 'resume_forming'
+  | 'discard';
 
 const ALLOWED: Record<BatchState, Partial<Record<Cmd, BatchState>>> = {
-  forming: { lock: 'locked', hold: 'held' },
-  locked: { stage: 'staging', hold: 'held' },
-  staging: { begin_loading: 'loading', hold: 'held' },
-  loading: { mark_release_ready: 'release_ready', hold: 'held' },
-  release_ready: { authorize_exit: 'exit_authorized', hold: 'held' },
+  forming: { lock: 'locked', hold: 'held', discard: 'closed' },
+  locked: { stage: 'staging', hold: 'held', discard: 'closed' },
+  staging: { begin_loading: 'loading', hold: 'held', discard: 'closed' },
+  loading: { mark_release_ready: 'release_ready', hold: 'held', discard: 'closed' },
+  release_ready: { authorize_exit: 'exit_authorized', hold: 'held', discard: 'closed' },
   exit_authorized: { begin_clearing: 'clearing', hold: 'held' },
   clearing: { close: 'closed', hold: 'held' },
   closed: {},
@@ -64,6 +65,16 @@ export function transitionBatch(
       from: current,
       code: 'INVALID_TRANSITION',
       message: `Batch cannot '${command}' from '${current}'`,
+    };
+  }
+  // P2-131a3 / P2-131a5: discard is allowed only when every member visit is cancelled (or there are none).
+  // Evaluated after the source-state check so held|exit_authorized|clearing|closed stay INVALID_TRANSITION.
+  if (command === 'discard' && ctx.allMemberVisitsCancelled !== true) {
+    return {
+      ok: false,
+      from: current,
+      code: 'RECONCILIATION_INCOMPLETE',
+      message: 'Every member visit must be cancelled before the batch can be discarded',
     };
   }
   return { ok: true, from: current, to: next, version: ctx.currentVersion + 1 };

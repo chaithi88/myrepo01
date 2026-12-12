@@ -247,7 +247,7 @@ for (const driver of TEST_DRIVERS) {
         }
         const sid = await openSession();
         const [c, d] = await Promise.all([timed(() => vis(sid, randomUUID())), timed(() => vis(sid, randomUUID()))]);
-        const vrows = await count(`SELECT COUNT(*) AS c FROM student_dismissal WHERE session_id = ?`, [sid]);
+        const vrows = await count(`SELECT COUNT(*) AS c FROM student_dismissal WHERE session_id = ? AND visit_id IS NOT NULL`, [sid]);
         if (c.statusCode >= 500 || d.statusCode >= 500) {
           fiveXx += 1;
           for (const r of [c, d]) if (r.statusCode >= 500) loserMs.push(r.ms);

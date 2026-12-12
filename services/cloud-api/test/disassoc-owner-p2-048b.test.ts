@@ -23,6 +23,7 @@ import { seedSyntheticFixture, SEED_SCHOOL_DATE } from '../src/db/seed.js';
 import { IDS } from '../src/db/ids.js';
 import { buildApp } from '../src/app.js';
 import { authHeaders } from './helpers/authHeaders.js';
+import { reuseOrInsertDismissal } from './helpers/startProvisionedRows.js';
 import { TEST_DRIVERS, openTestDb } from './helpers/testDrivers.js';
 
 const require = createRequire(import.meta.url);
@@ -165,13 +166,8 @@ for (const driver of TEST_DRIVERS) {
       assert.equal(await count(`SELECT COUNT(*) AS c FROM visit_disassociation WHERE visit_id = ?`, [visitId]), 1);
     }
     async function insertDismissal(sessionId: string, studentId: string, state: string): Promise<string> {
-      const id = randomUUID();
-      await db.run(
-        `INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, visit_id, state, version)
-         VALUES (?, ?, ?, ?, ?, NULL, ?, 1)`,
-        [id, IDS.tenant, IDS.schoolOak, sessionId, studentId, state],
-      );
-      return id;
+      // P2-131b: reuse the start-provisioned expected row when present.
+      return reuseOrInsertDismissal(db, { sessionId, studentId, state });
     }
     async function insertDelegation(studentId = IDS.studentJordan, schoolDate = SEED_SCHOOL_DATE): Promise<string> {
       const id = randomUUID();
