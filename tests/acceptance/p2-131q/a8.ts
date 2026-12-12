@@ -126,9 +126,13 @@ async function stdResolved(h: Harness, thenExit: boolean): Promise<StdCtx> {
 type StdOp = 'authorizeHandoff' | 'confirmPhysicalHandoff';
 async function runStdCell(h: Harness, op: StdOp, state: 'cancelled' | 'exited' | 'pickup_resolved'): Promise<Nf33Result> {
   const id = `Q131q-15.5.1-std-${op}-${state}`;
-  if (op === 'confirmPhysicalHandoff' && state === 'cancelled') {
-    return { id, outcome: 'not-run', reason: 'not reachable via product routes: confirm-physical-handoff decides on the dismissal\'s stored visit only when releaseCommitId matches (openapi.yaml:1497-1498); a live commit blocks cancel, and a cancelled visit\'s bound row has no commit, so any releaseCommitId is 409 RELEASE_COMMIT_MISMATCH before the visit check' };
-  }
+  // History (kept): before a10 this cell was not-run — 'not reachable via product routes: confirm-physical-handoff
+  // decides on the dismissal's stored visit only when releaseCommitId matches (openapi.yaml:1497-1498); a live commit
+  // blocks cancel, and a cancelled visit's bound row has no commit, so any releaseCommitId is 409
+  // RELEASE_COMMIT_MISMATCH before the visit check'. Superseded by a10 §17 (handoff TASK-P2-131a-architect.md
+  // §17.1 :586, §17.2 :590, §17.5 :617-618): the terminal check keys on the bound visit; fixture mark-absent,
+  // cancel all_students_non_car, confirm-physical with any releaseCommitId -> 409 INVALID_TRANSITION, zero writes.
+  // Expected to fail until Backend c5 lands (§17.3).
   let ctx: StdCtx;
   try {
     ctx = state === 'cancelled' ? await stdCancelled(h) : await stdResolved(h, state === 'exited');
@@ -139,10 +143,13 @@ async function runStdCell(h: Harness, op: StdOp, state: 'cancelled' | 'exited' |
   const before = await snap(h);
   const r = op === 'authorizeHandoff'
     ? await post(h, `/v1/dismissals/${ctx.dismissalId}/handoff`, RCC, { expectedVersion: d.version, visitId: ctx.visitId })
-    : await post(h, `/v1/dismissals/${ctx.dismissalId}/confirm-physical-handoff`, RCC, { expectedVersion: d.version, releaseCommitId: ctx.commitId });
+    // cancelled bound row has no commit: "any releaseCommitId" (§17.5 :618) -> a fresh synthetic uuid.
+    : await post(h, `/v1/dismissals/${ctx.dismissalId}/confirm-physical-handoff`, RCC, { expectedVersion: d.version, releaseCommitId: ctx.commitId ?? randomUUID() });
   const changed = diff(before, await snap(h));
-  const notes = `setup=[${ctx.notes.join('; ')}] expected=409/INVALID_TRANSITION got=${cm(r)} writes=${changed.join(',') || 'none'}`;
-  if (r.statusCode === 409 && /INVALID_TRANSITION/.test(r.body) && changed.length === 0) return { id, outcome: 'passed', detail: notes };
+  // §17.2 :590 message `Visit is <state>` is checked on the cancelled cell only (the a10 cell); other std cells keep their existing oracle.
+  const msgOk = state !== 'cancelled' || r.body.includes('Visit is cancelled');
+  const notes = `setup=[${ctx.notes.join('; ')}] expected=409/INVALID_TRANSITION${state === 'cancelled' ? ' "Visit is cancelled"' : ''} got=${cm(r)} message=${(() => { try { return String(r.json().message); } catch { return '?'; } })()} writes=${changed.join(',') || 'none'}`;
+  if (r.statusCode === 409 && /INVALID_TRANSITION/.test(r.body) && msgOk && changed.length === 0) return { id, outcome: 'passed', detail: notes };
   return { id, outcome: 'failed', detail: `${notes} body=${r.body.slice(0, 160)}` };
 }
 
