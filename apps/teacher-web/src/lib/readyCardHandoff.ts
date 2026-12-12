@@ -24,20 +24,15 @@ export interface PendingRecord {
 }
 
 /**
- * P2-131a6 / NF-33: error text for a failed STANDARD single-confirm (authorize / physical).
- * A terminal visit (409 INVALID_TRANSITION) gets the fixed "not verified / nothing recorded"
- * copy; every other refusal keeps the earlier `CODE: message` text. Never a success state.
+ * P2-131a6 / NF-33: a failed STANDARD single-confirm on a terminal visit (409 INVALID_TRANSITION)
+ * gets this fixed "not verified / nothing recorded" copy; every other refusal keeps the earlier
+ * `CODE: message` text on the page. Never a success state.
  */
-export function standardHandoffErrorMessage(e: unknown): string {
-  const err = e as { status?: unknown; code?: unknown; message?: unknown } | null;
-  if (err && typeof err.code === 'string') {
-    if (err.status === 409 && err.code === 'INVALID_TRANSITION') {
-      return `${VISIT_NOT_ACTIVE_COPY} ${NOTHING_RECORDED}`;
-    }
-    return `${err.code}: ${String(err.message ?? '')}`;
-  }
-  return e instanceof Error ? e.message : 'Handoff failed';
+export function isTerminalVisitRefusal(e: unknown): boolean {
+  const err = e as { status?: unknown; code?: unknown } | null;
+  return Boolean(err) && err!.status === 409 && err!.code === 'INVALID_TRANSITION';
 }
+export const TERMINAL_VISIT_REFUSAL_MESSAGE = `${VISIT_NOT_ACTIVE_COPY} ${NOTHING_RECORDED}`;
 
 /** Injected so the page uses the real API and tests use fakes. */
 export interface HandoffDeps {

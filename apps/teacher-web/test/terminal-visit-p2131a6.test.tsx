@@ -29,7 +29,8 @@ import {
   runEnhancedAuthorize,
   runEnhancedPhysical,
   runStandardReadyCardHandoff,
-  standardHandoffErrorMessage,
+  isTerminalVisitRefusal,
+  TERMINAL_VISIT_REFUSAL_MESSAGE,
   type HandoffDeps,
 } from '../src/lib/readyCardHandoff';
 import { runDriverVerificationStep } from '../src/lib/driverVerification';
@@ -66,13 +67,18 @@ describe('a6 fixed copy on 409 INVALID_TRANSITION', () => {
     });
     it(`guardian arrival (${st})`, () => assertPlainRefusal(formatGuardianArrivalError('INVALID_TRANSITION', `Visit is ${st}`), st));
     it(`standard handoff page error (${st})`, () => {
-      assertPlainRefusal(standardHandoffErrorMessage(new ApiClientError(409, body409(st))), st);
+      assert.equal(isTerminalVisitRefusal(new ApiClientError(409, body409(st))), true);
+      assertPlainRefusal(TERMINAL_VISIT_REFUSAL_MESSAGE, st);
+      const page = readFileSync(join(__dirname, '..', 'src', 'app', 'pickup', 'page.tsx'), 'utf8');
+      const body = page.slice(page.indexOf('async function commitHandoff'), page.indexOf('async function runEnhancedStep'));
+      assert.match(body, /isTerminalVisitRefusal\(e\)\s*\? TERMINAL_VISIT_REFUSAL_MESSAGE/);
     });
   }
-  it('other standard-handoff errors keep their earlier CODE: message text', () => {
-    assert.equal(standardHandoffErrorMessage(new ApiClientError(409, { code: 'VERSION_CONFLICT', message: 'stale' })), 'VERSION_CONFLICT: stale');
-    assert.equal(standardHandoffErrorMessage(new Error('boom')), 'boom');
-    assert.equal(standardHandoffErrorMessage(null), 'Handoff failed');
+  it('only 409 INVALID_TRANSITION is the terminal-visit refusal; other standard-handoff errors keep CODE: message', () => {
+    assert.equal(isTerminalVisitRefusal(new ApiClientError(409, { code: 'VERSION_CONFLICT', message: 'stale' })), false);
+    assert.equal(isTerminalVisitRefusal(new ApiClientError(422, { code: 'INVALID_TRANSITION', message: 'x' })), false);
+    assert.equal(isTerminalVisitRefusal(new Error('boom')), false);
+    assert.equal(isTerminalVisitRefusal(null), false);
   });
   it('legacy 200 WRONG_SCOPE (pre-a6 servers, unknown visit) still renders the neutral copy and "blocked"', () => {
     assert.equal(formatEnhancedDenial('WRONG_SCOPE', 'Visit not found in school scope'), WRONG_SCOPE_COPY);

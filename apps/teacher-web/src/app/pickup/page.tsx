@@ -55,7 +55,8 @@ import {
   runEnhancedAuthorize,
   runEnhancedPhysical,
   runStandardReadyCardHandoff,
-  standardHandoffErrorMessage,
+  isTerminalVisitRefusal,
+  TERMINAL_VISIT_REFUSAL_MESSAGE,
   type HandoffDeps,
 } from '@/lib/readyCardHandoff';
 import {
@@ -190,7 +191,14 @@ export default function PickupPage() {
       setConfirmFor(null);
       if (mode === 'ENHANCED_SECURITY') setEnhancedPhysicalDone(true);
     } catch (e) {
-      const msg = standardHandoffErrorMessage(e);
+      const msg =
+        e instanceof ApiClientError
+          ? isTerminalVisitRefusal(e)
+            ? TERMINAL_VISIT_REFUSAL_MESSAGE
+            : `${e.code}: ${e.message}`
+          : e instanceof Error
+            ? e.message
+            : 'Handoff failed';
       setCardErrors((m) => ({ ...m, [dismissal.dismissalId]: msg }));
       await refresh();
     } finally {
