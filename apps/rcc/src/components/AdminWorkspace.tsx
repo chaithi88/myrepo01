@@ -102,6 +102,11 @@ export function AdminWorkspace(props: { ops: Ops }) {
             onExitVisit={(request) => void ops.exitVisit(request)}
             onBeginClearing={(request) => void ops.beginBatchClearing(request)}
             onCloseBatch={(request) => void ops.closeBatch(request)}
+            onRecordDisposition={(request) => void ops.recordDisposition(request)}
+            onRevertDisposition={(request) => void ops.revertDisposition(request)}
+            onCancelVisit={(request) => void ops.cancelVisit(request)}
+            onDiscardBatch={(request) => void ops.discardBatch(request)}
+            reconDetails={ops.reconDetails}
             onClose={(request) => void ops.closeSession(request)}
             onReopen={(request) => void ops.reopenSession(request)}
           />

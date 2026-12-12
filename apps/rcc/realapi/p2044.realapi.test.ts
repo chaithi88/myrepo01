@@ -41,6 +41,7 @@ import {
   planSessionReopen,
 } from '../src/lib/sessionClose.js';
 import { unusedSchoolDate } from './unusedSchoolDate.js';
+import { replaceDismissalRow, settleProvisionedRoster } from './rosterSetup.js';
 
 const OP_PROPOSER = '33333333-3333-4333-8333-333333334401'; // exception_operator (test-local)
 const OP_REVIEWER = '33333333-3333-4333-8333-333333334402'; // exception_operator (test-local)
@@ -74,6 +75,7 @@ async function insertUser(id: string, name: string, roles: string[]) {
 }
 
 async function insertDismissal(sessionId: string, studentId: string, state: string): Promise<string> {
+  await replaceDismissalRow(db, sessionId, studentId);
   const id = randomUUID();
   await db.run(
     `INSERT INTO student_dismissal (id, tenant_id, school_id, session_id, student_id, state, version)
@@ -160,6 +162,8 @@ describe('P2-044 real cloud-api: session close and reopen', () => {
     expect(adminRoles).toContain('school_admin');
 
     const d1 = await insertDismissal(sessionId, IDS.studentAlice, 'expected');
+    // P2-131b R2 provisioning: leave only Alice open; the rest of the provisioned roster is settled (setup only).
+    await settleProvisionedRoster(db, sessionId, [IDS.studentAlice]);
     let s = await serverSession(admin, sessionId);
     const planFor = (roles: string[], extra: Partial<Parameters<typeof planSessionClose>[0]> = {}) =>
       planSessionClose({
@@ -614,6 +618,8 @@ describe('P2-044b real cloud-api: reconciliation computed at close', () => {
     const admin = as(IDS.userOakAdmin);
     const adminRoles = await rolesOf(admin);
     const visitId = await insertVisit(sessionId, 'queued');
+    // P2-131b R2 provisioning: settle the provisioned roster so RECONCILIATION_INCOMPLETE (not DISPOSITION_INCOMPLETE) is the oracle under test.
+    await settleProvisionedRoster(db, sessionId);
     const s = await serverSession(admin, sessionId);
     for (const ref of [RECON, randomUUID()]) {
       const plan = planSessionClose({

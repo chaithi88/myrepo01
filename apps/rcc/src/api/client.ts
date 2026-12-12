@@ -10,6 +10,11 @@ import type {
   BatchTransitionResponse,
   DismissalDto,
   VisitExitBody,
+  MarkAbsentBody,
+  DismissOtherMethodBody,
+  DismissalRevertBody,
+  VisitCancelBody,
+  BatchDiscardBody,
   MeResponse,
   OperatingMode,
   SessionDto,
@@ -406,14 +411,14 @@ export class CloudApiClient {
   }
 
   /**
-   * P2-131a POST /v1/dismissals/{id}/mark-absent and /dismiss-other-method. classroom_staff only
-   * (assigned classroom) per the contract's Q1 fail-closed default. The RCC renders NO control that
-   * calls these (P2-131r item 4); they exist so a later, role-gated control (see
-   * lib/dispositions.ts canRecordDispositionInRcc) and real-API tests can bind to the exact routes.
+   * P2-131a / P2-131a4 POST /v1/dismissals/{id}/mark-absent and /dismiss-other-method. Roles (Q1
+   * approved, as reported by Coordinator): classroom_staff (assigned classroom; reasonCode optional)
+   * and school_admin (own school; reasonCode required). rcc_operator stays 403 ROLE_DENIED. The RCC
+   * control is school_admin only (lib/dispositions.ts canRecordDispositionInRcc). Never a release.
    */
   markDismissalAbsent(
     dismissalId: string,
-    body: { expectedVersion: number },
+    body: MarkAbsentBody,
     idempotencyKey: string,
   ): Promise<DismissalDto> {
     return this.request('POST', `/v1/dismissals/${encodeURIComponent(dismissalId)}/mark-absent`, {
@@ -424,13 +429,38 @@ export class CloudApiClient {
 
   dismissOtherMethod(
     dismissalId: string,
-    body: { expectedVersion: number; method: 'bus' | 'walker' },
+    body: DismissOtherMethodBody,
     idempotencyKey: string,
   ): Promise<DismissalDto> {
     return this.request('POST', `/v1/dismissals/${encodeURIComponent(dismissalId)}/dismiss-other-method`, {
       body,
       idempotencyKey,
     });
+  }
+
+  /**
+   * P2-131a4b POST /v1/dismissals/{dismissalId}/revert (revertDismissalDisposition). school_admin only.
+   * absent / bus / walker -> expected; visitId cleared; never clears a hold, never releases, never
+   * re-binds a visit (INV-REVERT-1). 409 INVALID_STATE carries details.blockers.
+   */
+  revertDismissal(dismissalId: string, body: DismissalRevertBody, idempotencyKey: string): Promise<DismissalDto> {
+    return this.request('POST', `/v1/dismissals/${encodeURIComponent(dismissalId)}/revert`, { body, idempotencyKey });
+  }
+
+  /**
+   * P2-131a3 POST /v1/visits/{visitId}/cancel (cancelVisit). rcc_operator only. Server-verified
+   * reasonCode. 409 INVALID_STATE carries details.blockers. Never a release.
+   */
+  cancelVisit(visitId: string, body: VisitCancelBody, idempotencyKey: string): Promise<VisitDto> {
+    return this.request('POST', `/v1/visits/${encodeURIComponent(visitId)}/cancel`, { body, idempotencyKey });
+  }
+
+  /**
+   * P2-131a3 POST /v1/batches/{batchId}/discard (discardBatch). rcc_operator only. Every member visit
+   * must be cancelled (else 409 RECONCILIATION_INCOMPLETE with optional details). Nothing physical claimed.
+   */
+  discardBatch(batchId: string, body: BatchDiscardBody, idempotencyKey: string): Promise<BatchTransitionResponse> {
+    return this.request('POST', `/v1/batches/${encodeURIComponent(batchId)}/discard`, { body, idempotencyKey });
   }
 
   listDismissals(sessionId: string): Promise<{ dismissals: DismissalDto[] }> {
