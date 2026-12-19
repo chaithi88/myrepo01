@@ -1,0 +1,133 @@
+start 2026-12-18 21:07:32 CST
+
+ RUN  v4.1.11 /workspace/rideguard-wt-rcc-c4-followup/apps/rcc
+
+ ✓ realapi/p2048h.realapi.test.ts > P2-048h real cloud-api: GET /v1/exceptions/{id}/eligible-owners > harness: ephemeral port (not 4000/5173); userOakRcc keeps its seeded roles 43ms
+ ✓ realapi/p2048h.realapi.test.ts > P2-048h real cloud-api: GET /v1/exceptions/{id}/eligible-owners > school_admin reads the server list; the RCC choices are exactly that list (order, userId, displayName, roles) 58ms
+stdout | realapi/p2131rpending.realapi.test.ts
+[p2131rpending] probe port=33947 driver=sqljs visitExit=present batchRoutes=present dispositions=present provisioning=present
+
+ ✓ realapi/p2048c.realapi.test.ts > P2-048c real cloud-api: harness > uses an ephemeral port (not 4000/5173); userOakRcc keeps its seeded roles 44ms
+ ✓ realapi/p2044.realapi.test.ts > P2-044 real cloud-api: harness > uses an ephemeral port, not 4000 or 5173, and userOakRcc keeps its seeded roles 40ms
+ ✓ realapi/p2048h.realapi.test.ts > P2-048h real cloud-api: GET /v1/exceptions/{id}/eligible-owners > exception_operator reads the server list; the RCC choices are exactly that list (order, userId, displayName, roles) 63ms
+ ✓ realapi/p2048h.realapi.test.ts > P2-048h real cloud-api: GET /v1/exceptions/{id}/eligible-owners > both callers get the same list for the same case; the read writes no audit row 28ms
+ ✓ realapi/p2048h.realapi.test.ts > P2-048h real cloud-api: GET /v1/exceptions/{id}/eligible-owners > rcc_operator: the RCC never calls the route (shouldFetchEligibleOwners false); TEST-ONLY raw GET is 403 ROLE_DENIED 13ms
+ ✓ realapi/p2131rpending.realapi.test.ts > P2-131r harness (always runs) > ephemeral port; userOakRcc roles unchanged; RCC renders no recording control 7ms
+ ✓ realapi/p2048c.realapi.test.ts > P2-048c real cloud-api: exception owner assign / reassign (POST /v1/exceptions/{id}/owner) > school_admin assigns (self, from the eligible-owner list); exception_operator reassigns; audit + assignment flags; the stale version is STALE_VERSION 203ms
+ ✓ realapi/p2044.realapi.test.ts > P2-044 real cloud-api: session close and reopen > gates close/reopen to school_admin, shows 409 requirement codes, and keeps cases open 202ms
+ ✓ realapi/p2048h.realapi.test.ts > P2-048h real cloud-api: GET /v1/exceptions/{id}/eligible-owners > 404 NOT_FOUND for another school's case (Pine operator, Oak case), explained as not-found and not an empty list 10ms
+ ✓ realapi/p2048h.realapi.test.ts > P2-048h real cloud-api: GET /v1/exceptions/{id}/eligible-owners > 404 NOT_FOUND for an unknown id and a malformed id 3ms
+ ✓ realapi/p2048h.realapi.test.ts > P2-048h real cloud-api: GET /v1/exceptions/{id}/eligible-owners > assigning someone from the returned list succeeds (school_admin assigns OP_B), and the re-read still matches the server 38ms
+ ✓ realapi/p2048h.realapi.test.ts > P2-048h real cloud-api: GET /v1/exceptions/{id}/eligible-owners > a user absent from the list is not offered, even when the signed-in role could act; choices never come from /v1/me 25ms
+ ✓ realapi/p2048h.realapi.test.ts > P2-048h real cloud-api: GET /v1/exceptions/{id}/eligible-owners > eligibility changes between reads: a deactivated user drops off on re-read, is no longer offered, and a TEST-ONLY raw POST gets 422 OWNER_NOT_ELIGIBLE 16ms
+ ✓ realapi/p2048h.realapi.test.ts > P2-048h real cloud-api: GET /v1/exceptions/{id}/eligible-owners > TEST-ONLY unauthenticated GET is 401 (the RCC always signs) 11ms
+ ✓ realapi/p2131rpending.realapi.test.ts > P2-131r (A) visit exit — hard assertions against the live server > rcc_operator exits a pickup_resolved visit through the RCC plan; replay with the same key is the stored response; the student and signals are untouched 100ms
+ ✓ realapi/p2131rpending.realapi.test.ts > P2-131r (A) visit exit — hard assertions against the live server > refusal codes on exit: ROLE_DENIED (admin, teacher), VALIDATION (missing / extra key), EXIT_NOT_CONFIRMED, VERSION_CONFLICT, IDEMPOTENCY_KEY_REUSE, INVALID_TRANSITION after exit, VISIT_NOT_FOUND 67ms
+ ✓ realapi/p2131rpending.realapi.test.ts > P2-131r (A) visit exit — hard assertions against the live server > BATCH_UNRESOLVED (refusal) when a bound student is not terminal; INVALID_STATE (refusal) when the batch is not exit_authorized/clearing 17ms
+ ✓ realapi/p2096f.realapi.test.ts > P2-096f real cloud-api: harness > ephemeral port (not 4000/5173); userOakRcc keeps rcc_operator + pickup_staff only 40ms
+ ✓ realapi/p2118r.realapi.test.ts > P2-118r real cloud-api: harness > ephemeral port (not 4000/5173); userOakRcc keeps rcc_operator + pickup_staff only 38ms
+ ✓ realapi/p2048c.realapi.test.ts > P2-048c real cloud-api: exception owner assign / reassign (POST /v1/exceptions/{id}/owner) > free-text reason: sent and stored exactly as typed (no trimming); whitespace-only is blocked in the UI; server caps at 500 (P2-059c) 37ms
+ ✓ realapi/p2048c.realapi.test.ts > P2-048c real cloud-api: exception owner assign / reassign (POST /v1/exceptions/{id}/owner) > rcc_operator is not offered the control; TEST-ONLY raw call gets 403 ROLE_DENIED and nothing changes 22ms
+ ✓ realapi/p2048c.realapi.test.ts > P2-048c real cloud-api: exception owner assign / reassign (POST /v1/exceptions/{id}/owner) > REASON_REQUIRED and VERSION_REQUIRED: the planner blocks; TEST-ONLY raw calls show the server codes 24ms
+ ✓ realapi/p2048c.realapi.test.ts > P2-048c real cloud-api: exception owner assign / reassign (POST /v1/exceptions/{id}/owner) > OWNER_NOT_ELIGIBLE: other-school, inactive, and guardian-only users are not offered; TEST-ONLY raw calls get 422 30ms
+ ✓ realapi/p2044.realapi.test.ts > P2-044b real cloud-api: resolution proposal and secondary approval > exception_operator proposes; a different eligible person approves with {expectedVersion, proposalId}; GET secondary-review shows it after reload 79ms
+ ✓ realapi/p2044.realapi.test.ts > P2-044b real cloud-api: resolution proposal and secondary approval > a new proposal supersedes the old one: GET secondary-review after reload shows the approval invalidated; approving the old id is PROPOSAL_SUPERSEDED 62ms
+ ✓ realapi/p2096f.realapi.test.ts > P2-096f real cloud-api: stageBatch 422 VALIDATION (P2-103) > TEST-ONLY raw call with studentIds [] → 422 VALIDATION, nothing written; RCC text is readable 74ms
+ ✓ realapi/p2096f.realapi.test.ts > P2-096f real cloud-api: stageBatch 422 VALIDATION (P2-103) > TEST-ONLY raw call with a duplicated student → 422 VALIDATION, nothing written; RCC text is readable 77ms
+ ✓ realapi/p2096f.realapi.test.ts > P2-096f real cloud-api: the RCC planner > a real locked batch whose visit has no students: the planner refuses, Stage is disabled with the reason, no stage call 38ms
+ ✓ realapi/p2048c.realapi.test.ts > P2-048c real cloud-api: exception owner assign / reassign (POST /v1/exceptions/{id}/owner) > idempotency: a retry of the same attempt reuses the key and replays the stored 200 (one write); same key + different body is 409 IDEMPOTENCY_CONFLICT 26ms
+ ✓ realapi/p2048c.realapi.test.ts > P2-048c real cloud-api: VISIT_DISASSOCIATED on the RCC handoff call > handoffOrBlock (the RCC handoff path) turns 409 VISIT_DISASSOCIATED into a visit-observation disassociation; nothing changes; no re-link 31ms
+ ✓ realapi/p2048c.realapi.test.ts > P2-048c real cloud-api: VISIT_DISASSOCIATED on the RCC handoff call > a normal visit still hands off through the same helper 10ms
+ ✓ realapi/p2048c.realapi.test.ts > P2-048c real cloud-api: VISIT_DISASSOCIATED on the RCC handoff call > P2-085r: a visit that does not carry the student gives 409 NOT_ASSOCIATED (checked before VISIT_DISASSOCIATED); nothing changes 15ms
+ ✓ realapi/p2096.realapi.test.ts > P2-096 real cloud-api: harness > ephemeral port (not 4000/5173); userOakRcc keeps its seeded roles and is not an exception_operator 45ms
+ ✓ realapi/p2118r.realapi.test.ts > P2-118r real cloud-api: second release of the same student on the same school date > handoff (RCC call site 1): 409 ALREADY_CONSUMED, nothing changes, the RCC message shows 140ms
+ ✓ realapi/p2118r.realapi.test.ts > P2-118r real cloud-api: second release of the same student on the same school date > confirm-physical-handoff (RCC call site 2): 409 ALREADY_CONSUMED, nothing changes, the RCC message shows 41ms
+ ✓ realapi/p2131rpending.realapi.test.ts > P2-131r (B) batch begin-clearing and close — hard assertions against the live server > begin-clearing -> close refused while a visit is open (RECONCILIATION_INCOMPLETE) -> exit -> close; replays are stored; no signals; the session stays active and RCC cannot close it 68ms
+ ✓ realapi/p2131rpending.realapi.test.ts > P2-131r (B) batch begin-clearing and close — hard assertions against the live server > refusal codes on begin-clearing / close: ROLE_DENIED, VALIDATION, EXIT_NOT_CONFIRMED, VERSION_CONFLICT, IDEMPOTENCY_KEY_REUSE, BATCH_NOT_FOUND, close before clearing 30ms
+ ✓ realapi/p2131rpending.realapi.test.ts > P2-131r (C) provisioning, absent / bus / walker rows, STUDENT_UNAVAILABLE — hard assertions against the live server > session start provisions one `expected` row per active Oak student (visit null, otherMethod null); the RCC lists them as awaiting a disposition; a second start is refused 10ms
+ ✓ realapi/p2096f.realapi.test.ts > P2-096f real cloud-api: the RCC planner > normal path: two visits sharing a student → the planner sends each student once and the real server stages it 29ms
+ ✓ realapi/p2096f.realapi.test.ts > P2-096f guardrails across this file > no exception resolve, no guardian-only route, never ports 4000/5173; only stage requests carry studentIds 1ms
+ ✓ realapi/p2118r.realapi.test.ts > P2-118r real cloud-api: second release of the same student on the same school date > control: a different school date is not blocked (the guard is per date) 29ms
+ ✓ realapi/p2118r.realapi.test.ts > P2-118r guardrails across this file > no reserve/commit, no exception resolve, no guardian-only route, never ports 4000/5173 0ms
+ ✓ realapi/p2044.realapi.test.ts > P2-044b real cloud-api: resolution proposal and secondary approval > TEST-ONLY raw calls with server-owned fields return PROPOSAL_SERVER_OWNED / EVIDENCE_REVISION_SERVER_OWNED (the RCC client never sends them) 37ms
+ ✓ realapi/p2044.realapi.test.ts > P2-044b real cloud-api: resolution proposal and secondary approval > only exception_operator is offered propose; school_admin and rcc_operator are refused by the planner and by the server 15ms
+ ✓ realapi/p2044.realapi.test.ts > P2-044b real cloud-api: resolution proposal and secondary approval > the case creator and the case owner cannot approve (SELF_APPROVAL_FORBIDDEN); the proposer as the only eligible person also gets SELF_APPROVAL_FORBIDDEN 45ms
+ ✓ realapi/p2044.realapi.test.ts > P2-044b real cloud-api: resolution proposal and secondary approval > a session-less case reads sessionId null; screens show it and the visit action is blocked 7ms
+ ✓ realapi/p2096.realapi.test.ts > P2-096 area 1: guardian Enhanced pickup, no delegation (partyType only) > live, outcome and handoff surfaces agree; nothing assumes a delegation id; Standard/Enhanced labels only 70ms
+ ✓ realapi/p2096.realapi.test.ts > P2-096 area 2: session close and reopen (school_admin only) > VERSION_REQUIRED (planner + server), STALE_VERSION on close, reopen needs a reason (planner + server 422 REASON_REQUIRED) 38ms
+ ✓ realapi/p2096.realapi.test.ts > P2-096 area 2: session close and reopen (school_admin only) > PRD-009.2: 409 DISPOSITION_INCOMPLETE — generic message when details are absent (1fe6030); the list when Backend P2-094 sends them 9ms
+ ✓ realapi/p2044.realapi.test.ts > P2-044b real cloud-api: reconciliation computed at close > a queued visit or an open batch gives 409 RECONCILIATION_INCOMPLETE through the admin plan; the reference id does not bypass it 20ms
+ ✓ realapi/p2044.realapi.test.ts > P2-044b real cloud-api: disassociated visit cannot be batched > POST /v1/batches with a disassociated visit gives 409 VISIT_DISASSOCIATED, shown as a reason (not a refresh conflict) 53ms
+ ✓ realapi/p2044.realapi.test.ts > P2-044 real cloud-api: mismatched_tag_plate visit disassociation > disassociates the visit observation and leaves the exception unresolved 26ms
+ ✓ realapi/p2044.realapi.test.ts > P2-044 real cloud-api: mismatched_tag_plate visit disassociation > maps a server 422 WORKFLOW_TARGET_MISSING to a visible reason 11ms
+ ✓ realapi/p2131rpending.realapi.test.ts > P2-131r (C) provisioning, absent / bus / walker rows, STUDENT_UNAVAILABLE — hard assertions against the live server > classroom_staff records absent, bus (Bob) and walker (Riley) through the contract routes; the RCC reads them as dispositions; none is a release or clears a hold 158ms
+ ✓ realapi/p2131rpending.realapi.test.ts > P2-131r (C) provisioning, absent / bus / walker rows, STUDENT_UNAVAILABLE — hard assertions against the live server > refusals: METHOD_MISMATCH (no plan / wrong plan / car plan), INVALID_TRANSITION (already recorded, held), VALIDATION (vehicle fields, bad method), VERSION_CONFLICT, IDEMPOTENCY_KEY_REUSE, IDEMPOTENCY_KEY_MISSING 51ms
+ ✓ realapi/p2096.realapi.test.ts > P2-096 area 3: secondary review — a named reviewer is never shown as approval > named reviewer, proposal, self-approval refused, approval by a different eligible person; rendered from the real review 60ms
+ ✓ realapi/p2096.realapi.test.ts > P2-096 area 5: rcc_operator sees Hold read-only > the held row shows the server reason and responsible staff, has no clear/override control, and rendering sends nothing 28ms
+ ✓ realapi/p2096.realapi.test.ts > P2-096 area 6: stale and disconnected handling > snapshot age: fresh from the server, stale after recommendedStaleAfterMs, stale when the stream is disconnected 4ms
+ ✓ realapi/p2096.realapi.test.ts > P2-096 area 6: stale and disconnected handling > lost connection: OFFLINE, offline screen, every high-impact action disabled 14ms
+ ✓ realapi/p2096.realapi.test.ts > P2-096 area 6: stale and disconnected handling > stale data: a write on an old version is a conflict, the view goes stale, nothing changes, and every mutate control is disabled 21ms
+ ✓ realapi/p2096.realapi.test.ts > P2-096 guardrails across this file > no exception resolve, no guardian-only or guardian-arrival route, never ports 4000/5173 0ms
+ ✓ realapi/p2131rpending.realapi.test.ts > P2-131r (C) provisioning, absent / bus / walker rows, STUDENT_UNAVAILABLE — hard assertions against the live server > a row bound to a queued car visit: bus is METHOD_MISMATCH (visit_id not null); absent is allowed ("absent unaffected") and the RCC still reads it as a disposition, not a release 27ms
+ ✓ realapi/p2131rpending.realapi.test.ts > P2-131r (C) provisioning, absent / bus / walker rows, STUDENT_UNAVAILABLE — hard assertions against the live server > seeded plans on the seeded school date: Bob bus and Riley walker succeed, Alice (no plan) and Jordan (car) are METHOD_MISMATCH; Riley is no longer a car student 17ms
+ ✓ realapi/p2131rpending.realapi.test.ts > P2-131r (E) full lifecycle through product routes; RCC reconciliation view agrees with the server at each step > start -> absent / bus / walker / car -> exit -> clear -> batch close -> admin session close -> SESSION_CLOSED on late writes -> reopen leaves rows 83ms
+ ✓ realapi/p2131rpending.realapi.test.ts > P2-131r (D) reconciliation summary agrees with the real session close (runs now) > open visit + open batch in the snapshot -> summary blocks; school_admin close is 409 RECONCILIATION_INCOMPLETE (refusal); rcc_operator gets no close 24ms
+ ✓ realapi/p2070b.realapi.test.ts > P2-070b real cloud-api: harness > uses an ephemeral port, not 4000 or 5173, and userOakRcc keeps its seeded roles 60ms
+ ✓ realapi/p2070b.realapi.test.ts > P2-070b real cloud-api: POST /v1/sessions/{id}/close acknowledgement cap > exactly 500 characters in both fields: the RCC plan sends and the server accepts and stores them untruncated 81ms
+ ✓ realapi/p2070b.realapi.test.ts > P2-070b real cloud-api: POST /v1/sessions/{id}/close acknowledgement cap > exactly 500 emoji (code points, 1000 UTF-16 units) in both fields: planned, sent and accepted 29ms
+ ✓ realapi/p2070b.realapi.test.ts > P2-070b real cloud-api: POST /v1/sessions/{id}/close acknowledgement cap > reasonForRemainingOpen at 501 ASCII: the RCC blocks it (nothing sent); a test-only raw call gets 422 VALIDATION and nothing is written 55ms
+stdout | realapi/p2124pending.realapi.test.ts > P2-124 harness > ephemeral port; userOakRcc roles unchanged; return-to-class contracted
+[p2124pending] hard assertions port=35271 driver=sqljs
+
+ ✓ realapi/p2070b.realapi.test.ts > P2-070b real cloud-api: POST /v1/sessions/{id}/close acknowledgement cap > reasonForRemainingOpen at 501 emoji: the RCC blocks it (nothing sent); a test-only raw call gets 422 VALIDATION and nothing is written 32ms
+ ✓ realapi/p2070b.realapi.test.ts > P2-070b real cloud-api: POST /v1/sessions/{id}/close acknowledgement cap > nextFollowUp at 501 ASCII: the RCC blocks it (nothing sent); a test-only raw call gets 422 VALIDATION and nothing is written 63ms
+ ✓ realapi/p2124pending.realapi.test.ts > P2-124 harness > ephemeral port; userOakRcc roles unchanged; return-to-class contracted 68ms
+ ✓ realapi/p2124pending.realapi.test.ts > P2-124 (A) SESSION_DATE_ACTIVE > second start on the same school date is 409 SESSION_DATE_ACTIVE; plain-words UI path points to audited reopen 50ms
+stdout | realapi/p2124.realapi.test.ts > P2-124 real cloud-api: harness > uses an ephemeral port (not 4000/5173); userOakRcc keeps seeded roles; return-to-class is in contract
+[p2124] driver=sqljs port=46631
+
+ ✓ realapi/p2124.realapi.test.ts > P2-124 real cloud-api: harness > uses an ephemeral port (not 4000/5173); userOakRcc keeps seeded roles; return-to-class is in contract 98ms
+ ✓ realapi/p2070b.realapi.test.ts > P2-070b real cloud-api: POST /v1/sessions/{id}/close acknowledgement cap > nextFollowUp at 501 emoji: the RCC blocks it (nothing sent); a test-only raw call gets 422 VALIDATION and nothing is written 44ms
+ ✓ realapi/p2118r2.realapi.test.ts > P2-118r2 F1 real cloud-api: Advance disabled on any ALREADY_CONSUMED row > harness: ephemeral port, userOakRcc roles unchanged, driver recorded 41ms
+ ✓ realapi/p2118r2.realapi.test.ts > P2-118r2 F1 real cloud-api: Advance disabled on any ALREADY_CONSUMED row > confirm-physical (release_authorized row): one POST → 409, nothing changes, Advance disabled with the reason; no further call 169ms
+ ✓ realapi/p2124pending.realapi.test.ts > P2-124 (B) return-to-class > pickup_staff returns release_authorized student; release permission invalidated 40ms
+ ✓ realapi/p2124pending.realapi.test.ts > P2-124 (B) return-to-class > handed_over student is refused with 409 HANDOFF_ALREADY_CONFIRMED; nothing written 66ms
+ ✓ realapi/p2124.realapi.test.ts > P2-124 real cloud-api: reopen Other (P2-123d) + fixed-list > Other+reasonExplanation (trim>=10) reopens; 9-char is 422 REASON_EXPLANATION_REQUIRED; fixed list still works 98ms
+ ✓ realapi/p2124.realapi.test.ts > P2-124 real cloud-api: Retain collects reason + staff + safe disposition > rcc_operator retain with collected body; not collected; absent not available for car pickup 18ms
+stdout | realapi/p2131rq12pending.realapi.test.ts
+[p2131rq12pending] probe port=35189 driver=sqljs adminRecord=present revert=present visitCancel=present batchDiscard=present
+
+ ✓ realapi/p2118r2.realapi.test.ts > P2-118r2 F1 real cloud-api: Advance disabled on any ALREADY_CONSUMED row > handoff (ready_for_pickup row): one POST → 409, Advance disabled with the reason 58ms
+ ✓ realapi/p2118r2.realapi.test.ts > P2-118r2 F1 real cloud-api: Advance disabled on any ALREADY_CONSUMED row > guardrails: no reserve/commit, no exception resolve, no guardian-only route, never ports 4000/5173 0ms
+ ✓ realapi/p2124.realapi.test.ts > P2-124 real cloud-api: competing same-date start refused (P2-123d) > second start on the same school date is 409 SESSION_DATE_ACTIVE; plain-words refusal ready 16ms
+ ✓ realapi/p2131rcloseorder.realapi.test.ts > P2-131r close error precedence (P2-131a7) > contract order is the RCC order 2ms
+ ✓ realapi/p2131rcloseorder.realapi.test.ts > P2-131r close error precedence (P2-131a7) > server and RCC agree at every step: disposition, held staff, reconciliation, then acknowledgement last 94ms
+ ✓ realapi/p2124pending.realapi.test.ts > P2-124 (B) return-to-class > mismatched expectedVersion is 409 VERSION_CONFLICT (feasible path); nothing written 68ms
+stdout | realapi/p2131rc4terminal.realapi.test.ts
+[p2131rc4terminal] probe port=39209 driver=sqljs c4TerminalGuard=present
+
+ ✓ realapi/p2124pending.realapi.test.ts > P2-124 (C) reopen Other / REASON_EXPLANATION_REQUIRED > Other with trim>=10 reasonExplanation reopens; shorter is 422 REASON_EXPLANATION_REQUIRED 47ms
+ ✓ realapi/p2131rq12pending.realapi.test.ts > P2-131r round 3 harness (always runs) > ephemeral port; userOakRcc keeps rcc_operator + pickup_staff and gets no RCC record control 13ms
+ ✓ realapi/p2131rq12pending.realapi.test.ts > P2-131r (Q1) school_admin records from RCC — hard assertions against the live server > absent with a reasonCode via the RCC plan; replay is stored; rcc_operator 403; missing / unknown reason 422; held INVALID_TRANSITION 36ms
+ ✓ realapi/p2131rq12pending.realapi.test.ts > P2-131r (Q1) school_admin records from RCC — hard assertions against the live server > bus with a matching plan records dismissed_other_method/bus; no plan -> METHOD_MISMATCH (Q3); classroom_staff still records without reasonCode 24ms
+ ✓ realapi/p2131rq12pending.realapi.test.ts > P2-131r (Q2) revert — hard assertions against the live server > absent -> expected with visitId null and otherMethod null; replay stored; ROLE_DENIED for rcc_operator and classroom_staff; reason required 20ms
+ ✓ realapi/p2131rc4terminal.realapi.test.ts > P2-131r c4 harness (always runs) > ephemeral port; userOakRcc keeps rcc_operator + pickup_staff 5ms
+ ✓ realapi/p2131rc4terminal.realapi.test.ts > P2-131r c4 — terminal visit refuses the RCC handoff routes with 409 INVALID_TRANSITION (hard) > handoff of a ready_for_pickup row bound to a terminal visit (cancelled, exited, pickup_resolved) is refused before NOT_ASSOCIATED, writes nothing, and is an RCC refusal 33ms
+ ✓ realapi/p2131rc4terminal.realapi.test.ts > P2-131r c4 — terminal visit refuses the RCC handoff routes with 409 INVALID_TRANSITION (hard) > confirm-physical-handoff on a terminal visit (row release_authorized with a release commit) is refused, writes nothing, and is an RCC refusal 26ms
+ ✓ realapi/p2131rq12pending.realapi.test.ts > P2-131r (Q2) revert — hard assertions against the live server > absent row bound to a live visit -> INVALID_STATE visit_binding_live (parsed); held -> INVALID_TRANSITION; draft session -> SESSION_NOT_ACTIVE 14ms
+ ✓ realapi/p2131rq12pending.realapi.test.ts > P2-131r (VC) visit cancel — hard assertions against the live server > all_students_non_car via the RCC plan; replay stored; school_admin 403; afterwards a school_admin revert unbinds the student 20ms
+ ✓ realapi/p2131rq12pending.realapi.test.ts > P2-131r (VC) visit cancel — hard assertions against the live server > blockers: student_not_non_car, not_disassociated, student_held (parsed); pickup_resolved INVALID_TRANSITION; nothing written 23ms
+ ✓ realapi/p2131rq12pending.realapi.test.ts > P2-131r (BD) batch discard — hard assertions against the live server > discards a batch whose only member is cancelled; replay stored; school_admin 403; a live member -> RECONCILIATION_INCOMPLETE; exit_authorized -> INVALID_TRANSITION 17ms
+ ✓ realapi/p2131rq12pending.realapi.test.ts > P2-131r (BD) batch discard — hard assertions against the live server > held batch (P2-131a5): discard is INVALID_TRANSITION; member cancel is INVALID_STATE with batch_held; session close lists hold_resolution_required; the RCC plans agree 14ms
+stdout | realapi/p2096pending.realapi.test.ts
+[p2096pending] probe port=38193 P2-094b(me.timezone)=present FORCED P2-094(disposition details)=present FORCED (probe close: 409 DISPOSITION_INCOMPLETE)
+
+ ✓ realapi/p2096pending.realapi.test.ts > P2-096 (A) GET /v1/me memberships[].timezone (1dd6c52) — Backend P2-094b > userOakRcc: membership for X-School-Id has a valid IANA timezone equal to the seeded school.timezone; RCC school date uses it and enables open session 10ms
+ ✓ realapi/p2096pending.realapi.test.ts > P2-096 (B) PRD-009.2 close 409 DISPOSITION_INCOMPLETE details (3e45faa) — Backend P2-094 > school_admin close with ≥2 non-terminal dismissals: closed details, complete sorted school-scoped list, RCC panel names everyone 25ms
+
+ Test Files  15 passed (15)
+      Tests  104 passed (104)
+   Start at  21:07:33
+   Duration  3.08s (transform 5.17s, setup 0ms, import 10.33s, tests 6.21s, environment 1ms)
+
+rc=0 end 2026-12-18 21:07:36 CST

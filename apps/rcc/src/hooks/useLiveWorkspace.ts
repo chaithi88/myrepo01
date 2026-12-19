@@ -3,7 +3,7 @@ import { buildDismissalHoldBody } from '../lib/holdBody.js';
 import { buildRetainDismissalBody } from '../lib/retainBody.js';
 import { explainCompetingSessionRefusal, isSessionStartRefusal } from '../lib/sessionStartRefusal.js';
 import { planReturnToClass } from '../lib/returnToClass.js';
-import { explainAlreadyConsumed, explainNetworkFailure, explainServerCode, isAlreadyConsumed } from '../lib/serverCodes.js';
+import { explainAlreadyConsumed, explainNetworkFailure, explainServerCode, isAlreadyConsumed, isAnswered409Refusal } from '../lib/serverCodes.js';
 import { classifyLiveError } from '../lib/liveErrorClass.js';
 import { resolveSchoolDate, schoolTimezoneFromServer } from '../lib/schoolDate.js';
 import { explainStageError, isStageValidationError, planStageBatch } from '../lib/stageBatch.js';
@@ -710,6 +710,11 @@ export function useLiveWorkspace() {
           // student as well as in the banner; applyError classifies it as a refusal (not a conflict).
           if (err instanceof CloudApiError && isAlreadyConsumed(err)) {
             setHandoffBlocks((prev) => ({ ...prev, [dismissal.dismissalId]: explainAlreadyConsumed(err.serverMessage) }));
+          }
+          // After a 409 refusal (e.g. INVALID_TRANSITION on a terminal visit) re-read the server state so
+          // the screen shows what the server has now, next to the refusal. Read only: nothing is resent.
+          if (isAnswered409Refusal(err) && session) {
+            await reloadSessionLists(session.sessionId).catch(() => undefined);
           }
           throw err;
         }

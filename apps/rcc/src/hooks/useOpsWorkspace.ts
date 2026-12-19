@@ -15,7 +15,7 @@ import {
 } from '../lib/exceptionAssign.js';
 import { explainTargetMissing, planMismatchedVisitResolve } from '../lib/c3Actions.js';
 import { explainSessionError, SESSION_CLOSE_ROLE } from '../lib/sessionClose.js';
-import { isRefusalNotConflict } from '../lib/serverCodes.js';
+import { isAnswered409Refusal, isRefusalNotConflict } from '../lib/serverCodes.js';
 import { remainingStudentsFromError, type RemainingStudents } from '../lib/remainingStudents.js';
 import {
   explainOwnerError,
@@ -426,6 +426,8 @@ export function useOpsWorkspace() {
         setReconDetails(err instanceof CloudApiError ? reconDetailsFromError(err.code, err.details) : null);
         setSessionResult(explainSessionError(code, message));
         setAction({ phase: 'failed', label: 'session close', detail: code });
+        // After an answered 409 refusal, re-read server state (read only; close is never resent).
+        if (isAnswered409Refusal(err)) await refresh();
       }
     },
     [client, refresh, roles, session],
@@ -523,6 +525,9 @@ export function useOpsWorkspace() {
           label,
           detail: err instanceof CloudApiError ? err.code : 'NETWORK',
         });
+        // After an answered 409 refusal, re-read server state (read only; the mutation is never resent).
+        // refresh() clears the banner `error`, not reconResult, so the refusal stays visible.
+        if (isAnswered409Refusal(err)) await refresh();
       }
     },
     [offline, refresh, roles],

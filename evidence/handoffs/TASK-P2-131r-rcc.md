@@ -17,6 +17,52 @@ Readiness: *implemented + simulated* (fixtures/mocks, real cloud-api for existin
 | Contract | ADR-014 (`docs/architecture/DECISIONS.md`), `docs/architecture/P2-131a_DISPOSITIONS_VISIT_EXIT_BATCH_CLOSE.md`, `packages/contracts/openapi/openapi.yaml`, `packages/contracts/fixtures/responses/*` |
 | Push / main merge | None. Coordinator merges. |
 
+## Addendum — c4 follow-up (Coordinator ask-jl5ppi, Dec 18, 2026) — INTERIM
+
+**Status: INTERIM.** Base main `ca80a480` (contains RCC c4 tip `033f608b` via `1613d011`). Worktree
+`/workspace/rideguard-wt-rcc-c4-followup`, branch `task/P2-131r-rcc-c4-followup`. No push.
+
+- **Architect ruling (Dec 12, as reported by RG Coordinator):** the global `INVALID_TRANSITION` refusal classification
+  is contract-correct; no delta needed. `VERSION_CONFLICT` and `STALE_VERSION` stay retryable conflicts.
+- **Stale comment fixed:** `apps/rcc/src/lib/reconciliation.ts:332-335` said `INVALID_TRANSITION` was "Kept out of the
+  global set". It now says it is in the global `NON_CONFLICT_409` refusal set (c4 round, Architect ruling), that the recon
+  entry is redundant and kept for clarity, and that `VERSION_CONFLICT` / `STALE_VERSION` stay retryable conflicts.
+- **Refetch after a 409 refusal — finding:** before this change the UI did **not** re-read server state after an answered
+  409 refusal in the flows below (Live re-reads only on success and via SSE snapshot events; ops/recon/close only on
+  success). Fixed in `apps/rcc`:
+  - Live handoff / confirm-physical-handoff (`hooks/useLiveWorkspace.ts`, `advanceDismissalToHandover` catch): after an
+    answered 409 refusal, `reloadSessionLists` (snapshot read only; it does not clear the error banner).
+  - Ops recon routes (`hooks/useOpsWorkspace.ts` `runRecon` catch: visit exit, begin clearing, batch close, visit cancel,
+    batch discard, record absent / bus / walker, revert) and session close (`closeSession` catch): after an answered
+    409 refusal, `await refresh()` (reads only; `reconResult` / `sessionResult` are not cleared by `refresh`).
+  - Helper `isAnswered409Refusal` in `lib/serverCodes.ts` (status 409 and code in `NON_CONFLICT_409`). Version conflicts
+    are not refetched by this path and keep their stale/refresh behaviour. Nothing is resent: the reads are GETs and no
+    mutation is repeated.
+  - Not changed: session reopen and the exception actions (resolve, proposal, secondary approval, owner assign) are
+    outside the flows named in the task.
+- **Tests:** `apps/rcc/src/lib/p2131rc4FollowupRefetch.test.tsx` (13, mounted `App` over a mocked synthetic server):
+  Live handoff (`INVALID_TRANSITION`, `ALREADY_CONSUMED`) and confirm-physical-handoff (`INVALID_TRANSITION`); ops visit
+  cancel (`INVALID_STATE`), batch discard (`RECONCILIATION_INCOMPLETE`), school_admin record (`INVALID_TRANSITION`),
+  revert (`INVALID_STATE`), session close (`DISPOSITION_INCOMPLETE`). Each asserts exactly one POST, a snapshot re-read,
+  the server's current state on screen, and the refusal text still shown. `STALE_VERSION` / `VERSION_CONFLICT` controls
+  on Live handoff and on visit cancel stay conflicts with one POST. With the hook changes reverted, 8 of the 13 fail.
+- **Backlog (logged, not fixed here):** pre-existing `VERSION_CONFLICT` screen-level gap from QA
+  `evidence/test-runs/2026-12-12-P2-131q-a9/a10/rcc-review/RCC-C4-REVIEW.md` §(1): no mounted-screen test drives
+  `VERSION_CONFLICT` to the stale banner (classification-level only; predates c4). This round adds mounted
+  `VERSION_CONFLICT` controls for Live handoff and ops visit cancel only; other screens remain uncovered.
+
+### Verification (CST, Fri 2026-12-18; logs `evidence/test-runs/2026-12-18-p2-131r-rcc-c4-followup/`)
+
+| Run | Passed | Failed | Skipped | Pending | Time |
+|---|---|---|---|---|---|
+| tsc `--noEmit` | rc 0 | – | – | – | 21:07:17–21:07:21 |
+| Unit `vitest run src` | **333** (30 files) | 0 | 0 | 0 | 21:07:21–21:07:26 |
+| Full suite, sql.js (`RUN_ALL_REALAPI=1 RCC_EXPECT_P2094=1 RCC_EXPECT_P2094B=1`) | **437** (45 files) | 0 | 0 | 0 | 21:07:26–21:07:32 |
+| Real-API, sql.js | **104** (15 files) | 0 | 0 | 0 | 21:07:32–21:07:36 |
+| Real-API, TCP pg (`rcc-realapi-pg.sh`, throwaway embedded pg 18.4, 127.0.0.1:**35259** OS-assigned, fresh DB per file, dropped, torn down) | **104** (15 files) | 0 | 0 | 0 | 21:07:36–21:08:18, rc 0 |
+
+Still open: Q-A15 and Q-LBL1 (Chandra); RG-016 and SEC-004 stay open.
+
 ## Addendum — c4 terminal-visit handoff refusal (base main `d9ec4c6e`) — INTERIM
 
 **Status: INTERIM** (Q-A15 and Q-LBL1 stay open with Chandra; fail-closed defaults kept). Worktree
