@@ -1,0 +1,11 @@
+preapply-0020.final.sql run READ ONLY (PGOPTIONS default_transaction_read_only=on; script itself BEGIN READ ONLY ... ROLLBACK)
+against the ACTUAL live 5432 rideguard_cloud, Fri Dec 18 2026 21:12:03 CST. Exit 0.
+P0_0019_index OK | P0_0019_columns OK | P0_c2_tables OK | P0_visit_party_source_column OK | P0_student_dismissal_visit_id_nullable OK  => all 5 P0 OK
+P1: 0 rows => clean pre-0020 DB (column absent)
+P2: student_dismissal rows = 2
+P3: 0 rows => empty
+P4: 0 rows (no legacy absent / dismissed_other_method rows)
+P5: 1 dismissal without visit; operational session bbbb2222-...201 (2026-09-25, active) has 1 dismissal row vs 4 active students
+    => not roster-provisioned: demo of P2-131 dispositions needs a FRESH session date (do not backfill)
+P8: student_dismissal 2, audit_event 4, outbox_event 5, vehicle_visit 1, batch 0
+GATE: PASS

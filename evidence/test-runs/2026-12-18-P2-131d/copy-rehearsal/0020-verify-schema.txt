@@ -1,0 +1,33 @@
+                         Table "public.student_dismissal"
+           Column            |  Type   | Collation | Nullable |      Default      
+-----------------------------+---------+-----------+----------+-------------------
+ id                          | uuid    |           | not null | gen_random_uuid()
+ tenant_id                   | uuid    |           | not null | 
+ school_id                   | uuid    |           | not null | 
+ session_id                  | uuid    |           | not null | 
+ student_id                  | uuid    |           | not null | 
+ visit_id                    | uuid    |           |          | 
+ state                       | text    |           | not null | 
+ release_commit_id           | uuid    |           |          | 
+ version                     | integer |           | not null | 1
+ held_responsible_staff_id   | uuid    |           |          | 
+ hold_disposition            | text    |           |          | 
+ hold_reason                 | text    |           |          | 
+ retain_safe_disposition     | text    |           |          | 
+ retain_responsible_staff_id | uuid    |           |          | 
+ other_method                | text    |           |          | 
+Indexes:
+    "student_dismissal_pkey" PRIMARY KEY, btree (id)
+    "student_dismissal_one_handoff" UNIQUE, btree (session_id, student_id) WHERE state = 'handed_over'::text
+    "student_dismissal_session_id_student_id_key" UNIQUE CONSTRAINT, btree (session_id, student_id)
+Check constraints:
+    "student_dismissal_other_method_state" CHECK (other_method IS NULL OR state = 'dismissed_other_method'::text)
+    "student_dismissal_other_method_unbound" CHECK (other_method IS NULL OR visit_id IS NULL)
+    "student_dismissal_other_method_values" CHECK (other_method IS NULL OR (other_method = ANY (ARRAY['bus'::text, 'walker'::text])))
+Foreign-key constraints:
+    "student_dismissal_school_id_fkey" FOREIGN KEY (school_id) REFERENCES school(id)
+    "student_dismissal_session_id_fkey" FOREIGN KEY (session_id) REFERENCES dismissal_session(id)
+    "student_dismissal_student_id_fkey" FOREIGN KEY (student_id) REFERENCES student(id)
+    "student_dismissal_tenant_id_fkey" FOREIGN KEY (tenant_id) REFERENCES tenant(id)
+    "student_dismissal_visit_id_fkey" FOREIGN KEY (visit_id) REFERENCES vehicle_visit(id)
+
