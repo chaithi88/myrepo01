@@ -50,3 +50,76 @@ Considered but **not** used as criteria:
 - Recorded RG-016 deferrals (`evidence/handoffs/RG-016.md`) affect whether a session can actually reach close. Examples: no route for visit exited, batch closed or `absent`; and the case-owner assignment rule (Chandra).
 - A complete post-merge run on current main would turn some "unverified" rows into a definite status. The P2-088 post-merge run is incomplete, and the PGlite p2-035 flake is untriaged.
 - RG-016 remains **PARTIALLY COMPLETE, not closed** (`docs/delivery/BACKLOG.md:157`). SEC-004 remains open.
+
+
+---
+
+## P2-131x re-assessment at `d448ce9f` (Fri 2026-12-18, from 9:09 PM CT)
+
+**Authority:** Coordinator, Fri 2026-12-18 9:09 PM CT (P2-131x). Branch `task/P2-131x-rg016-traceability-matrix` from `d448ce9f`; docs/evidence only; not merged; not pushed. Times are America/Chicago (CT).
+
+**Status: RG-016 remains OPEN. SEC-004 remains OPEN.** This section is an evidence re-assessment only. It does not close RG-016, define new criteria or change any status in `docs/delivery/`. The Oct 25/30 matrix above is kept unchanged as history; every row and criterion in it, and every supporting S-row from the Dec 3 baseline (`evidence/status/2026-12-03-rg016-wave-baseline.md` §3), is carried into the table below. Rows move only on evidence read at `d448ce9f`.
+
+### Stage definitions (kept separate)
+
+- **Implemented:** the capability exists in product code at `d448ce9f`.
+- **Integrated:** the capability is on local main `d448ce9f` together with the apps/contracts that use it (local merges only; D02).
+- **Tested:** a recorded run at or before `d448ce9f` asserts it (QA, Security, Teacher, RCC, Parent evidence as cited).
+- **Running:** present in the running local demo. At `d448ce9f` there is **no P2-131d DevOps evidence**; DevOps is running P2-131d (local demo refresh) as of Fri 2026-12-18 9:09 PM CT, as reported by Coordinator. QA c5 recorded the demo listener PIDs unchanged before and after its run (`evidence/test-runs/2026-12-12-P2-131q-c5/demo-pids-before.txt`, `demo-pids-after.txt`). So **running = in progress / pending P2-131d evidence** for every wave capability.
+- **Deployed:** **not deployed.** D02 local synthetic only; production NO-GO (Security `TASK-P2-131s-security-recheck-95074a29.md` §8).
+
+### Evidence used (read-only at `d448ce9f`)
+
+| Source | Verified content |
+|---|---|
+| Backend c4 `7908990b` (`f38eb4e2`) | Terminal-visit refusal on handoff / confirm-physical in every mode; NF-30 canonical ids on mark-absent / dismiss-other-method / revert. |
+| Backend c5 `95074a29` (`c046bee9`) | `confirmPhysicalHandoff` early guard keys on the bound visit (`if (row.visit_id)`), per a10 §17.3. Handoff `evidence/handoffs/TASK-P2-131c5-backend.md`: cloud-api 1692 tests (1683 pass, 9 skip) sql.js+PGlite; 2145 (2132 pass, 13 skip) with pg; canonical 123/123; contracts 321/0. Bus/walker bound-cancelled variants declared skipped as unreachable (0020 Q-A5 CHECK). |
+| Contracts `packages/contracts` | Routes present: mark-absent, dismiss-other-method, revert, visit exit, cancel, batch discard / begin-clearing / close. a9 Parent reverted-keeps-plan fixtures and a10 §17 wording included. Contracts tests 321/0 (re-run here at `d448ce9f`). |
+| QA final `ca80a480` (`cf96a736`) | `evidence/test-runs/2026-12-12-P2-131q-c5/SUMMARY.md`: pg pass **103/0/14/23** (140); sql.js pass **3/0/0/0**; contracts 321/0; canonical 123/0/0/0; official3 138/0/5/0. Both c5 cancelled confirm-physical cells passed (409 INVALID_TRANSITION "Visit is cancelled", zero writes). |
+| Security `35bd8753` (merged `d448ce9f`) | `evidence/handoffs/TASK-P2-131s-security-recheck-95074a29.md`: **CONDITIONAL GO** for a local synthetic demo of 95074a29 + migration 0020 only; production NO-GO. NF-33, NF-33-STD, NF-30 (sql.js, PGlite, pg), NF-31 **CLOSED**. 0020 sha256 59941e04…8556, pre-apply OK on throwaway pg. Regression 35 probes × 3 = 105 legs: 87 clean, 18 known-open legs (6 probes × 3), no new regression. Still open: OBS-NF33-STD-REVERT (Low), C9, NF-28, E6/OBS-9, C10 near-miss keys, C11-OBS-1, SEC-004, RG-016. |
+| Teacher final `5c23e179` (`3a97ecaa`) | `evidence/handoffs/TASK-P2-131t2-teacher.md` c5 rerun: cancelled confirm-physical 409 INVALID_TRANSITION in Enhanced and Standard; unit 492/0; live a6 4/0, Standard probe 1/0, dispositions 20/0, a4 6/0, Std+Enh 15/0, guardian 22/0. |
+| RCC c4 (`1613d011`, `b0c4555c`) | `evidence/handoffs/TASK-P2-131r-rcc.md` c4 addendum (**INTERIM**): 409 INVALID_TRANSITION on RCC handoff routes shown as a refusal; unit 320/0; full sql.js 424/0; real-API 104/0 sql.js and 104/0 TCP pg. |
+| Parent p5 (`a20b80b1`, `4c12e2b7`) | `evidence/handoffs/TASK-P2-131p-parent.md` follow-up 5: live rerun on `d9ec4c6e`, absent/bus/walker badges and Q2 revert as before; parent-web 135/135, parent-mobile 20/20, delegate-web 53/53. |
+
+### Matrix (all criteria kept)
+
+| Id | Criterion (verbatim) | Status at `d448ce9f` | Implemented | Integrated | Tested | Running | Deployed | Evidence |
+|---|---|---|---|---|---|---|---|---|
+| RG-016 | "All remaining students have explicit disposition" | **Met for enforcement and achievability through product routes** | yes (mark-absent, dismiss-other-method, exit, begin-clearing, batch close; `register.ts` :587, :605, :614, :1604, :1613) | yes | yes | pending P2-131d | no | QA c5 `Q131q-C-RECON-01` passed: mixed session closed via product routes only (car handed_over + exit + begin-clearing + batch close; absent/bus/walker), close 200. `Q131q-C-SESS-01`: close refused 409 DISPOSITION_INCOMPLETE while expected rows remain. `Q131q-C-SESS-02`: reopen keeps dispositions. The Oct 25 caveat (no route for absent / exited / batch closed) is resolved. |
+| PRD-006.1 | "RCC has Live, Exception, and Admin workspaces." | **Met** (unchanged) | yes | yes | yes (Oct evidence; RCC c4 full suite 424/0 sql.js) | pending P2-131d | no | Oct evidence as in the matrix above; RCC c4 addendum verification table. |
+| PRD-006.2 | "TeacherView supports classroom and pickup staff permissions." | **Met for disposition permissions, on API evidence**; browser label check not run | yes | yes | partly | pending P2-131d | no | Teacher c5 live dispositions 20/0, a4 6/0 (role, classroom-scope, cross-school refusals in `integration-dispositions-p2131t.test.ts`). QA `Q131q-C-TV-01` (TeacherView bus/walker/absent dispositions, browser) is **not-run**. |
+| PRD-006.3 | "ParentView supports family tasks." | **Met for read-only disposition status, on API/live evidence**; not re-assessed as a whole | yes | yes | partly | pending P2-131d | no | QA `Q131q-C-PAR-01` passed (absent/bus/walker, revert to expected). Parent p5 live rerun. The Oct PGlite p2-035 flake history was not re-checked here. |
+| PRD-006.4 | "Indoor displays show scoped staging information." | **Blocked** (unchanged) | no | no | no | no | no | `apps/display` still has no `src/` at `d448ce9f`; `apps/display` unchanged `b6749e9c` → `d448ce9f`. Out of scope / not authorized by t529u (baseline §3). Counts as not met. |
+| PRD-009.1 | "Car pickup, bus, and walker dismissal are supported." | **Partly met — recording/visibility only; Not met / OPEN** (R4) | recording yes; approved method-specific confirmation not decided | yes (recording) | recording yes | pending P2-131d | no | QA `Q131q-C-RCC-01`, `C-PAR-01`, `C-XSURF-01` passed (bus/walker recorded as dismissed_other_method). `Q131q-BLK-Q4` skipped BLOCKED-ON-CONTRACT: whether the classroom record is the "approved method-specific confirmation" (spec 08:19) is Chandra's call (design R4). |
+| PRD-009.2 | "RCC must identify who remains." | **Met** | yes | yes | yes | pending P2-131d | no | QA `Q131q-C-SESS-01` passed (409 DISPOSITION_INCOMPLETE while expected rows remain); Oct evidence above. |
+| PRD-009.3 | "Bus and walker flows do not borrow vehicle identification as release evidence." | **Met on the recorded negatives** | yes | yes | yes | pending P2-131d | no | QA `Q131q-C-VEH-01` passed ("17 keys refused 422 VALIDATION"); `Q131q-C-INV-01` passed (no release written). Security §5 section 2 S2-FIELDS 26 cells × 3 drivers, S2-UNAVAILABLE × 3: PASS. Teacher live test refuses a vehicle field with 422. |
+| T41 | "bus/walker dismissal" | **Covered by QA disposition cases; no test named T41 exists** | yes (recording) | yes | partly | pending P2-131d | no | `rg T41` finds no test under services/apps/tests/packages at `d448ce9f`. QA `C-RCC-01`, `C-PAR-01`, `C-XSURF-01` cover bus/walker recording. Tied to PRD-009.1 / Q4. |
+| T42 | "held student at session close" | **Met** (unchanged; holds stay effective) | yes | yes | yes | pending P2-131d | no | Oct evidence above; QA `Q131q-C-HOLD-01` passed (held record/other/revert 409; held batch discard/cancel refused). |
+| S-1 (spec 03:53) | "reconcile … visits and batch occupancy" before close | **Met through product routes** | yes | yes | yes | pending P2-131d | no | QA `C-EXIT-01`, `C-BCLOSE-01`, `C-RECON-01` passed. |
+| S-2 (spec 18:33) | "all physical batches reconciled, and authorized session closer" | **Met** (closer unchanged) | yes | yes | yes | pending P2-131d | no | QA `C-BCLOSE-01` (close with member pickup_resolved 409 RECONCILIATION_INCOMPLETE; begin-clearing, exit, close 200); `C-SESS-01` (rcc close 403 ROLE_DENIED). |
+| S-3 (spec 08:19, 08:43) | "Bus and walker dismissals use their approved method-specific confirmation"; test "bus/walker transition" incl. direct-API rejection | **Not met / OPEN** (same as PRD-009.1) | recording and guards yes | yes | guards yes | pending P2-131d | no | QA `10.5.13` (METHOD_MISMATCH, no admin override) passed; direct-API role checks in Teacher live dispositions. Approved confirmation undecided (Q4). |
+| S-4 (spec 18:15 / T48) | "Do not automatically stage an absent, already dismissed … student"; T48 staging after dismissed | **Unverified** | stage moves `expected` only (baseline) | — | no T48 test found | pending P2-131d | no | `rg T48` finds only the baseline doc at `d448ce9f`; no recorded T48 negative found. |
+| S-5 (T15) | "missed exit sensor" | **Partly: visit exit is explicit staff confirmation; T15 sensor path open** (hardware/edge, not authorized) | exit route yes; sensor no | yes (exit) | exit yes | pending P2-131d | no | QA `C-EXIT-01` passed (unconfirmed 400 EXIT_NOT_CONFIRMED; pickup_resolved → exited 200). |
+
+### Counts at `d448ce9f`
+
+- Met (enforcement/achievability or recorded evidence): RG-016, PRD-006.1, PRD-009.2, PRD-009.3, T42, S-1, S-2.
+- Partly met / evidence partial: PRD-006.2, PRD-006.3, PRD-009.1 (recording only), T41 (no named test), S-5 (no sensor).
+- Not met / OPEN: S-3.
+- Unverified: S-4.
+- Blocked: PRD-006.4.
+
+### Why RG-016 remains OPEN
+
+1. **PRD-006.4 displays:** Blocked; no display app, role, account or projection.
+2. **T15 hardware:** missed-exit sensor path not tested; hardware/edge not authorized.
+3. **PRD-009.1 / Q4:** whether classroom recording is the approved method-specific bus/walker confirmation is undecided; row stays Not met / OPEN.
+4. **SEC-004:** open (Security §8).
+5. **Open Chandra policy items:** Q4 / PRD-009.1, Q-VC1, Q-VC2 / Q-A1, Q-LBL1, Q-A2 / Q-C4, Q-A3, Q-A15, Q-C10; legacy undecided items P2-076-Q1 / Q2 / Q4, audit retention, custody, offline policy, QR bypass, delegate-without-QR. QA c5 lists 14 BLOCKED-ON-CONTRACT entries covering these. Note: Parent p5 and RCC c4 report "Q-C10 closed as skipped", as reported by Coordinator; QA's catalog and this list still carry Q-C10, and no Chandra decision on Q-C10 was found at `d448ce9f`.
+6. **Not running / not deployed:** the refreshed local demo is pending P2-131d evidence; nothing is deployed (D02 local synthetic only).
+
+### Open items carried
+
+- Architect confirmation requested by QA / the RCC review on whether the RCC UI may classify 409 INVALID_TRANSITION as a non-conflict refusal on every RCC route (`evidence/test-runs/2026-12-12-P2-131q-a9/a10/rcc-review/RCC-C4-REVIEW.md`). Not ruled here.
+- No mounted-screen test drives VERSION_CONFLICT to the stale banner (QA c5 open item 2).
+- Security OBS-NF33-STD-REVERT (Low, defense in depth).

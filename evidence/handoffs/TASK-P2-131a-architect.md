@@ -605,7 +605,7 @@ File `services/cloud-api/src/services/dismissalService.ts`, function `confirmPhy
 
 ### 17.4 Tests Backend should add (sql.js, PGlite, pg)
 
-1. **Standard, cancelled, product routes:** visit with the student bound, mark-absent, cancel `all_students_non_car`; confirm-physical with any `releaseCommitId` → 409 `INVALID_TRANSITION` `Visit is cancelled`, zero writes (dismissal state/version, audit, outbox, idempotency). Same with dismiss-other-method (bus/walker) instead of mark-absent.
+1. **Standard, cancelled, product routes:** visit with the student bound, mark-absent, cancel `all_students_non_car`; confirm-physical with any `releaseCommitId` → 409 `INVALID_TRANSITION` `Visit is cancelled`, zero writes (dismissal state/version, audit, outbox, idempotency). ~~Same with dismiss-other-method (bus/walker) instead of mark-absent.~~ **P2-131x correction (section 17.4.1):** that sentence was wrong. A `dismissed_other_method` (bus/walker) row bound to a visit is unreachable under the migration 0020 Q-A5 CHECK (`other_method IS NULL OR visit_id IS NULL`; `database/migrations/0020_p2_131_dismissal_other_method.sql` :8-9), and dismiss-other-method refuses a bound row. So bus/walker variants of this cancelled bound-visit cell are legitimately skipped as unreachable (Backend c5 did so: `evidence/handoffs/TASK-P2-131c5-backend.md` question 1). Bus/walker rows are unbound (`visit_id` NULL) and fall under section 17.4.5 (existing order: `STUDENT_UNAVAILABLE` for the unavailable student). The mark-absent variant stands.
 2. **Enhanced, cancelled, same product-route sequence** → 409 `INVALID_TRANSITION`, zero writes.
 3. **Commit mismatch on a cancelled bound row:** a fixture row bound to the cancelled visit with a null or non-matching `release_commit_id`, student not absent → 409 `INVALID_TRANSITION`, not `RELEASE_COMMIT_MISMATCH`.
 4. **Exited / pickup_resolved** with the row bound and no matching commit (fixture if needed) → 409 `INVALID_TRANSITION`. Existing matching-commit cells stay green.
@@ -629,3 +629,25 @@ Teacher cells (Teacher-owned): the updated cancelled confirm-physical assertion 
 ### OPEN remaining after this wave
 
 No new product-policy question. Unchanged: Q4 / PRD-009.1, Q-VC1, Q-VC2 / Q-A1, Q-LBL1, Q-A2/Q-C4, Q-A3, Q-A15, Q-C10.
+
+## 18. P2-131x — RG-016 traceability re-assessment at `d448ce9f` and section 17.4.1 correction (Fri 2026-12-18, from 9:09 PM CST)
+
+**Authority:** Coordinator, Fri 2026-12-18 9:09 PM CT. Branch `task/P2-131x-rg016-traceability-matrix` from `d448ce9f`; docs/evidence only; not merged; not pushed. Times are America/Chicago (CST).
+
+### 18.1 RG-016 matrix
+
+Re-assessment appended to `docs/architecture/RG016_ACCEPTANCE_MATRIX.md` ("P2-131x re-assessment at `d448ce9f`"). The Oct 25/30 matrix is kept unchanged; all 10 original rows and the 5 supporting S-rows from the Dec 3 baseline (`evidence/status/2026-12-03-rg016-wave-baseline.md` section 3) are carried, each with separate Implemented / Integrated / Tested / Running / Deployed columns and evidence citations.
+
+- Running: pending P2-131d (DevOps local demo refresh, in progress as of 9:09 PM CT as reported by Coordinator); no P2-131d evidence at `d448ce9f`.
+- Deployed: not deployed; D02 local synthetic only; production NO-GO.
+- Security `35bd8753`: CONDITIONAL GO for a local synthetic demo of 95074a29 + 0020 only; NF-33, NF-33-STD, NF-30, NF-31 CLOSED.
+- QA final (c5): pg 103/0/14/23; sql.js 3/0/0/0; canonical 123/0/0/0; official3 138/0/5/0; contracts 321/0.
+- **RG-016 stays OPEN**: PRD-006.4 displays Blocked; T15 hardware; PRD-009.1 / Q4; SEC-004; open Chandra policy items Q4 / PRD-009.1, Q-VC1, Q-VC2 / Q-A1, Q-LBL1, Q-A2 / Q-C4, Q-A3, Q-A15, Q-C10; legacy P2-076-Q1 / Q2 / Q4, audit retention, custody, offline policy, QR bypass, delegate-without-QR.
+
+### 18.2 section 17.4.1 correction
+
+Item 1 of section 17.4 said "Same with dismiss-other-method (bus/walker) instead of mark-absent." Corrected in place: a bound bus/walker row is unreachable under the 0020 Q-A5 CHECK; those cells are legitimately skipped; bus/walker rows are unbound and fall under section 17.4.5. Section 17.5's parenthetical "mark-absent or dismiss-other-method" for the QA cancelled cells has the same problem; it is noted here and left as written, because section 17.5 is QA's cell list and QA c5 ran the mark-absent fixture (`evidence/test-runs/2026-12-12-P2-131q-c5/SUMMARY.md`: "mark-absent, cancel `all_students_non_car`").
+
+### 18.3 Files
+
+`docs/architecture/RG016_ACCEPTANCE_MATRIX.md`, this handoff. No contracts, product code, migrations, `docs/delivery/*` or other owners' files changed.
