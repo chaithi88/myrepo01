@@ -160,6 +160,21 @@ export function isRefusalNotConflict(status: number, code: string): boolean {
 }
 
 /**
+ * An answered 409 that is a business refusal (NON_CONFLICT_409), as opposed to a version conflict
+ * (STALE_VERSION / VERSION_CONFLICT), a denial, or no answer. After one, screens re-read server state
+ * and never resend the mutation.
+ */
+export function isAnswered409Refusal(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    (err as { status?: unknown }).status === 409 &&
+    typeof (err as { code?: unknown }).code === 'string' &&
+    NON_CONFLICT_409.has((err as { code: string }).code)
+  );
+}
+
+/**
  * P2-096: 403 codes that are business refusals on the Enhanced handoff, not role or school
  * denials. The signed-in role is allowed; the server refused this one request. Screens show the
  * reason and stay usable instead of switching to the "denied" screen state.

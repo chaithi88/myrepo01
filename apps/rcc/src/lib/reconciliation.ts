@@ -329,9 +329,10 @@ export function batchNextStep(b: BatchDto): string {
 /** Contract 409s on the new routes that are refusals, not stale-version conflicts. */
 export const RECON_NON_CONFLICT_409: ReadonlySet<string> = new Set([
   ...NON_CONFLICT_409,
-  // INVALID_TRANSITION on these routes means the row is in a state the command cannot run from;
-  // retrying with a fresh version gets the same refusal. Kept out of the global set (other routes
-  // keep their existing classification).
+  // INVALID_TRANSITION means the row (or its visit) is in a state the command cannot run from;
+  // retrying with a fresh version gets the same refusal. Since the c4 round (P2-131a8; Architect ruling,
+  // Dec 12) it is also in the global NON_CONFLICT_409 refusal set, so this entry is redundant and kept
+  // only for clarity. VERSION_CONFLICT and STALE_VERSION stay retryable conflicts (RECON_CONFLICT_CODES).
   'INVALID_TRANSITION',
 ]);
 
