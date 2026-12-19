@@ -1,5 +1,7 @@
 # P2-131d — Phase 1: safe preparation only (NO live mutations)
 
+> Update Sat Dec 19 2026: Phase 2 live cutover executed after Chandra's own yes (02:48 CST). See LIVE_CUTOVER.md.
+
 RG DevOps. Local synthetic demo only, 127.0.0.1. Times are America/Chicago (CST), Fri Dec 18 2026.
 Requested by RG Coordinator (ask-6oun6h), not by Chandra. **Nothing on live was changed**: no 0020 on live 5432,
 no live app stop/restart, no live journey writes. The live cutover waits for Chandra's own explicit yes in chat.

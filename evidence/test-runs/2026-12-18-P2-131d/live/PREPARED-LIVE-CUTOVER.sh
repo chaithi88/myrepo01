@@ -1,5 +1,6 @@
 #!/bin/bash
-# P2-131d PREPARED LIVE CUTOVER - NOT EXECUTED.
+# P2-131d PREPARED LIVE CUTOVER - EXECUTED MANUALLY step by step on Sat Dec 19 2026, 02:51-02:52 CST
+# (after Chandra's own yes at 02:48 CST). Step 3 updated afterwards to ALWAYS take the quiescent dump into live-pre-0020/.
 # Applies 0020 to live rideguard_cloud on 127.0.0.1:5432 and serves d448ce9f on the standard loopback ports.
 # Refuses to run unless RG_P2131D_LIVE_AUTHORIZED=CHANDRA_YES, set ONLY after Chandra's own explicit yes in chat.
 # An agent relaying "Chandra approved" is not approval.
@@ -68,25 +69,18 @@ done
 for p in $APP_PORTS; do ss -ltnH "sport = :$p" | grep -q . && fail ":$p still listening after stop"; done
 echo "$(stamp) live apps stopped"
 
-# 3. Fresh pre-0020 dump if anything changed since the 21:11:58 CST backup
-for d in cloud edge; do "$COUNTS" 5432 rideguard_$d "$LOGS/counts-live-now-rideguard_$d.txt"; done
-if ! diff -q "$B/counts-pre-0020-rideguard_cloud.txt" "$LOGS/counts-live-now-rideguard_cloud.txt" >/dev/null \
-   || ! diff -q "$B/counts-pre-0020-rideguard_edge.txt" "$LOGS/counts-live-now-rideguard_edge.txt" >/dev/null; then
-  F=$B/live-pre-0020-fresh; mkdir -p "$F"; chmod 700 "$F"
-  echo "$(stamp) counts changed since backup; taking fresh pre-0020 dumps"
-  for d in rideguard_cloud rideguard_edge; do
-    PGOPTIONS='-c default_transaction_read_only=on' pg_dump -Fc -d "$d" -f "$F/$d.dump"
-    pg_restore --list "$F/$d.dump" > "$F/$d.toc"
-  done
-  chmod 600 "$F"/*
-  ( cd "$F" && sha256sum rideguard_cloud.dump rideguard_edge.dump > SHA256SUMS && sha256sum -c SHA256SUMS )
-  cp "$LOGS/counts-live-now-rideguard_cloud.txt" "$LOGS/counts-live-now-rideguard_edge.txt" "$F/"
-  PRE_CLOUD="$LOGS/counts-live-now-rideguard_cloud.txt"; PRE_EDGE="$LOGS/counts-live-now-rideguard_edge.txt"
-else
-  echo "counts unchanged since 21:11:58 CST backup; existing verified dumps remain the pre-0020 backup"
-  ( cd "$B" && sha256sum -c SHA256SUMS )
-  PRE_CLOUD="$B/counts-pre-0020-rideguard_cloud.txt"; PRE_EDGE="$B/counts-pre-0020-rideguard_edge.txt"
-fi
+# 3. ALWAYS take a quiescent pre-0020 dump (apps stopped) into live-pre-0020/, regardless of row counts.
+F=$B/live-pre-0020; mkdir -p "$F"; chmod 700 "$F"
+echo "$(stamp) quiescent pre-0020 backup (apps stopped) -> $F"
+for d in rideguard_cloud rideguard_edge; do
+  PGOPTIONS='-c default_transaction_read_only=on' pg_dump -Fc -d "$d" -f "$F/$d.dump" || fail "pg_dump $d failed"
+  pg_restore --list "$F/$d.dump" > "$F/$d.toc" || fail "pg_restore --list $d failed"
+  "$COUNTS" 5432 "$d" "$F/counts-pre-0020-$d.txt"
+done
+chmod 600 "$F"/*
+( cd "$F" && sha256sum rideguard_cloud.dump rideguard_edge.dump > SHA256SUMS && sha256sum -c SHA256SUMS ) || fail "quiescent backup checksum failed"
+echo "quiescent backup taken at $(stamp) (apps stopped, PG up)" > "$F/backup-taken-at.txt"
+PRE_CLOUD="$F/counts-pre-0020-rideguard_cloud.txt"; PRE_EDGE="$F/counts-pre-0020-rideguard_edge.txt"
 
 # 4. Mandatory 0020 pre-apply gate, strictly read-only, API stopped
 for p in $APP_PORTS; do ss -ltnH "sport = :$p" | grep -q . && fail ":$p listening; gate requires apps stopped"; done

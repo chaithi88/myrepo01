@@ -1,7 +1,9 @@
 # DEMO_SCRIPT draft — d448ce9f + migration 0020 (P2-131 dispositions / reconciliation / close)
 
-Status: PREPARED ONLY. Live still serves c8e0662e + 0019. Live refresh needs Chandra's own yes.
-All steps that write are for AFTER the live cutover and only if Chandra authorizes demo writes on live.
+Status: LIVE now serves d448ce9f + 0020 (cutover Sat Dec 19 2026, 02:52 CST, after Chandra's own yes at 02:48 CST).
+No fresh live session date has been created.
+Every step below writes (session create/start, dispositions, close). NONE were run on live: Chandra's approval excluded live session writes.
+Run them on live only if Chandra authorizes demo writes on live.
 Steps verified on the COPY (disposable PG 55433 / API 14000) on Fri Dec 18 2026, 21:15–21:17 CST, are marked [COPY PASS].
 
 Access: localhost only, from this computer's desktop browser. Not reachable from Chandra's own device; never a public URL.
