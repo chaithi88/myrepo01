@@ -1,0 +1,1279 @@
+▶ cloud-api M1 persistence slice
+  ✔ GET /health (14.320461ms)
+  ✔ GET /v1/me returns membership for school scope (2.319001ms)
+  ✔ cross-school denial: Oak actor cannot use Pine school header (1.329203ms)
+  ✔ happy path: session → visit → batch stage → handoff → authorize exit (42.267243ms)
+  ✔ duplicate Idempotency-Key replays same response (2.725394ms)
+  ✔ stale expectedVersion is denied with VERSION_CONFLICT (5.43672ms)
+  ✔ cannot attach Pine student to Oak visit (cross-school) (5.031393ms)
+  ✔ Enhanced Security denies release without driver verification (19.397258ms)
+  ✔ bay fields are rejected (PRD-004) (1.176044ms)
+  ✔ observation duplicate device sequence returns duplicate:true (6.400219ms)
+  ✔ list sessions is school-scoped (2.001554ms)
+✔ cloud-api M1 persistence slice (239.63657ms)
+▶ P2-123k-a AR/AU/OBS (sqljs)
+  ✔ C5: present-but-invalid authorizationRevision is 422 VALIDATION (fixed message, no echo), nothing written (38.776959ms)
+  ✔ C5: JSON 1.0 is accepted; omitted derives the grant revision; stored/echoed value is the grant's, never the client's (10.356628ms)
+  ✔ C1: sent matching revision is 201 and stores the grant value; sent mismatch is 409 STALE_AUTHORIZATION after binding, nothing written (84.35779ms)
+  ✔ C1: guardian stores 0 and ignores a sent valid revision; person_ref is the guardian (5.491083ms)
+  ✔ C1: 404 / ENHANCED_ONLY / binding 403 precede 422 and 409; revoked grant is 403 not STALE_AUTHORIZATION (16.173942ms)
+  ✔ C3 / INV-AR-TERMINAL: every production UPDATE of delegation.authorization_revision also sets a terminal state; revoke is the sole bump (15.239698ms)
+  ✔ C8: 422/409 verification refusals and already_committed revoke write no audit, no idempotency, no verification row (45.38871ms)
+  ✔ C11: delegation-route release.reserve audit studentId is the grant row value, not a client alias (9.716997ms)
+  ✔ C13: expireOpenInvitations SELECT is ordered by id; two sweeps write one expiry audit and do not deadlock (2.49477ms)
+  ✔ OBS-10: lockStudentRelease advisory key lower-cases studentId (stable across case variants; NF-20 order unchanged) (0.470346ms)
+✔ P2-123k-a AR/AU/OBS (sqljs) (343.679384ms)
+▶ P2-123k-a AR/AU/OBS (pglite)
+  ✔ C5: present-but-invalid authorizationRevision is 422 VALIDATION (fixed message, no echo), nothing written (85.466148ms)
+  ✔ C5: JSON 1.0 is accepted; omitted derives the grant revision; stored/echoed value is the grant's, never the client's (63.679146ms)
+  ✔ C1: sent matching revision is 201 and stores the grant value; sent mismatch is 409 STALE_AUTHORIZATION after binding, nothing written (148.320899ms)
+  ✔ C1: guardian stores 0 and ignores a sent valid revision; person_ref is the guardian (24.941535ms)
+  ✔ C1: 404 / ENHANCED_ONLY / binding 403 precede 422 and 409; revoked grant is 403 not STALE_AUTHORIZATION (69.450657ms)
+  ✔ C3 / INV-AR-TERMINAL: every production UPDATE of delegation.authorization_revision also sets a terminal state; revoke is the sole bump (47.93917ms)
+  ✔ C8: 422/409 verification refusals and already_committed revoke write no audit, no idempotency, no verification row (90.183179ms)
+  ✔ C11: delegation-route release.reserve audit studentId is the grant row value, not a client alias (32.004833ms)
+  ✔ C13: expireOpenInvitations SELECT is ordered by id; two sweeps write one expiry audit and do not deadlock (12.468664ms)
+  ✔ OBS-10: lockStudentRelease advisory key lower-cases studentId (stable across case variants; NF-20 order unchanged) (0.45512ms)
+✔ P2-123k-a AR/AU/OBS (pglite) (2501.186235ms)
+▶ P2-123k-b AU-3 audit coverage (sqljs)
+  ✔ session.started: success writes one event with catalog keys, real actor, session_id; create_session is not duplicated (19.663393ms)
+  ✔ session.started: refusals and replay write no event; losing start keeps draft (7.918717ms)
+  ✔ session.started: injected audit failure rolls back the start (4.420596ms)
+  ✔ session.started race: concurrent starts leave exactly one event and one active session (18.771583ms)
+  ✔ dismissal.release_authorized + physical_handoff_confirmed: Standard path, catalog keys, stored releaseCommitId, no refusal audit (17.600913ms)
+  ✔ dismissal.release_authorized: audit ids come from the stored row, not a client alias (8.756826ms)
+  ✔ double confirm and confirm-vs-hold races: exactly one winning confirm event (61.279895ms)
+  ✔ guardian_invitation.created / accepted / approved / denied: catalog keys, real actors, no secrets, refusals silent (16.001934ms)
+  ✔ guardian_invitation.approved: existing relationship branch sets relationshipCreated false with canonical id (2.747955ms)
+  ✔ accept vs deny and approve vs deny races: exactly one winning invitation decision event (44.471395ms)
+  ✔ guardian_invitation.created / updated on import commit: real importing actor, no CSV/note/permissions leakage (12.593294ms)
+✔ P2-123k-b AU-3 audit coverage (sqljs) (340.489991ms)
+▶ P2-123k-b AU-3 audit coverage (pglite)
+  ✔ session.started: success writes one event with catalog keys, real actor, session_id; create_session is not duplicated (29.584663ms)
+  ✔ session.started: refusals and replay write no event; losing start keeps draft (26.227441ms)
+  ✔ session.started: injected audit failure rolls back the start (16.874662ms)
+  ✔ session.started race: concurrent starts leave exactly one event and one active session (78.362141ms)
+  ✔ dismissal.release_authorized + physical_handoff_confirmed: Standard path, catalog keys, stored releaseCommitId, no refusal audit (84.280935ms)
+  ✔ dismissal.release_authorized: audit ids come from the stored row, not a client alias (56.518602ms)
+  ✔ double confirm and confirm-vs-hold races: exactly one winning confirm event (375.4266ms)
+  ✔ guardian_invitation.created / accepted / approved / denied: catalog keys, real actors, no secrets, refusals silent (55.824206ms)
+  ✔ guardian_invitation.approved: existing relationship branch sets relationshipCreated false with canonical id (9.50053ms)
+  ✔ accept vs deny and approve vs deny races: exactly one winning invitation decision event (180.443768ms)
+  ✔ guardian_invitation.created / updated on import commit: real importing actor, no CSV/note/permissions leakage (45.124254ms)
+✔ P2-123k-b AU-3 audit coverage (pglite) (2812.759808ms)
+▶ P2-123j AU-1/AU-2 audit coverage (sqljs)
+  ✔ create writes one delegation.created with the contracted keys; replay writes none (18.479247ms)
+  ✔ refused create writes no audit row (2.474126ms)
+  ✔ confirmed revoke writes one delegation.revoked with the request reason; already_committed and refusals write none (7.435663ms)
+  ✔ lazyExpire: first read writes one delegation.expired; second write none; refused revoke rolls flip+audit back (7.039861ms)
+  ✔ 10 concurrent first-touch readers write exactly one delegation.expired (11.224337ms)
+  ✔ delegation-route reserve and commit write one release audit each; replay and refusal write none (17.648084ms)
+  ✔ invitation sweep writes one guardian_invitation.expired per overdue row and none on a second sweep; concurrent CAS writes one (4.645405ms)
+  ✔ concurrent expire vs accept/approve: exactly one expiry audit, never a successful accept/approve after expiry (18.801946ms)
+revoke-vs-commit tally (sqljs): {"revoke=200/confirmed commit=409 state=revoked revokedAudits=1 commitAudits=0":6}
+  ✔ concurrent revoke vs commit: exactly one winning event (revoked or commit), never both audits (43.748664ms)
+✔ P2-123j AU-1/AU-2 audit coverage (sqljs) (251.174492ms)
+▶ P2-123j AU-1/AU-2 audit coverage (pglite)
+  ✔ create writes one delegation.created with the contracted keys; replay writes none (21.301287ms)
+  ✔ refused create writes no audit row (4.95014ms)
+  ✔ confirmed revoke writes one delegation.revoked with the request reason; already_committed and refusals write none (19.84176ms)
+  ✔ lazyExpire: first read writes one delegation.expired; second write none; refused revoke rolls flip+audit back (19.750066ms)
+  ✔ 10 concurrent first-touch readers write exactly one delegation.expired (42.760506ms)
+  ✔ delegation-route reserve and commit write one release audit each; replay and refusal write none (66.287935ms)
+  ✔ invitation sweep writes one guardian_invitation.expired per overdue row and none on a second sweep; concurrent CAS writes one (22.720938ms)
+  ✔ concurrent expire vs accept/approve: exactly one expiry audit, never a successful accept/approve after expiry (63.400444ms)
+revoke-vs-commit tally (pglite): {"revoke=200/confirmed commit=409 state=revoked revokedAudits=1 commitAudits=0":6}
+  ✔ concurrent revoke vs commit: exactly one winning event (revoked or commit), never both audits (231.403382ms)
+✔ P2-123j AU-1/AU-2 audit coverage (pglite) (2300.918731ms)
+▶ P2-004 success reserve→commit
+  ✔ pickup_staff reserves and commits; grant consumed once (21.574104ms)
+✔ P2-004 success reserve→commit (130.262871ms)
+▶ P2-004 validate does not consume
+  ✔ validate leaves grant active when not yet committed (fresh delegation) (6.829407ms)
+✔ P2-004 validate does not consume (7.075959ms)
+▶ P2-004 expire reservation
+  ✔ expired reservation cannot commit (7.787653ms)
+✔ P2-004 expire reservation (8.00376ms)
+▶ P2-004 revoke vs commit races
+  ✔ revoke-before-commit denies release (7.69577ms)
+  ✔ commit-before-revoke returns already_committed + staff alert (8.060241ms)
+✔ P2-004 revoke vs commit races (16.035995ms)
+▶ P2-004 idempotent replay
+  ✔ same idempotency key returns one releaseCommitId (6.480469ms)
+✔ P2-004 idempotent replay (6.693103ms)
+▶ P2-004 stale revision/epoch and role/school denial
+  ✔ stale authorization revision denied at reserve (2.439279ms)
+  ✔ stale edge epoch denied (3.018131ms)
+  ✔ classroom_staff denied reserve; guardian denied commit; wrong school denied (4.338066ms)
+  ✔ Standard session cannot reserve (Enhanced-only) (1.928009ms)
+✔ P2-004 stale revision/epoch and role/school denial (12.121807ms)
+▶ P2-042d (sqljs)
+  ▶ B1 separation (obs a)
+    ✔ proposal is stored with its proposer; only exception_operator may propose (10.416101ms)
+    ✔ approver cannot author or edit the proposal (proposedResolution/proposerUserId/proposalDigest rejected) (3.904688ms)
+    ✔ approver = proposer → 403 SELF_APPROVAL_FORBIDDEN (2.252154ms)
+    ✔ approver = case creator → 403 SELF_APPROVAL_FORBIDDEN (3.836872ms)
+    ✔ approver = case owner → 403 SELF_APPROVAL_FORBIDDEN (1.85819ms)
+    ✔ independent reviewer approves; resolver = approver is rejected at resolve; an independent resolver passes the gate (7.485139ms)
+    ✔ if the approver later becomes the case owner, the approval no longer counts at resolve (1.313887ms)
+  ✔ B1 separation (obs a) (32.071646ms)
+  ▶ B1 server-owned evidence revision (obs b)
+    ✔ client-supplied evidenceRevision is rejected on proposal and on approval (6.051487ms)
+    ✔ a changed proposal increments the server revision; the prior approval is stale at resolve and cannot be re-used (10.771707ms)
+    ✔ a tampered stored proposal (resolution edited in place) fails the digest check (0.942384ms)
+  ✔ B1 server-owned evidence revision (obs b) (18.087536ms)
+  ✔ self-approval with no other eligible reviewer returns 403 SELF_APPROVAL_FORBIDDEN, not 409 (5.983083ms)
+  ▶ A2 close/reopen roll back on a forced failure (obs f)
+    ✔ setup (6.91969ms)
+    ✔ close: failing outbox write (after session, report, audit writes) rolls everything back (5.736997ms)
+    ✔ close: failing audit write rolls back the session update (2.400743ms)
+    ✔ close: post-write integrity failure (exception state changed) returns 500 and rolls back, including the change (2.801023ms)
+    ✔ close succeeds once nothing is forced (2.508891ms)
+    ✔ reopen: failing audit write rolls back (3.40349ms)
+    ✔ reopen: post-write integrity failure (closure report rewritten) returns 500 and rolls back the rewrite (4.21153ms)
+  ✔ A2 close/reopen roll back on a forced failure (obs f) (28.453975ms)
+  ▶ disassociated visit excluded from batching and release (obs e)
+    ✔ a disassociated queued visit without vehicle/family is rejected from a new batch (43.182652ms)
+    ✔ control: an ordinary queued visit with vehicle and family is still batchable (1.88744ms)
+    ✔ release path: a batch already holding such a visit cannot be staged or exit-authorized; no signal command (2.996351ms)
+  ✔ disassociated visit excluded from batching and release (obs e) (48.333241ms)
+  ✔ GET /v1/exceptions/{id}/secondary-review shows proposal, revision, approvals, and invalidation after a change (12.740899ms)
+  ✔ VERSION_REQUIRED (409) when expectedVersion is omitted on close, reopen, and secondary approvals (10.180566ms)
+  ▶ A2 reconciliation is computed at close; a client-typed reconciliationReportId cannot bypass it (item 7)
+    ✔ unreconciled visit blocks close regardless of the client id; nothing changes (6.947458ms)
+    ✔ an open batch blocks close regardless of the client id (4.323879ms)
+  ✔ A2 reconciliation is computed at close; a client-typed reconciliationReportId cannot bypass it (item 7) (11.480291ms)
+✔ P2-042d (sqljs) (294.047192ms)
+▶ P2-042d (pglite)
+  ▶ B1 separation (obs a)
+    ✔ proposal is stored with its proposer; only exception_operator may propose (24.01557ms)
+    ✔ approver cannot author or edit the proposal (proposedResolution/proposerUserId/proposalDigest rejected) (6.211907ms)
+    ✔ approver = proposer → 403 SELF_APPROVAL_FORBIDDEN (5.735855ms)
+    ✔ approver = case creator → 403 SELF_APPROVAL_FORBIDDEN (5.024916ms)
+    ✔ approver = case owner → 403 SELF_APPROVAL_FORBIDDEN (6.416968ms)
+    ✔ independent reviewer approves; resolver = approver is rejected at resolve; an independent resolver passes the gate (33.091381ms)
+    ✔ if the approver later becomes the case owner, the approval no longer counts at resolve (5.06169ms)
+  ✔ B1 separation (obs a) (86.135455ms)
+  ▶ B1 server-owned evidence revision (obs b)
+    ✔ client-supplied evidenceRevision is rejected on proposal and on approval (21.774083ms)
+    ✔ a changed proposal increments the server revision; the prior approval is stale at resolve and cannot be re-used (51.494247ms)
+    ✔ a tampered stored proposal (resolution edited in place) fails the digest check (2.923375ms)
+  ✔ B1 server-owned evidence revision (obs b) (76.396349ms)
+  ✔ self-approval with no other eligible reviewer returns 403 SELF_APPROVAL_FORBIDDEN, not 409 (30.057467ms)
+  ▶ A2 close/reopen roll back on a forced failure (obs f)
+    ✔ setup (24.660055ms)
+    ✔ close: failing outbox write (after session, report, audit writes) rolls everything back (23.572416ms)
+    ✔ close: failing audit write rolls back the session update (12.633086ms)
+    ✔ close: post-write integrity failure (exception state changed) returns 500 and rolls back, including the change (20.322275ms)
+    ✔ close succeeds once nothing is forced (15.266004ms)
+    ✔ reopen: failing audit write rolls back (14.409105ms)
+    ✔ reopen: post-write integrity failure (closure report rewritten) returns 500 and rolls back the rewrite (24.155454ms)
+  ✔ A2 close/reopen roll back on a forced failure (obs f) (135.571964ms)
+  ▶ disassociated visit excluded from batching and release (obs e)
+    ✔ a disassociated queued visit without vehicle/family is rejected from a new batch (74.087165ms)
+    ✔ control: an ordinary queued visit with vehicle and family is still batchable (7.757072ms)
+    ✔ release path: a batch already holding such a visit cannot be staged or exit-authorized; no signal command (8.853779ms)
+  ✔ disassociated visit excluded from batching and release (obs e) (90.967004ms)
+  ✔ GET /v1/exceptions/{id}/secondary-review shows proposal, revision, approvals, and invalidation after a change (51.474136ms)
+  ✔ VERSION_REQUIRED (409) when expectedVersion is omitted on close, reopen, and secondary approvals (41.916126ms)
+  ▶ A2 reconciliation is computed at close; a client-typed reconciliationReportId cannot bypass it (item 7)
+    ✔ unreconciled visit blocks close regardless of the client id; nothing changes (36.132724ms)
+    ✔ an open batch blocks close regardless of the client id (28.711658ms)
+  ✔ A2 reconciliation is computed at close; a client-typed reconciliationReportId cannot bypass it (item 7) (65.118937ms)
+  ▶ migration 0014 is additive on Postgres
+    ✔ no drops, rewrites, or NOT NULL columns added to existing tables; IF NOT EXISTS everywhere (0.697346ms)
+    ✔ applies twice onto a pre-0014 database without touching existing rows (23.256954ms)
+  ✔ migration 0014 is additive on Postgres (24.084311ms)
+✔ P2-042d (pglite) (2437.933179ms)
+▶ P2-123k-b C10 runtime forbiddenPayloadKeys (sqljs)
+  ✔ catalog includes the C10 additions and a legal payload is stored (2.06455ms)
+  ✔ each catalog key, case/snake variants, and nested forms are rejected and write no row (22.762873ms)
+✔ P2-123k-b C10 runtime forbiddenPayloadKeys (sqljs) (74.129715ms)
+▶ P2-123k-b C10 runtime forbiddenPayloadKeys (pglite)
+  ✔ catalog includes the C10 additions and a legal payload is stored (2.950303ms)
+  ✔ each catalog key, case/snake variants, and nested forms are rejected and write no row (162.674533ms)
+✔ P2-123k-b C10 runtime forbiddenPayloadKeys (pglite) (1946.173093ms)
+▶ P2-010 / SEC-014 claim resolve + mint/renew
+  ✔ resolves synth-claim-jordan as eligible with presentation null; no PII in claim (13.448947ms)
+  ✔ approve-access reveals minimized childLabel only (2.453446ms)
+  ✔ mints presentation (mockMint:false); renew invalidates prior; validate old fails (23.134857ms)
+  ✔ mint without approve-access → 403 ACCESS_NOT_APPROVED (5.662142ms)
+  ✔ unknown claim → invalid (1.050595ms)
+  ✔ revoked grant cannot mint (3.705315ms)
+  ✔ consumed grant cannot mint (3.891869ms)
+  ✔ staff validate requires auth; public claim resolve does not (2.324073ms)
+  ✔ P2-021e: before window_start → wrong-window; mint presentation null (4.309783ms)
+  ✔ P2-021e: past window_end → expired (lazy-expire), not wrong-window (4.797389ms)
+✔ P2-010 / SEC-014 claim resolve + mint/renew (175.384728ms)
+▶ P2-012 claims rate-limit
+  ✔ burst resolve → 429 RATE_LIMITED with Retry-After; recovers after window (20.721443ms)
+  ✔ per-IP limit trips independently of claim key (4.622737ms)
+✔ P2-012 claims rate-limit (133.556813ms)
+▶ P2-012 possession-before-mint
+  ✔ approve then mint succeeds; renew after approve+mint succeeds (12.481882ms)
+✔ P2-012 possession-before-mint (12.716694ms)
+▶ TASK-P2-030a classroom assignment
+  ✔ GET /v1/me publishes only the actor school assignments (Oak teacher → room-101) (18.472484ms)
+  ✔ classroom staff dismissal list and snapshot stay on the one assigned room (18.591301ms)
+  ✔ switch and reconnect do not union rooms (223.482979ms)
+  ✔ unauthorized classroom and cross-school fail closed (17.238253ms)
+  ✔ broader role still receives school dismissals, each with classroomId (8.16747ms)
+✔ TASK-P2-030a classroom assignment (406.177691ms)
+▶ P2-065 close acknowledgement 500 cap (sqljs)
+  ✔ reasonForRemainingOpen 501 code points (ascii) → 422 VALIDATION, nothing written (26.230667ms)
+  ✔ reasonForRemainingOpen 501 code points (emoji) → 422 VALIDATION, nothing written (8.529647ms)
+  ✔ nextFollowUp 501 code points (ascii) → 422 VALIDATION, nothing written (10.031732ms)
+  ✔ nextFollowUp 501 code points (emoji) → 422 VALIDATION, nothing written (6.8427ms)
+  ✔ exactly 500 code points in both fields (emoji = 1000 UTF-16 units) → 200, stored untruncated (8.688831ms)
+  ✔ required-field rules unchanged: blank / missing / non-string → 422 VALIDATION (8.242845ms)
+  ✔ a stored pre-cap row with 2000-char acknowledgement fields still reads back (reopen) unchanged (8.801988ms)
+✔ P2-065 close acknowledgement 500 cap (sqljs) (197.004255ms)
+▶ P2-065 close acknowledgement 500 cap (pglite)
+  ✔ reasonForRemainingOpen 501 code points (ascii) → 422 VALIDATION, nothing written (51.104226ms)
+  ✔ reasonForRemainingOpen 501 code points (emoji) → 422 VALIDATION, nothing written (33.472111ms)
+  ✔ nextFollowUp 501 code points (ascii) → 422 VALIDATION, nothing written (38.151016ms)
+  ✔ nextFollowUp 501 code points (emoji) → 422 VALIDATION, nothing written (30.602172ms)
+  ✔ exactly 500 code points in both fields (emoji = 1000 UTF-16 units) → 200, stored untruncated (36.233271ms)
+  ✔ required-field rules unchanged: blank / missing / non-string → 422 VALIDATION (38.262237ms)
+  ✔ a stored pre-cap row with 2000-char acknowledgement fields still reads back (reopen) unchanged (46.953141ms)
+✔ P2-065 close acknowledgement 500 cap (pglite) (2208.282983ms)
+▶ P2-123e consumed-grant verification (sqljs)
+  ✔ delegate commit then verify is accepted (201) (32.340182ms)
+  ✔ return-to-class then verify is 403 AUTHORIZATION_INVALID with zero writes (28.602488ms)
+  ✔ return-to-class then O2 takeover: delegation-id claim is 422 DRIVER_PERSON_MISMATCH (20.052014ms)
+  ✔ guardian return-to-class then same-party re-authorization verify is 201 (17.027298ms)
+  ✔ revoked grant verification remains 403 AUTHORIZATION_INVALID with zero writes (7.675788ms)
+  ✔ expired grant verification remains 403 AUTHORIZATION_INVALID with zero writes (7.878966ms)
+P2-123e race outcomes (sqljs): [{"round":0,"verify":201,"rtc":200,"listed":true},{"round":1,"verify":201,"rtc":200,"listed":true},{"round":2,"verify":201,"rtc":200,"listed":true},{"round":3,"verify":201,"rtc":200,"listed":true}]
+  ✔ real pg race: return-to-class versus verify has only legal outcomes (55.485239ms)
+✔ P2-123e consumed-grant verification (sqljs) (290.619505ms)
+▶ P2-123e consumed-grant verification (pglite)
+  ✔ delegate commit then verify is accepted (201) (78.056007ms)
+  ✔ return-to-class then verify is 403 AUTHORIZATION_INVALID with zero writes (124.843116ms)
+  ✔ return-to-class then O2 takeover: delegation-id claim is 422 DRIVER_PERSON_MISMATCH (120.157764ms)
+  ✔ guardian return-to-class then same-party re-authorization verify is 201 (92.26174ms)
+  ✔ revoked grant verification remains 403 AUTHORIZATION_INVALID with zero writes (40.759603ms)
+  ✔ expired grant verification remains 403 AUTHORIZATION_INVALID with zero writes (29.542259ms)
+P2-123e race outcomes (pglite): [{"round":0,"verify":201,"rtc":200,"listed":true},{"round":1,"verify":201,"rtc":200,"listed":true},{"round":2,"verify":201,"rtc":200,"listed":true},{"round":3,"verify":201,"rtc":200,"listed":true}]
+  ✔ real pg race: return-to-class versus verify has only legal outcomes (403.990257ms)
+✔ P2-123e consumed-grant verification (pglite) (2788.809406ms)
+▶ P2-050e deactivated owner-at-create and secondary reviewer (sqljs)
+  ✔ create with a deactivated owner -> 422 OWNER_NOT_STAFF, nothing written (4.829125ms)
+  ✔ create with an active owner is unchanged (201, in_progress, owner set); omitted owner stays open/null (5.225807ms)
+  ✔ create with a deactivated secondaryReviewerUserId -> 422 REVIEWER_NOT_QUALIFIED, nothing written (3.792743ms)
+  ✔ owner deactivated after a successful create: a new create naming them is refused (eligibility is live) (6.864316ms)
+  ✔ deactivated reviewer: auth rejects over HTTP (401); at the data layer approval -> 403 ROLE_DENIED, nothing written (14.39226ms)
+  ✔ approve, then deactivate the reviewer, then resolve -> SECONDARY_APPROVAL_INVALID; read shows not eligible (15.561125ms)
+  ✔ reactivating the user restores eligibility (computed live, nothing persisted by the read) (8.485668ms)
+  ✔ existing separation still holds: proposer -> 403 SELF_APPROVAL_FORBIDDEN (6.779089ms)
+✔ P2-050e deactivated owner-at-create and secondary reviewer (sqljs) (204.654764ms)
+▶ P2-050e deactivated owner-at-create and secondary reviewer (pglite)
+  ✔ create with a deactivated owner -> 422 OWNER_NOT_STAFF, nothing written (10.826704ms)
+  ✔ create with an active owner is unchanged (201, in_progress, owner set); omitted owner stays open/null (16.261151ms)
+  ✔ create with a deactivated secondaryReviewerUserId -> 422 REVIEWER_NOT_QUALIFIED, nothing written (14.288401ms)
+  ✔ owner deactivated after a successful create: a new create naming them is refused (eligibility is live) (16.284683ms)
+  ✔ deactivated reviewer: auth rejects over HTTP (401); at the data layer approval -> 403 ROLE_DENIED, nothing written (70.292235ms)
+  ✔ approve, then deactivate the reviewer, then resolve -> SECONDARY_APPROVAL_INVALID; read shows not eligible (78.982753ms)
+  ✔ reactivating the user restores eligibility (computed live, nothing persisted by the read) (43.38413ms)
+  ✔ existing separation still holds: proposer -> 403 SELF_APPROVAL_FORBIDDEN (20.120628ms)
+✔ P2-050e deactivated owner-at-create and secondary reviewer (pglite) (2171.218433ms)
+▶ P2-094 invalid/denied delegate-pass null fields (sqljs)
+  ✔ invalid-token snapshots (unknown and empty token): schoolDate, windowStart, windowEnd and timezone are null, never "" (35.003272ms)
+  ✔ denied snapshot (claim school != grant school): null schoolDate/windows/timezone, no other school leaked (5.051502ms)
+✔ P2-094 invalid/denied delegate-pass null fields (sqljs) (141.107442ms)
+▶ P2-094 invalid/denied delegate-pass null fields (pglite)
+  ✔ invalid-token snapshots (unknown and empty token): schoolDate, windowStart, windowEnd and timezone are null, never "" (13.114809ms)
+  ✔ denied snapshot (claim school != grant school): null schoolDate/windows/timezone, no other school leaked (7.616ms)
+✔ P2-094 invalid/denied delegate-pass null fields (pglite) (1906.880688ms)
+▶ P2-094 delegate-pass school timezone (sqljs)
+  ✔ resolve: windowLabel + timezone in school tz — Los Angeles, PDT afternoon (Chicago would say 5:00 PM CT) (15.651621ms)
+  ✔ resolve: windowLabel + timezone in school tz — Honolulu, no DST, UTC date is the next day (Chicago would say 8:00 PM CT) (3.227674ms)
+  ✔ resolve: windowLabel + timezone in school tz — Honolulu during US standard time (offset unchanged at -10) (2.714086ms)
+  ✔ resolve: windowLabel + timezone in school tz — Los Angeles, day after DST ends (PST -8; a fixed -7 would say 4:00 PM) (2.659351ms)
+  ✔ resolve: windowLabel + timezone in school tz — Los Angeles, window spans fall-back (1:30 AM PDT then 1:30 AM PST): specific names per end (2.743693ms)
+  ✔ resolve: windowLabel + timezone in school tz — Los Angeles, window spans spring-forward (1:30 AM PST then 3:30 AM PDT) (2.206541ms)
+  ✔ resolve: windowLabel + timezone in school tz — Chicago school unchanged (regression) (3.135029ms)
+  ✔ all four claim routes (resolve, approve-access, mint, renew) carry timezone America/Los_Angeles and a label in that zone (17.225727ms)
+  ✔ all four claim routes (resolve, approve-access, mint, renew) carry timezone Pacific/Honolulu and a label in that zone (7.89015ms)
+  ✔ two schools with different zones: each pass uses its own school (Oak Pacific/Honolulu, Pine America/Chicago) (4.482545ms)
+  ✔ a stored timezone that is not a valid IANA zone: no 500; timezone null; label shown in UTC (2.24105ms)
+✔ P2-094 delegate-pass school timezone (sqljs) (180.270161ms)
+▶ P2-094 delegate-pass school timezone (pglite)
+  ✔ resolve: windowLabel + timezone in school tz — Los Angeles, PDT afternoon (Chicago would say 5:00 PM CT) (12.847244ms)
+  ✔ resolve: windowLabel + timezone in school tz — Honolulu, no DST, UTC date is the next day (Chicago would say 8:00 PM CT) (13.434222ms)
+  ✔ resolve: windowLabel + timezone in school tz — Honolulu during US standard time (offset unchanged at -10) (10.184696ms)
+  ✔ resolve: windowLabel + timezone in school tz — Los Angeles, day after DST ends (PST -8; a fixed -7 would say 4:00 PM) (12.100266ms)
+  ✔ resolve: windowLabel + timezone in school tz — Los Angeles, window spans fall-back (1:30 AM PDT then 1:30 AM PST): specific names per end (11.860418ms)
+  ✔ resolve: windowLabel + timezone in school tz — Los Angeles, window spans spring-forward (1:30 AM PST then 3:30 AM PDT) (8.559307ms)
+  ✔ resolve: windowLabel + timezone in school tz — Chicago school unchanged (regression) (12.301944ms)
+  ✔ all four claim routes (resolve, approve-access, mint, renew) carry timezone America/Los_Angeles and a label in that zone (51.373886ms)
+  ✔ all four claim routes (resolve, approve-access, mint, renew) carry timezone Pacific/Honolulu and a label in that zone (45.332275ms)
+  ✔ two schools with different zones: each pass uses its own school (Oak Pacific/Honolulu, Pine America/Chicago) (14.489039ms)
+  ✔ a stored timezone that is not a valid IANA zone: no 500; timezone null; label shown in UTC (7.118257ms)
+✔ P2-094 delegate-pass school timezone (pglite) (2070.970304ms)
+▶ P2-105b cleanup strips legacy claimToken from idempotency rows (sqljs)
+  ✔ dry run counts, apply strips only claimToken, re-run changes 0, replay and claim still work (27.901458ms)
+✔ P2-105b cleanup strips legacy claimToken from idempotency rows (sqljs) (139.501719ms)
+▶ P2-105b cleanup strips legacy claimToken from idempotency rows (pglite)
+  ✔ dry run counts, apply strips only claimToken, re-run changes 0, replay and claim still work (53.17123ms)
+✔ P2-105b cleanup strips legacy claimToken from idempotency rows (pglite) (1913.623802ms)
+▶ P2-105b delegation claimToken not stored or replayed via idempotency (sqljs)
+  ✔ (3)+(1) first 201 returns a working claimToken; the stored idempotency row has no claimToken and no token substring (21.021025ms)
+  ✔ (2) same-key replay returns the same delegation (201, no new row) without claimToken, before and after the claim is used (8.208339ms)
+  ✔ (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged (8.304742ms)
+✔ P2-105b delegation claimToken not stored or replayed via idempotency (sqljs) (166.314063ms)
+▶ P2-105b delegation claimToken not stored or replayed via idempotency (pglite)
+  ✔ (3)+(1) first 201 returns a working claimToken; the stored idempotency row has no claimToken and no token substring (23.431291ms)
+  ✔ (2) same-key replay returns the same delegation (201, no new row) without claimToken, before and after the claim is used (18.003587ms)
+  ✔ (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged (14.431268ms)
+✔ P2-105b delegation claimToken not stored or replayed via idempotency (pglite) (1934.166143ms)
+▶ P2-110 createDelegation same-key atomicity + P2-107 follow-ups (sqljs)
+  ✔ X1 same key, same body: a second create runs between the first create's idempotency check and its write -> one delegation + claim, replay or clean 409, never 5xx (26.716998ms)
+  ✔ X2 same key, different body: a second create with another body runs inside the first create's window -> exactly one delegation, other 409 IDEMPOTENCY_KEY_REUSE (5.828682ms)
+  ✔ C1 real concurrency: 12 rounds of two same-key, same-body creates (53.993691ms)
+  ✔ C2 real concurrency: 6 rounds of three same-key creates (two same body, one different) (24.358267ms)
+  ✔ B1 injected failure between the delegation insert and the claim insert -> no orphan delegation, no idempotency record; a same-key retry then creates exactly one (4.802167ms)
+  ✔ P-C (P2-107 follow-up) a unique violation on the approve winner's own relationship insert -> clean 409, not 5xx and not "expected N ... at N" (8.850538ms)
+P2-110[sqljs] STATS {"X1":{"inner":"201/ok","innerToken":true,"outer":"201/ok","outerToken":false,"outerBody":"{\"delegationId\":\"0ecd26d5-5465-46e3-ad99-1ae18dbffa8e\",\"studentId\":\"44444444-4444-4444-8444-444444444404\",\"schoolId\":\"22222222-2222-4222-8222-222222222201\",\"ten","delegations":1,"claims":1,"orphans":0,"idem":1,"bad":[]},"X2":{"inner":"201/ok","outer":"409/IDEMPOTENCY_KEY_REUSE","outerBody":"{\"code\":\"IDEMPOTENCY_KEY_REUSE\",\"message\":\"Idempotency-Key was reused with a different request body\",\"requestId\":\"req_mxk3ryqr_olfk4d\"}","d1":0,"d2":1,"claims":1,"idem":1},"C1":{"rounds":12,"histogram":{"201/ok":24},"fiveXX":0,"multiDelegationRounds":0,"orphanRows":0,"roundsWithTwoTokens":0,"bad":[],"badRounds":0},"C2":{"rounds":6,"histogram":{"201/ok":12,"409/IDEMPOTENCY_KEY_REUSE":6},"bad":[],"badRounds":0},"B1":{"first":"500/INTERNAL","afterFail":{"delegations":0,"claims":0,"orphans":0,"idem":0},"retry":"201/ok","retryToken":true,"afterRetry":{"delegations":1,"claims":1,"orphans":0,"idem":1}},"PC":{"injected":"inside the request transaction","result":"409/VERSION_CONFLICT","message":"A relationship for this guardian and student was written concurrently; re-read the invitation and retry","state":"pending_school_approval","version":1,"rels":0},"PD":{"result":"409/INVITATION_TOKEN_CONSUMED","message":"Invitation accept token already used","state":"pending_school_approval","version":2,"accepted":true}}
+  ✔ P-D (INFO, report only) accept after a version-only bump (roster import refresh) between its check and its write (4.577516ms)
+✔ P2-110 createDelegation same-key atomicity + P2-107 follow-ups (sqljs) (246.763888ms)
+▶ P2-110 createDelegation same-key atomicity + P2-107 follow-ups (pglite)
+  ✔ X1 same key, same body: a second create runs between the first create's idempotency check and its write -> one delegation + claim, replay or clean 409, never 5xx (34.709944ms)
+  ✔ X2 same key, different body: a second create with another body runs inside the first create's window -> exactly one delegation, other 409 IDEMPOTENCY_KEY_REUSE (18.76726ms)
+  ✔ C1 real concurrency: 12 rounds of two same-key, same-body creates (189.786995ms)
+  ✔ C2 real concurrency: 6 rounds of three same-key creates (two same body, one different) (98.860747ms)
+  ✔ B1 injected failure between the delegation insert and the claim insert -> no orphan delegation, no idempotency record; a same-key retry then creates exactly one (14.415013ms)
+  ✔ P-C (P2-107 follow-up) a unique violation on the approve winner's own relationship insert -> clean 409, not 5xx and not "expected N ... at N" (19.132496ms)
+P2-110[pglite] STATS {"X1":{"inner":"201/ok","innerToken":true,"outer":"201/ok","outerToken":false,"outerBody":"{\"state\":\"active\",\"version\":1,\"schoolId\":\"22222222-2222-4222-8222-222222222201\",\"tenantId\":\"11111111-1111-4111-8111-111111111111\",\"createdAt\":\"2026-12-12T07:38:","delegations":1,"claims":1,"orphans":0,"idem":1,"bad":[]},"X2":{"inner":"201/ok","outer":"409/IDEMPOTENCY_KEY_REUSE","outerBody":"{\"code\":\"IDEMPOTENCY_KEY_REUSE\",\"message\":\"Idempotency-Key was reused with a different request body\",\"requestId\":\"req_mxk3s094_j8vjra\"}","d1":0,"d2":1,"claims":1,"idem":1},"C1":{"rounds":12,"histogram":{"201/ok":24},"fiveXX":0,"multiDelegationRounds":0,"orphanRows":0,"roundsWithTwoTokens":0,"bad":[],"badRounds":0},"C2":{"rounds":6,"histogram":{"201/ok":12,"409/IDEMPOTENCY_KEY_REUSE":6},"bad":[],"badRounds":0},"B1":{"first":"500/INTERNAL","afterFail":{"delegations":0,"claims":0,"orphans":0,"idem":0},"retry":"201/ok","retryToken":true,"afterRetry":{"delegations":1,"claims":1,"orphans":0,"idem":1}},"PC":{"injected":"inside the request transaction","result":"409/VERSION_CONFLICT","message":"A relationship for this guardian and student was written concurrently; re-read the invitation and retry","state":"pending_school_approval","version":1,"rels":0},"PD":{"result":"409/INVITATION_TOKEN_CONSUMED","message":"Invitation accept token already used","state":"pending_school_approval","version":2,"accepted":true}}
+  ✔ P-D (INFO, report only) accept after a version-only bump (roster import refresh) between its check and its write (22.17958ms)
+✔ P2-110 createDelegation same-key atomicity + P2-107 follow-ups (pglite) (2220.513864ms)
+▶ P2-094 delegation DTO times (sqljs)
+  ✔ create, list and by-id read return schoolDate YYYY-MM-DD (same day as sent) and ISO windowStart/windowEnd/createdAt (18.288078ms)
+  ✔ seeded delegations list: every time field is ISO / YYYY-MM-DD (1.541403ms)
+✔ P2-094 delegation DTO times (sqljs) (136.077446ms)
+▶ P2-094 delegation DTO times (pglite)
+  ✔ create, list and by-id read return schoolDate YYYY-MM-DD (same day as sent) and ISO windowStart/windowEnd/createdAt (30.002365ms)
+  ✔ seeded delegations list: every time field is ISO / YYYY-MM-DD (3.69327ms)
+✔ P2-094 delegation DTO times (pglite) (1812.594108ms)
+▶ P2-094 delegation parentStatus vs guardian pickup (sqljs)
+  ✔ contract text: Delegation.parentStatus enum has no "active" and maps "active / consumed → completed" (P2-020a) (2.94382ms)
+  ✔ guardian Enhanced pickup with no delegation: active grant still reads state active (parentStatus unchanged = contract value for active); grant row unchanged (D9) (41.434328ms)
+  ✔ the delegate's own consumed grant reads state consumed, parentStatus completed, with its release commit id (14.001663ms)
+  ✔ every listed grant: parentStatus is a function of its own state only (1.073029ms)
+✔ P2-094 delegation parentStatus vs guardian pickup (sqljs) (174.416326ms)
+▶ P2-094 delegation parentStatus vs guardian pickup (pglite)
+  ✔ contract text: Delegation.parentStatus enum has no "active" and maps "active / consumed → completed" (P2-020a) (2.892572ms)
+  ✔ guardian Enhanced pickup with no delegation: active grant still reads state active (parentStatus unchanged = contract value for active); grant row unchanged (D9) (115.96957ms)
+  ✔ the delegate's own consumed grant reads state consumed, parentStatus completed, with its release commit id (57.952519ms)
+  ✔ every listed grant: parentStatus is a function of its own state only (4.361858ms)
+✔ P2-094 delegation parentStatus vs guardian pickup (pglite) (1957.72714ms)
+▶ P2-048b (sqljs)
+  ▶ 1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption
+    ✔ handoff of a disassociated visit → 409 VISIT_DISASSOCIATED; dismissal, visit, audit, outbox, idempotency, signals unchanged (33.21781ms)
+    ✔ handoff guard runs inside the write transaction (disassociation recorded between fail-fast check and write → still 409, nothing written) (7.194993ms)
+    ✔ reserve-release for a disassociated visit → 409 VISIT_DISASSOCIATED; no reservation, grant unchanged (7.766422ms)
+    ✔ reserve OK → disassociate → commit → 409 VISIT_DISASSOCIATED; reservation lock and grant untouched; retry with same key still 409 (12.933724ms)
+    ✔ commit check runs inside the commit transaction (spy: disassociation read and the consume UPDATE share one tx) (6.856443ms)
+    ✔ normal (non-disassociated) visit still flows: reserve → commit, and handoff → confirm-physical-handoff (17.002459ms)
+    ✔ a queued visit with no vehicle/family and no disassociation record is not misclassified at handoff (5.231037ms)
+    ✔ scope: confirm-physical-handoff rejects a disassociated visit with 409 VISIT_DISASSOCIATED (P2-059a) (8.652797ms)
+    ✔ no re-link workflow: a disassociated visit cannot be re-resolved, and stays blocked at handoff and reserve (6.608157ms)
+  ✔ 1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption (106.767043ms)
+  ▶ 2. POST /v1/exceptions/{id}/owner (assignExceptionOwner)
+    ✔ school_admin assigns a first owner, then exception_operator reassigns: version bump, audit, event; response and event match the P2-048a schemas (39.802252ms)
+    ✔ a case with no session emits sessionId null (never '') and validates (2.903579ms)
+    ✔ rcc_operator, pickup_staff, guardian → 403 ROLE_DENIED; other-school caller → 404; nothing written (7.083632ms)
+    ✔ ineligible owners → 422 OWNER_NOT_ELIGIBLE: other-school staff, inactive membership, guardian-only, unknown user; nothing written (7.07737ms)
+    ✔ versions, reason, malformed fields: VERSION_REQUIRED, STALE_VERSION, REASON_REQUIRED, VALIDATION; nothing written (10.451029ms)
+    ✔ Idempotency-Key: required; replay returns the same response without a second write; different body → 409 IDEMPOTENCY_CONFLICT (7.310704ms)
+    ✔ a forced failure inside the assignment transaction rolls back owner, version, audit, and outbox (5.907816ms)
+    ✔ owner/approver separation holds after reassignment: new owner cannot approve (SELF_APPROVAL_FORBIDDEN) (9.326524ms)
+    ✔ an approval is invalidated by ownership change (P2-059c); resolve gets SECONDARY_APPROVAL_STALE; RESOLVER_IS_APPROVER intact (31.633562ms)
+    ✔ A2: an unowned unresolved case blocks close; assigning an owner through this route satisfies the owner check (10.768632ms)
+    ✔ ownership grants no roles: classroom_staff (not eligible as owner) still cannot resolve, propose, or approve (7.084899ms)
+  ✔ 2. POST /v1/exceptions/{id}/owner (assignExceptionOwner) (140.055494ms)
+✔ P2-048b (sqljs) (338.912372ms)
+▶ P2-048b (pglite)
+  ▶ 1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption
+    ✔ handoff of a disassociated visit → 409 VISIT_DISASSOCIATED; dismissal, visit, audit, outbox, idempotency, signals unchanged (42.770188ms)
+    ✔ handoff guard runs inside the write transaction (disassociation recorded between fail-fast check and write → still 409, nothing written) (29.828143ms)
+    ✔ reserve-release for a disassociated visit → 409 VISIT_DISASSOCIATED; no reservation, grant unchanged (35.34852ms)
+    ✔ reserve OK → disassociate → commit → 409 VISIT_DISASSOCIATED; reservation lock and grant untouched; retry with same key still 409 (62.601173ms)
+    ✔ commit check runs inside the commit transaction (spy: disassociation read and the consume UPDATE share one tx) (40.468413ms)
+    ✔ normal (non-disassociated) visit still flows: reserve → commit, and handoff → confirm-physical-handoff (84.37433ms)
+    ✔ a queued visit with no vehicle/family and no disassociation record is not misclassified at handoff (29.517874ms)
+    ✔ scope: confirm-physical-handoff rejects a disassociated visit with 409 VISIT_DISASSOCIATED (P2-059a) (45.212202ms)
+    ✔ no re-link workflow: a disassociated visit cannot be re-resolved, and stays blocked at handoff and reserve (26.284819ms)
+  ✔ 1. VISIT_DISASSOCIATED at handoff / reserve-release / commit-consumption (397.411976ms)
+  ▶ 2. POST /v1/exceptions/{id}/owner (assignExceptionOwner)
+    ✔ school_admin assigns a first owner, then exception_operator reassigns: version bump, audit, event; response and event match the P2-048a schemas (49.550029ms)
+    ✔ a case with no session emits sessionId null (never '') and validates (10.657271ms)
+    ✔ rcc_operator, pickup_staff, guardian → 403 ROLE_DENIED; other-school caller → 404; nothing written (25.726298ms)
+    ✔ ineligible owners → 422 OWNER_NOT_ELIGIBLE: other-school staff, inactive membership, guardian-only, unknown user; nothing written (36.808168ms)
+    ✔ versions, reason, malformed fields: VERSION_REQUIRED, STALE_VERSION, REASON_REQUIRED, VALIDATION; nothing written (36.88556ms)
+    ✔ Idempotency-Key: required; replay returns the same response without a second write; different body → 409 IDEMPOTENCY_CONFLICT (31.729228ms)
+    ✔ a forced failure inside the assignment transaction rolls back owner, version, audit, and outbox (35.263796ms)
+    ✔ owner/approver separation holds after reassignment: new owner cannot approve (SELF_APPROVAL_FORBIDDEN) (35.411073ms)
+    ✔ an approval is invalidated by ownership change (P2-059c); resolve gets SECONDARY_APPROVAL_STALE; RESOLVER_IS_APPROVER intact (149.42092ms)
+    ✔ A2: an unowned unresolved case blocks close; assigning an owner through this route satisfies the owner check (37.489487ms)
+    ✔ ownership grants no roles: classroom_staff (not eligible as owner) still cannot resolve, propose, or approve (35.561863ms)
+  ✔ 2. POST /v1/exceptions/{id}/owner (assignExceptionOwner) (485.501196ms)
+✔ P2-048b (pglite) (2659.289271ms)
+▶ P2-050b dismissal hold/retain detail (sqljs)
+  ✔ hold persists disposition/reason/responsibleStaffId in the state change and serves them on list, snapshot and SSE (161.308768ms)
+  ✔ hold without reason or staff serves disposition held with null reason and responsibleStaffId (115.973876ms)
+  ✔ retain persists reason/safeDisposition/responsibleStaffId in the state change and serves them on all three surfaces (116.21643ms)
+  ✔ hold then retain serves the retain detail; held staff column is kept (114.246299ms)
+  ✔ old held/retained rows without stored detail serve the fields absent and are not backfilled from audit text (215.123444ms)
+  ✔ non-held rows carry none of the four fields (320.771244ms)
+  ✔ retain with an active non-staff member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing (7.108383ms)
+  ✔ retain with an inactive or other-school member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing (5.617747ms)
+  ✔ reason validation unchanged: retain still requires reason/safeDisposition/staff; hold reason stays optional (7.757222ms)
+  ✔ a rejected hold (stale version) writes no detail (4.809406ms)
+✔ P2-050b dismissal hold/retain detail (sqljs) (1171.047112ms)
+▶ P2-050b dismissal hold/retain detail (pglite)
+  ✔ hold persists disposition/reason/responsibleStaffId in the state change and serves them on list, snapshot and SSE (164.563739ms)
+  ✔ hold without reason or staff serves disposition held with null reason and responsibleStaffId (156.02816ms)
+  ✔ retain persists reason/safeDisposition/responsibleStaffId in the state change and serves them on all three surfaces (145.791911ms)
+  ✔ hold then retain serves the retain detail; held staff column is kept (170.465761ms)
+  ✔ old held/retained rows without stored detail serve the fields absent and are not backfilled from audit text (260.505025ms)
+  ✔ non-held rows carry none of the four fields (380.96735ms)
+  ✔ retain with an active non-staff member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing (29.423577ms)
+  ✔ retain with an inactive or other-school member → 422 RESPONSIBLE_STAFF_INVALID and writes nothing (23.781121ms)
+  ✔ reason validation unchanged: retain still requires reason/safeDisposition/staff; hold reason stays optional (36.179897ms)
+  ✔ a rejected hold (stale version) writes no detail (19.992852ms)
+✔ P2-050b dismissal hold/retain detail (pglite) (3261.302973ms)
+▶ P2-050b migration 0015 is additive
+  ✔ has only nullable ADD COLUMN IF NOT EXISTS on student_dismissal; no drops, rewrites or NOT NULL (0.687327ms)
+  ✔ PGlite: applies twice onto a pre-0015 database; rows unchanged, new columns NULL (1483.950718ms)
+  ✔ sql.js: a pre-0015 SQLite file gains the columns via the additive-columns path, twice, rows unchanged (37.191953ms)
+✔ P2-050b migration 0015 is additive (1522.145959ms)
+▶ P2-058 dismissal/batch row-count + responsible staff (sqljs)
+  ▶ D-1 hold/retain guarded update
+    ✔ 5d repro: handoff commits between hold pre-check and its tx → hold 409, state stays release_authorized, nothing written (37.347434ms)
+    ✔ 5d reverse: hold commits between handoff pre-check and its tx → handoff 409, no release commit/visit written (8.908559ms)
+    ✔ 5c hold vs hold: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite (8.238604ms)
+    ✔ 5c retain vs hold: winner kept, loser 409/STALE_VERSION, one audit, no duplicate state_version, no overwrite (6.84775ms)
+    ✔ 5c hold vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite (9.367991ms)
+    ✔ retain vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite (6.53013ms)
+    ✔ parallel holds/retains on one row: exactly one 200, others 409, one audit (39.668047ms)
+    ✔ success response is the row as written (matches the list) (9.442881ms)
+  ✔ D-1 hold/retain guarded update (127.56135ms)
+  ▶ D-1 batch lock/stage/exit guarded update
+    ✔ lock: competing lock commits first → 409 INVALID_TRANSITION, one version bump, no idempotency success (9.209095ms)
+    ✔ lock: version moved, same state → 409 STALE_VERSION, state unchanged (5.002263ms)
+    ✔ stage: competing stage commits first → 409, student staged once, no signal command (7.064365ms)
+    ✔ stage: version moved → 409 STALE_VERSION, no student staged (rollback) (7.995223ms)
+    ✔ authorize-exit: control succeeds with one signal command; version moved in window → 409, no signal command, visit unchanged (7.935481ms)
+    ✔ parallel locks: exactly one 200 (34.733652ms)
+  ✔ D-1 batch lock/stage/exit guarded update (72.43623ms)
+  ▶ D-2 listDismissals service-level role gate
+    ✔ guardian / device_adapter / no-role actor called directly → 403 ROLE_DENIED; staff ok; snapshot still works (7.747255ms)
+  ✔ D-2 listDismissals service-level role gate (7.914154ms)
+  ▶ D-3/D-4 responsible staff
+    ✔ deactivated app_user (membership active) → 422 on hold and retain, nothing written (5.444025ms)
+    ✔ responsible staff deactivated between pre-check and tx → 422, nothing written (in-tx re-check) (8.879016ms)
+    ✔ non-uuid responsibleStaffId → 422 RESPONSIBLE_STAFF_INVALID (not 500) on hold and retain, nothing written (14.180141ms)
+  ✔ D-3/D-4 responsible staff (28.776686ms)
+✔ P2-058 dismissal/batch row-count + responsible staff (sqljs) (355.284781ms)
+▶ P2-058 dismissal/batch row-count + responsible staff (pglite)
+  ▶ D-1 hold/retain guarded update
+    ✔ 5d repro: handoff commits between hold pre-check and its tx → hold 409, state stays release_authorized, nothing written (66.134228ms)
+    ✔ 5d reverse: hold commits between handoff pre-check and its tx → handoff 409, no release commit/visit written (51.711846ms)
+    ✔ 5c hold vs hold: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite (29.236026ms)
+    ✔ 5c retain vs hold: winner kept, loser 409/STALE_VERSION, one audit, no duplicate state_version, no overwrite (29.459439ms)
+    ✔ 5c hold vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite (34.830232ms)
+    ✔ retain vs retain: winner kept, loser 409/INVALID_TRANSITION, one audit, no duplicate state_version, no overwrite (31.064876ms)
+    ✔ parallel holds/retains on one row: exactly one 200, others 409, one audit (203.84047ms)
+    ✔ success response is the row as written (matches the list) (38.554478ms)
+  ✔ D-1 hold/retain guarded update (485.624971ms)
+  ▶ D-1 batch lock/stage/exit guarded update
+    ✔ lock: competing lock commits first → 409 INVALID_TRANSITION, one version bump, no idempotency success (33.144219ms)
+    ✔ lock: version moved, same state → 409 STALE_VERSION, state unchanged (20.91475ms)
+    ✔ stage: competing stage commits first → 409, student staged once, no signal command (34.191628ms)
+    ✔ stage: version moved → 409 STALE_VERSION, no student staged (rollback) (27.567173ms)
+    ✔ authorize-exit: control succeeds with one signal command; version moved in window → 409, no signal command, visit unchanged (36.331068ms)
+    ✔ parallel locks: exactly one 200 (207.523164ms)
+  ✔ D-1 batch lock/stage/exit guarded update (360.207586ms)
+  ▶ D-2 listDismissals service-level role gate
+    ✔ guardian / device_adapter / no-role actor called directly → 403 ROLE_DENIED; staff ok; snapshot still works (32.852893ms)
+  ✔ D-2 listDismissals service-level role gate (33.027338ms)
+  ▶ D-3/D-4 responsible staff
+    ✔ deactivated app_user (membership active) → 422 on hold and retain, nothing written (33.601716ms)
+    ✔ responsible staff deactivated between pre-check and tx → 422, nothing written (in-tx re-check) (50.678727ms)
+    ✔ non-uuid responsibleStaffId → 422 RESPONSIBLE_STAFF_INVALID (not 500) on hold and retain, nothing written (43.100727ms)
+  ✔ D-3/D-4 responsible staff (127.690133ms)
+✔ P2-058 dismissal/batch row-count + responsible staff (pglite) (2801.524545ms)
+▶ P2-094 RG-016 PRD-009.2 DISPOSITION_INCOMPLETE details (sqljs)
+  ✔ contract fixtures behave as Architect froze them (sanity for this validator copy) (7.766386ms)
+  ✔ school_admin close: 409 body validates against DispositionIncompleteError + ErrorBody and the contract rules (4.624891ms)
+  ✔ complete list, count, order (case tie → studentId), stored state, generic message (2.22154ms)
+  ✔ no other-school student and no PII beyond the name (keys closed; no guardian/contact/external id) (2.279073ms)
+  ✔ refusal writes nothing: session version/status, audit_event and idempotency_record unchanged (3.590822ms)
+  ✔ non-close role keeps 403 ROLE_DENIED with no details; other school admin gets 404 with no details (4.48824ms)
+  ✔ HELD_STAFF_REQUIRED only after completeness passes (and carries no details) (4.982794ms)
+✔ P2-094 RG-016 PRD-009.2 DISPOSITION_INCOMPLETE details (sqljs) (142.741926ms)
+▶ P2-094 RG-016 PRD-009.2 DISPOSITION_INCOMPLETE details (pglite)
+  ✔ contract fixtures behave as Architect froze them (sanity for this validator copy) (1.057789ms)
+  ✔ school_admin close: 409 body validates against DispositionIncompleteError + ErrorBody and the contract rules (6.950604ms)
+  ✔ complete list, count, order (case tie → studentId), stored state, generic message (6.16706ms)
+  ✔ no other-school student and no PII beyond the name (keys closed; no guardian/contact/external id) (7.492224ms)
+  ✔ refusal writes nothing: session version/status, audit_event and idempotency_record unchanged (20.109538ms)
+  ✔ non-close role keeps 403 ROLE_DENIED with no details; other school admin gets 404 with no details (7.65359ms)
+  ✔ HELD_STAFF_REQUIRED only after completeness passes (and carries no details) (21.565134ms)
+✔ P2-094 RG-016 PRD-009.2 DISPOSITION_INCOMPLETE details (pglite) (1921.827124ms)
+▶ P2-094 R2 remainingStudents order by UTF-16 code units (sqljs)
+  ✔ 409 list is in code-unit order of lower-cased names, then studentId; differs from localeCompare order (5.40813ms)
+✔ P2-094 R2 remainingStudents order by UTF-16 code units (sqljs) (144.182968ms)
+▶ P2-094 R2 remainingStudents order by UTF-16 code units (pglite)
+  ✔ 409 list is in code-unit order of lower-cased names, then studentId; differs from localeCompare order (8.551469ms)
+✔ P2-094 R2 remainingStudents order by UTF-16 code units (pglite) (1984.550601ms)
+▶ P2-094 R4 unknown dismissal state on close (sqljs)
+  ✔ unknown state next to a non-terminal one: 500 (not 409 DISPOSITION_INCOMPLETE), error surfaced, nothing written, row not relabelled (27.494162ms)
+  ✔ unknown state with every other row terminal: 500, session NOT closed (not filtered out) (8.783755ms)
+  ✔ control: the same session closes once the row has a known terminal state (7.410561ms)
+✔ P2-094 R4 unknown dismissal state on close (sqljs) (160.579448ms)
+▶ P2-094 R4 unknown dismissal state on close (pglite)
+  ✔ unknown state next to a non-terminal one: 500 (not 409 DISPOSITION_INCOMPLETE), error surfaced, nothing written, row not relabelled (52.906443ms)
+  ✔ unknown state with every other row terminal: 500, session NOT closed (not filtered out) (38.089364ms)
+  ✔ control: the same session closes once the row has a known terminal state (39.411647ms)
+✔ P2-094 R4 unknown dismissal state on close (pglite) (1934.666179ms)
+▶ P2-048f eligible owners (sqljs)
+  ✔ contract on this base: GET path, operationId, schemas present (1.33161ms)
+  ✔ school_admin and exception_operator get the list; 200 validates EligibleExceptionOwnersResponse; read-only (38.089816ms)
+  ✔ rcc_operator, pickup_staff, classroom_staff, enhanced_verifier, guardian → 403 ROLE_DENIED (ErrorBody); unauthenticated → 401 (10.635767ms)
+  ✔ unknown, malformed, and other-school exception → 404 NOT_FOUND (6.877381ms)
+  ✔ list is exactly the eligible owners (school_admin/exception_operator) at this school: excludes inactive membership, other-school, guardian-only, no-role, deactivated app_user (7.322154ms)
+  ✔ no contact fields: each item has exactly userId, displayName, roles; no email or phone anywhere in the body (6.106722ms)
+  ✔ parity: every listed user is accepted by POST .../owner; every unlisted Oak member and sampled outsiders get 422 OWNER_NOT_ELIGIBLE (43.24308ms)
+  ✔ deactivated app_user (active staff membership) → POST .../owner 422 OWNER_NOT_ELIGIBLE; deactivating a listed user removes them from both routes (9.026383ms)
+  ✔ current owner is listed iff eligible; listing grants nothing (membership roles unchanged) (11.908421ms)
+✔ P2-048f eligible owners (sqljs) (230.240067ms)
+▶ P2-048f eligible owners (pglite)
+  ✔ contract on this base: GET path, operationId, schemas present (0.712427ms)
+  ✔ school_admin and exception_operator get the list; 200 validates EligibleExceptionOwnersResponse; read-only (46.3958ms)
+  ✔ rcc_operator, pickup_staff, classroom_staff, enhanced_verifier, guardian → 403 ROLE_DENIED (ErrorBody); unauthenticated → 401 (30.42641ms)
+  ✔ unknown, malformed, and other-school exception → 404 NOT_FOUND (33.28622ms)
+  ✔ list is exactly the eligible owners (school_admin/exception_operator) at this school: excludes inactive membership, other-school, guardian-only, no-role, deactivated app_user (24.665564ms)
+  ✔ no contact fields: each item has exactly userId, displayName, roles; no email or phone anywhere in the body (23.258255ms)
+  ✔ parity: every listed user is accepted by POST .../owner; every unlisted Oak member and sampled outsiders get 422 OWNER_NOT_ELIGIBLE (214.594393ms)
+  ✔ deactivated app_user (active staff membership) → POST .../owner 422 OWNER_NOT_ELIGIBLE; deactivating a listed user removes them from both routes (35.588428ms)
+  ✔ current owner is listed iff eligible; listing grants nothing (membership roles unchanged) (48.161605ms)
+✔ P2-048f eligible owners (pglite) (2271.110608ms)
+▶ P2-015 Enhanced seed post-consume / pre-physical readiness
+  ✔ seed has Jordan ready_for_pickup on Enhanced visit with authz + verification (18.835174ms)
+  ✔ reserve→commit then handoff → confirm-physical reaches handed_over (30.87706ms)
+✔ P2-015 Enhanced seed post-consume / pre-physical readiness (170.01346ms)
+▶ P2-042b emitted event payloads match P2-041 contracts (sqljs)
+  ✔ contract schemas exist for all three P2-041 event types and fixtures validate (4.924016ms)
+  ✔ session.closed via POST /v1/sessions/{id}/close (school_admin) (27.527076ms)
+  ✔ session.reopened via POST /v1/sessions/{id}/reopen (school_admin) (6.740312ms)
+  ✔ exception.secondary_approved via POST /v1/exceptions/{id}/secondary-approvals (distinct reviewer) (11.615637ms)
+  ✔ session-less exception: sessionId is null (never '') in GET detail/list, approval event, and outbox row (24.470963ms)
+  ✔ validator is strict: a drifted payload (extra, missing, wrong const) is rejected (0.877807ms)
+✔ P2-042b emitted event payloads match P2-041 contracts (sqljs) (167.489245ms)
+▶ P2-042b emitted event payloads match P2-041 contracts (pglite)
+  ✔ contract schemas exist for all three P2-041 event types and fixtures validate (2.336626ms)
+  ✔ session.closed via POST /v1/sessions/{id}/close (school_admin) (45.94032ms)
+  ✔ session.reopened via POST /v1/sessions/{id}/reopen (school_admin) (15.231078ms)
+  ✔ exception.secondary_approved via POST /v1/exceptions/{id}/secondary-approvals (distinct reviewer) (37.994694ms)
+  ✔ session-less exception: sessionId is null (never '') in GET detail/list, approval event, and outbox row (44.66116ms)
+  ✔ validator is strict: a drifted payload (extra, missing, wrong const) is rejected (1.657211ms)
+✔ P2-042b emitted event payloads match P2-041 contracts (pglite) (1930.469974ms)
+▶ P2-061 exception row-count + retain types (sqljs)
+  ✔ NEW-4 proposal: 0-row case CAS → 409 STALE_VERSION, full rollback (10.117114ms)
+  ✔ NEW-4 secondary approval: 0-row case CAS → 409 STALE_VERSION, full rollback (9.605785ms)
+  ✔ NEW-4 owner: 0-row owner CAS (competitor assigned the same owner) → 409 STALE_VERSION, full rollback (7.34488ms)
+  ✔ NEW-4 controls: the same writes without a competitor succeed (10.513502ms)
+  ✔ NEW-6 sequential proposal|proposal at one version: loser 409 STALE_VERSION, never 500 (4.87447ms)
+  ✔ NEW-5 retain responsibleStaffId number → 422 RESPONSIBLE_STAFF_INVALID, nothing written (5.210684ms)
+  ✔ NEW-5 retain responsibleStaffId object → 422 RESPONSIBLE_STAFF_INVALID, nothing written (4.343352ms)
+  ✔ NEW-5 retain responsibleStaffId array → 422 RESPONSIBLE_STAFF_INVALID, nothing written (4.345378ms)
+  ✔ NEW-5 retain responsibleStaffId boolean → 422 RESPONSIBLE_STAFF_INVALID, nothing written (4.189131ms)
+  ✔ NEW-5 retain non-string reason → 422 VALIDATION (not 500) (6.694325ms)
+  ✔ NEW-5 retain non-string safeDisposition → 422 VALIDATION (not 500) (4.034685ms)
+  ✔ NEW-5 hold non-string reason → 422 VALIDATION (not 500) (4.333918ms)
+✔ P2-061 exception row-count + retain types (sqljs) (208.878615ms)
+▶ P2-061 exception row-count + retain types (pglite)
+  ✔ NEW-4 proposal: 0-row case CAS → 409 STALE_VERSION, full rollback (24.351906ms)
+  ✔ NEW-4 secondary approval: 0-row case CAS → 409 STALE_VERSION, full rollback (40.072874ms)
+  ✔ NEW-4 owner: 0-row owner CAS (competitor assigned the same owner) → 409 STALE_VERSION, full rollback (26.660799ms)
+  ✔ NEW-4 controls: the same writes without a competitor succeed (44.612258ms)
+  ✔ NEW-6 sequential proposal|proposal at one version: loser 409 STALE_VERSION, never 500 (30.625598ms)
+  ✔ NEW-5 retain responsibleStaffId number → 422 RESPONSIBLE_STAFF_INVALID, nothing written (24.536674ms)
+  ✔ NEW-5 retain responsibleStaffId object → 422 RESPONSIBLE_STAFF_INVALID, nothing written (22.776255ms)
+  ✔ NEW-5 retain responsibleStaffId array → 422 RESPONSIBLE_STAFF_INVALID, nothing written (26.818353ms)
+  ✔ NEW-5 retain responsibleStaffId boolean → 422 RESPONSIBLE_STAFF_INVALID, nothing written (21.710798ms)
+  ✔ NEW-5 retain non-string reason → 422 VALIDATION (not 500) (21.013117ms)
+  ✔ NEW-5 retain non-string safeDisposition → 422 VALIDATION (not 500) (19.342998ms)
+  ✔ NEW-5 hold non-string reason → 422 VALIDATION (not 500) (24.230203ms)
+✔ P2-061 exception row-count + retain types (pglite) (2247.969647ms)
+▶ P2-031b exceptions API
+  ✔ leaves Oak RCC seed as rcc_operator + pickup_staff (19.067669ms)
+  ✔ denies guardian, classroom, pickup, and verifier; allows the three read roles (7.159724ms)
+  ✔ rcc creates but cannot resolve; school_admin cannot resolve; exception_operator can (9.968301ms)
+  ✔ rejects forbidden resolutions, bay, signal writes, and client restrictionDetail (6.061725ms)
+  ✔ P2-041: naming a reviewer is not approval and does not enable the B1 types (8.570953ms)
+  ✔ masks restrictionDetail from rcc_operator and hides other-school ids (7.463796ms)
+  ✔ school_admin adds a role without wiping others; other roles cannot write memberships (12.977374ms)
+  ✔ lists audits for staff only and rejects name queries (2.258295ms)
+✔ P2-031b exceptions API (185.973366ms)
+▶ P2-036 RG-016 membership grant and resolve
+  ✔ keeps Oak RCC as rcc_operator + pickup_staff with no exception_operator (12.13648ms)
+  ✔ seeds pickup_staff with membership.version, then grants exception_operator only via school_admin (13.678571ms)
+  ✔ lets only the granted exception_operator resolve, hides other schools, and does not write signal or bay state (13.516739ms)
+✔ P2-036 RG-016 membership grant and resolve (146.996867ms)
+▶ P2-002 guardian relationships
+  ✔ Avery lists linked Quinn children only (active) (12.10077ms)
+  ✔ Casey lists no children: Jordan restricted (hidden, P2-083), Riley not until approved (1.539011ms)
+  ✔ classroom_staff denied on guardian relationships (1.405654ms)
+✔ P2-002 guardian relationships (122.096057ms)
+▶ P2-002 invitations
+  ✔ seed pending invitation visible to school_admin and Casey (3.914512ms)
+  ✔ guardian cannot create or approve invitations (5.582838ms)
+  ✔ rcc can list pending but cannot approve (2.393735ms)
+  ✔ school_admin creates invitation and can deny a separate one (6.434773ms)
+  ✔ Casey Today shows Riley as pending-school-approval before approve (2.104196ms)
+  ✔ school_admin approves Casey→Riley; relationship appears (5.230421ms)
+✔ P2-002 invitations (26.294468ms)
+▶ P2-002 parent today (family-scoped)
+  ✔ Avery Today shows Quinn children with broad status; not Carol/Alice queue (2.066696ms)
+  ✔ Casey Today shows Riley active after school approval (1.572835ms)
+  ✔ cross-family: Pine guardian cannot read Oak Today / relationships (2.43833ms)
+  ✔ wrong role denied on Today (0.865851ms)
+✔ P2-002 parent today (family-scoped) (7.193757ms)
+▶ P2-077 guardian arrival (sqljs)
+  ✔ pickup_staff confirms a linked guardian: 200, created, guardian row + audit, five flags false, no restriction detail (17.081296ms)
+  ✔ enhanced_verifier allowed (actorRole enhanced_verifier); multi-role rcc+pickup stamps pickup_staff (5.517984ms)
+  ✔ role deny: rcc_operator → 403 ROLE_DENIED, nothing written (2.960861ms)
+  ✔ role deny: school_admin → 403 ROLE_DENIED, nothing written (2.2052ms)
+  ✔ role deny: exception_operator → 403 ROLE_DENIED, nothing written (3.294827ms)
+  ✔ role deny: classroom_staff → 403 ROLE_DENIED, nothing written (2.038399ms)
+  ✔ role deny: guardian → 403 ROLE_DENIED, nothing written (2.203859ms)
+  ✔ role deny: device_adapter → 403 ROLE_DENIED, nothing written (2.108368ms)
+  ✔ role deny: seed guardian Avery → 403 ROLE_DENIED, nothing written (2.147359ms)
+  ✔ idempotent: same guardian again → 200 created=false, same row, nothing written (3.739192ms)
+  ✔ restricted guardian (restriction_ref) → 409 PICKUP_RESTRICTED, no detail, nothing written (2.340852ms)
+  ✔ conflict: another guardian already recorded → 409 VISIT_PARTY_CONFLICT, existing row kept (4.182308ms)
+  ✔ conflict: delegate party (QR) already recorded → 409 VISIT_PARTY_CONFLICT, delegate row kept (2.472654ms)
+  ✔ unlinked guardian (no relationship / expired relationship / unknown user) → 409 VISIT_MISMATCH, nothing written (5.378206ms)
+  ✔ student not on the visit (no visit_student) → 409 VISIT_MISMATCH; dismissal bound to another visit → VISIT_MISMATCH (1.864386ms)
+  ✔ cross-school: Pine visit, Pine student, Pine guardian → 403 CROSS_SCHOOL_DENIED, nothing written (4.018948ms)
+  ✔ wrong session / visit state: closed session → SESSION_CLOSED; terminal visit → INVALID_TRANSITION; disassociated → VISIT_DISASSOCIATED (9.130054ms)
+  ✔ validation: unknown visit/student → 404 NOT_FOUND; bad uuid / missing / extra fields → 422 VALIDATION; nothing written (6.934599ms)
+  ✔ arrival grants nothing: held dismissal stays held, handoff still refused; dismissal state/version unchanged (4.808345ms)
+  ✔ family-match unlock: Enhanced reserve VISIT_MISMATCH before arrival, 200 after (8.460707ms)
+  ✔ Q3 decision 1: QR validate refuses a different guardian party even without a reservation (4.536469ms)
+✔ P2-077 guardian arrival (sqljs) (211.194387ms)
+▶ P2-077 guardian arrival (pglite)
+  ✔ pickup_staff confirms a linked guardian: 200, created, guardian row + audit, five flags false, no restriction detail (25.585537ms)
+  ✔ enhanced_verifier allowed (actorRole enhanced_verifier); multi-role rcc+pickup stamps pickup_staff (23.712363ms)
+  ✔ role deny: rcc_operator → 403 ROLE_DENIED, nothing written (9.331862ms)
+  ✔ role deny: school_admin → 403 ROLE_DENIED, nothing written (9.403473ms)
+  ✔ role deny: exception_operator → 403 ROLE_DENIED, nothing written (8.955923ms)
+  ✔ role deny: classroom_staff → 403 ROLE_DENIED, nothing written (7.94149ms)
+  ✔ role deny: guardian → 403 ROLE_DENIED, nothing written (13.935685ms)
+  ✔ role deny: device_adapter → 403 ROLE_DENIED, nothing written (7.428266ms)
+  ✔ role deny: seed guardian Avery → 403 ROLE_DENIED, nothing written (7.249134ms)
+  ✔ idempotent: same guardian again → 200 created=false, same row, nothing written (20.259991ms)
+  ✔ restricted guardian (restriction_ref) → 409 PICKUP_RESTRICTED, no detail, nothing written (10.899853ms)
+  ✔ conflict: another guardian already recorded → 409 VISIT_PARTY_CONFLICT, existing row kept (21.621732ms)
+  ✔ conflict: delegate party (QR) already recorded → 409 VISIT_PARTY_CONFLICT, delegate row kept (18.780214ms)
+  ✔ unlinked guardian (no relationship / expired relationship / unknown user) → 409 VISIT_MISMATCH, nothing written (27.172252ms)
+  ✔ student not on the visit (no visit_student) → 409 VISIT_MISMATCH; dismissal bound to another visit → VISIT_MISMATCH (9.144959ms)
+  ✔ cross-school: Pine visit, Pine student, Pine guardian → 403 CROSS_SCHOOL_DENIED, nothing written (17.405788ms)
+  ✔ wrong session / visit state: closed session → SESSION_CLOSED; terminal visit → INVALID_TRANSITION; disassociated → VISIT_DISASSOCIATED (50.970241ms)
+  ✔ validation: unknown visit/student → 404 NOT_FOUND; bad uuid / missing / extra fields → 422 VALIDATION; nothing written (38.605575ms)
+  ✔ arrival grants nothing: held dismissal stays held, handoff still refused; dismissal state/version unchanged (20.148713ms)
+  ✔ family-match unlock: Enhanced reserve VISIT_MISMATCH before arrival, 200 after (44.097655ms)
+  ✔ Q3 decision 1: QR validate refuses a different guardian party even without a reservation (26.24872ms)
+✔ P2-077 guardian arrival (pglite) (2176.823584ms)
+▶ SEC-012 relationship isolation
+  ✔ cross-family: Avery relationships exclude Alice/Bob/Carol (11.143297ms)
+  ✔ sibling over-scope: Casey linked to Jordan only — not Riley until approved (4.338704ms)
+  ✔ wrong guardian: Avery cannot list Casey invitations (1.325371ms)
+  ✔ cross-school: Pine guardian denied on Oak relationships/Today (1.923769ms)
+  ✔ cross-family mutation: Avery cannot create delegation for unlinked Alice (4.178244ms)
+  ✔ sibling over-scope mutation: Casey cannot create delegation for pending Riley (1.693739ms)
+✔ SEC-012 relationship isolation (127.040139ms)
+▶ SEC-013 invitation / linking abuse
+  ✔ self-link without school review → LINK_REVIEW_REQUIRED (2.877303ms)
+  ✔ guardian cannot create/approve invitations (no self-approve via role) (2.072219ms)
+  ✔ dual-role self-approve forbidden at service gate (2.24947ms)
+  ✔ accept invite does not grant guardianship until school approve (7.778876ms)
+  ✔ reuse accept token → INVITATION_TOKEN_CONSUMED (1.338671ms)
+  ✔ school_admin create returns opaque acceptToken; raw hash only in DB (2.699068ms)
+  ✔ cross-school accept of Oak token from Pine scope denied (2.469216ms)
+  ✔ cross-tenant invite accept denied (2.29749ms)
+  ✔ expired invitation cannot be accepted or approved (4.167438ms)
+✔ SEC-013 invitation / linking abuse (28.63202ms)
+▶ P2-088 guardian reserve/commit (sqljs)
+  ✔ D1/D2: guardian arrival → party-neutral reserve → commit → verified handoff 200 → confirm 200; no delegation touched (37.522626ms)
+  ✔ D2: delegate party on the party-neutral route (QR validated) → reserve partyType delegate → commit consumes THAT delegation → handoff 200 (14.829674ms)
+  ✔ D2: Idempotency-Key replay on reserve and commit returns the same ids, one row each (11.867585ms)
+  ✔ Q-B: guardian reservation always stores authorization_revision 0, ignoring the request value (6.729962ms)
+  ✔ Q-E: VISIT_MISMATCH precedes DELEGATION_DATE_MISMATCH; date check only for a recorded delegate party (11.916032ms)
+  ✔ D2: no recorded party → reserve 409 VISIT_MISMATCH, nothing written (2.396227ms)
+  ✔ D2: visit not carrying the student → 409 VISIT_MISMATCH; visit in another session → 409 VISIT_SESSION_MISMATCH; unknown/non-UUID visit → 404 NOT_FOUND (8.741325ms)
+  ✔ D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION (13.734586ms)
+  ✔ D2: roles — guardian / teacher cannot reserve or commit (403), nothing written (5.918669ms)
+  ✔ D2: commit unknown / non-UUID reservation → 404 RESERVATION_UNKNOWN; body field → 422 (11.535587ms)
+  ✔ D2/races: second commit (other key) → 409 ALREADY_CONSUMED; a second reservation for the same visit+student → commit 409 ALREADY_CONSUMED; reserve after commit → 409 ALREADY_CONSUMED (12.783309ms)
+  ✔ D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written (6.339754ms)
+  ✔ D2: guardian restricted between reserve and commit → 409 VISIT_MISMATCH, nothing written (6.478366ms)
+  ✔ D2 + P2-101 NF-9b: QR after a guardian reserve → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy overwritten row) → commit 409 VISIT_MISMATCH; delegation not consumed (9.720995ms)
+  ✔ D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID) (10.42447ms)
+  ✔ D3/D9: guardian restricted AFTER commit → handoff 403 AUTHORIZATION_INVALID, nothing written; committed reservation kept (no auto-void) (9.7533ms)
+  ✔ D3/D9: delegate creator restricted AFTER commit (delegation route) → handoff 403 AUTHORIZATION_INVALID; delegation stays consumed (12.922984ms)
+  ✔ D4/D5: guardian arrival + reserve on an unrelated active delegation (delegation route) → 409 VISIT_MISMATCH, nothing written; grant not consumable (4.557065ms)
+  ✔ D4 + P2-101 NF-9b: delegation reserved, then another delegation QR → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy re-pointed row) → old delegation commit 409 VISIT_MISMATCH; not consumed (8.449024ms)
+  ✔ D4 control: delegate QR → delegation-route reserve/commit 200 (reservation binds visit_party_id) (6.460146ms)
+  ✔ D4: guardian reservation cannot be committed through a delegation route → 409 DELEGATION_MISMATCH, nothing written (6.376417ms)
+  ✔ D6: guardian reservation row is (delegation_id NULL, guardian_user_id, visit_party_id); XOR CHECK rejects both/neither; per-visit commit index exists (5.853199ms)
+  ✔ D7/D8: responses carry partyType only (no guardianUserId); audit release.reserve + release.commit written; no outbox event (7.471683ms)
+  ✔ P2-088a: cancel change request with a non-UUID id → 404 NOT_FOUND (guardian and school_admin), never 500 (3.459749ms)
+✔ P2-088 guardian reserve/commit (sqljs) (343.785245ms)
+▶ P2-088 guardian reserve/commit (pglite)
+  ✔ D1/D2: guardian arrival → party-neutral reserve → commit → verified handoff 200 → confirm 200; no delegation touched (100.41336ms)
+  ✔ D2: delegate party on the party-neutral route (QR validated) → reserve partyType delegate → commit consumes THAT delegation → handoff 200 (72.192254ms)
+  ✔ D2: Idempotency-Key replay on reserve and commit returns the same ids, one row each (52.517663ms)
+  ✔ Q-B: guardian reservation always stores authorization_revision 0, ignoring the request value (40.430958ms)
+  ✔ Q-E: VISIT_MISMATCH precedes DELEGATION_DATE_MISMATCH; date check only for a recorded delegate party (76.132413ms)
+  ✔ D2: no recorded party → reserve 409 VISIT_MISMATCH, nothing written (12.874981ms)
+  ✔ D2: visit not carrying the student → 409 VISIT_MISMATCH; visit in another session → 409 VISIT_SESSION_MISMATCH; unknown/non-UUID visit → 404 NOT_FOUND (49.868789ms)
+  ✔ D2: Standard session → 409 MODE_NOT_ENHANCED; stale edge epoch → 409 STALE_EPOCH; unknown field / bad sessionId → 422 VALIDATION (45.120068ms)
+  ✔ D2: roles — guardian / teacher cannot reserve or commit (403), nothing written (19.410628ms)
+  ✔ D2: commit unknown / non-UUID reservation → 404 RESERVATION_UNKNOWN; body field → 422 (53.064999ms)
+  ✔ D2/races: second commit (other key) → 409 ALREADY_CONSUMED; a second reservation for the same visit+student → commit 409 ALREADY_CONSUMED; reserve after commit → 409 ALREADY_CONSUMED (85.60954ms)
+  ✔ D2: expired reservation → 409 RESERVATION_EXPIRED, nothing written (35.225361ms)
+  ✔ D2: guardian restricted between reserve and commit → 409 VISIT_MISMATCH, nothing written (42.967525ms)
+  ✔ D2 + P2-101 NF-9b: QR after a guardian reserve → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy overwritten row) → commit 409 VISIT_MISMATCH; delegation not consumed (63.526634ms)
+  ✔ D2: commit for sibling / other visit never satisfies this handoff (403 AUTHORIZATION_INVALID) (50.710155ms)
+  ✔ D3/D9: guardian restricted AFTER commit → handoff 403 AUTHORIZATION_INVALID, nothing written; committed reservation kept (no auto-void) (58.472471ms)
+  ✔ D3/D9: delegate creator restricted AFTER commit (delegation route) → handoff 403 AUTHORIZATION_INVALID; delegation stays consumed (61.488216ms)
+  ✔ D4/D5: guardian arrival + reserve on an unrelated active delegation (delegation route) → 409 VISIT_MISMATCH, nothing written; grant not consumable (31.482819ms)
+  ✔ D4 + P2-101 NF-9b: delegation reserved, then another delegation QR → 409 VISIT_PARTY_CONFLICT, nothing written; (legacy re-pointed row) → old delegation commit 409 VISIT_MISMATCH; not consumed (64.464502ms)
+  ✔ D4 control: delegate QR → delegation-route reserve/commit 200 (reservation binds visit_party_id) (42.661658ms)
+  ✔ D4: guardian reservation cannot be committed through a delegation route → 409 DELEGATION_MISMATCH, nothing written (45.049888ms)
+  ✔ D6: guardian reservation row is (delegation_id NULL, guardian_user_id, visit_party_id); XOR CHECK rejects both/neither; per-visit commit index exists (44.146085ms)
+  ✔ D7/D8: responses carry partyType only (no guardianUserId); audit release.reserve + release.commit written; no outbox event (39.056714ms)
+  ✔ P2-088a: cancel change request with a non-UUID id → 404 NOT_FOUND (guardian and school_admin), never 500 (6.701317ms)
+✔ P2-088 guardian reserve/commit (pglite) (3038.427697ms)
+▶ P2-061b hold responsibleStaffId types (sqljs)
+  ✔ hold responsibleStaffId number → 422 RESPONSIBLE_STAFF_INVALID, nothing written (3.807197ms)
+  ✔ hold responsibleStaffId object → 422 RESPONSIBLE_STAFF_INVALID, nothing written (2.202771ms)
+  ✔ hold responsibleStaffId array → 422 RESPONSIBLE_STAFF_INVALID, nothing written (2.029627ms)
+  ✔ hold responsibleStaffId boolean → 422 RESPONSIBLE_STAFF_INVALID, nothing written (1.972745ms)
+  ✔ control: hold with a valid string staff id → 200 (3.749271ms)
+✔ P2-061b hold responsibleStaffId types (sqljs) (142.914909ms)
+▶ P2-061b hold responsibleStaffId types (pglite)
+  ✔ hold responsibleStaffId number → 422 RESPONSIBLE_STAFF_INVALID, nothing written (8.703193ms)
+  ✔ hold responsibleStaffId object → 422 RESPONSIBLE_STAFF_INVALID, nothing written (6.667541ms)
+  ✔ hold responsibleStaffId array → 422 RESPONSIBLE_STAFF_INVALID, nothing written (6.394034ms)
+  ✔ hold responsibleStaffId boolean → 422 RESPONSIBLE_STAFF_INVALID, nothing written (6.476256ms)
+  ✔ control: hold with a valid string staff id → 200 (11.326284ms)
+✔ P2-061b hold responsibleStaffId types (pglite) (1878.255462ms)
+▶ P2-123a accepted-before-approve (sqljs)
+  ✔ proposed: accepted_at null refuses before version conflict, with zero writes/idem (21.514305ms)
+  ✔ pending_guardian_approval: accepted_at null refuses before version conflict, with zero writes/idem (5.267526ms)
+  ✔ pending_school_approval: accepted_at null refuses before version conflict, with zero writes/idem (5.361532ms)
+  ✔ unaccepted refusal does not lazy-expire an unrelated invitation (7.405949ms)
+  ✔ NOT_OPEN and EXPIRED retain precedence over missing acceptance and version (11.213628ms)
+  ✔ accepted guardian allows approve and same-key lost-ack replay; stale version still conflicts (9.644327ms)
+  ✔ refused key remains reusable after real guardian acceptance with fresh version (6.685875ms)
+  ✔ lost-acceptance CAS rolls back unrelated lazy expiry as well as relationship/idem (10.216139ms)
+  ✔ deny does not require acceptance (7.595913ms)
+  ✔ CAS rechecks accepted_at; loss classified before VERSION_CONFLICT and stores nothing (7.832481ms)
+  ✔ post-read concurrent denied wins: no orphan relationship or success idem (5.307465ms)
+  ✔ post-read concurrent revoked wins: no orphan relationship or success idem (5.312205ms)
+  ✔ real concurrent accepted approve/deny: one winner, relationship iff active (40.895273ms)
+  ✔ real concurrent unaccepted approve/deny: no relationship under any ordering (28.534813ms)
+  ✔ real pg revoke-state CAS versus approve preserves one terminal winner (32.477811ms)
+✔ P2-123a accepted-before-approve (sqljs) (320.274166ms)
+▶ P2-123a accepted-before-approve (pglite)
+  ✔ proposed: accepted_at null refuses before version conflict, with zero writes/idem (53.351245ms)
+  ✔ pending_guardian_approval: accepted_at null refuses before version conflict, with zero writes/idem (21.872527ms)
+  ✔ pending_school_approval: accepted_at null refuses before version conflict, with zero writes/idem (19.781519ms)
+  ✔ unaccepted refusal does not lazy-expire an unrelated invitation (29.42578ms)
+  ✔ NOT_OPEN and EXPIRED retain precedence over missing acceptance and version (44.81257ms)
+  ✔ accepted guardian allows approve and same-key lost-ack replay; stale version still conflicts (28.995504ms)
+  ✔ refused key remains reusable after real guardian acceptance with fresh version (30.538841ms)
+  ✔ lost-acceptance CAS rolls back unrelated lazy expiry as well as relationship/idem (36.613469ms)
+  ✔ deny does not require acceptance (16.477723ms)
+  ✔ CAS rechecks accepted_at; loss classified before VERSION_CONFLICT and stores nothing (25.776191ms)
+  ✔ post-read concurrent denied wins: no orphan relationship or success idem (20.621975ms)
+  ✔ post-read concurrent revoked wins: no orphan relationship or success idem (19.942742ms)
+  ✔ real concurrent accepted approve/deny: one winner, relationship iff active (170.095221ms)
+  ✔ real concurrent unaccepted approve/deny: no relationship under any ordering (135.215231ms)
+  ✔ real pg revoke-state CAS versus approve preserves one terminal winner (123.944649ms)
+✔ P2-123a accepted-before-approve (pglite) (2591.937803ms)
+▶ P2-107 invitation approve/deny/expire are atomic conditional transitions (sqljs)
+  ✔ X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship (23.478407ms)
+  ✔ X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired (8.83364ms)
+  ✔ X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship (7.810704ms)
+  ✔ X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship (8.608223ms)
+  ✔ X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship (5.893563ms)
+  ✔ X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body (6.404623ms)
+  ✔ L1 lazy expire never flips an approved or denied invitation, even after expires_at passes (9.974228ms)
+  ✔ C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve (309.418214ms)
+  ✔ C2 approve vs deny race (two admins, same expectedVersion): 6 rounds (33.595254ms)
+  ✔ C3 triple approve race (distinct keys, two admins): 4 rounds x3 (23.815938ms)
+P2-107[sqljs] STATS {"X1":"409/INVITATION_EXPIRED state=expired rels=0","X1deny":"409/INVITATION_EXPIRED state=expired rels=0","X2":"deny=200/ok approve=409/INVITATION_NOT_OPEN state=denied rels=0","X2deny":"approve=200/ok deny=409/INVITATION_NOT_OPEN state=active rels=1","X4":"inner=200/ok outer=409/INVITATION_NOT_OPEN state=active rels=1","X3":"409/INVITATION_EXPIRED state=expired accepted=false","C1":{"rounds":6,"histogram":{"409/INVITATION_EXPIRED":9,"200/ok":7,"409/INVITATION_NOT_ACCEPTED":8},"fiveXX":0,"approvedRounds":0,"bad":[]},"C2":{"rounds":6,"histogram":{"200/ok":6,"409/INVITATION_NOT_OPEN":6},"fiveXX":0,"bad":[]},"C3":{"rounds":4,"histogram":{"200/ok":4,"409/INVITATION_NOT_OPEN":8},"fiveXX":0,"bad":[]},"C4":{"rounds":6,"histogram":{"200/ok":11,"409/INVITATION_NOT_OPEN":2,"409/INVITATION_EXPIRED":5},"fiveXX":0,"bad":[]}}
+  ✔ C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds (207.666922ms)
+✔ P2-107 invitation approve/deny/expire are atomic conditional transitions (sqljs) (770.974015ms)
+▶ P2-107 invitation approve/deny/expire are atomic conditional transitions (pglite)
+  ✔ X1 approve: invite lazy-expired between approve's check and its write -> 409 INVITATION_EXPIRED, expired, no relationship (33.839294ms)
+  ✔ X1 deny: invite lazy-expired between deny's check and its write -> 409 INVITATION_EXPIRED, stays expired (22.122059ms)
+  ✔ X2 approve vs deny: a deny lands between approve's check and its write -> approve 409 INVITATION_NOT_OPEN, denied, no relationship (22.547152ms)
+  ✔ X2 deny vs approve: an approve lands between deny's check and its write -> deny 409 INVITATION_NOT_OPEN, active with one relationship (31.601632ms)
+  ✔ X4 approve vs approve: a second approve lands between the first approve's check and its write -> one 200, one 409, exactly one relationship (21.525332ms)
+  ✔ X3 accept: invite lazy-expired between accept's check and its write -> 409 INVITATION_EXPIRED, not a 200 with an expired body (18.703897ms)
+  ✔ L1 lazy expire never flips an approved or denied invitation, even after expires_at passes (42.595229ms)
+  ✔ C1 lazy-expire race across the expiry instant: 6 rounds of approve + accept + lazy-expiring read + approve (375.779131ms)
+  ✔ C2 approve vs deny race (two admins, same expectedVersion): 6 rounds (137.264918ms)
+  ✔ C3 triple approve race (distinct keys, two admins): 4 rounds x3 (85.068745ms)
+P2-107[pglite] STATS {"X1":"409/INVITATION_EXPIRED state=expired rels=0","X1deny":"409/INVITATION_EXPIRED state=expired rels=0","X2":"deny=200/ok approve=409/INVITATION_NOT_OPEN state=denied rels=0","X2deny":"approve=200/ok deny=409/INVITATION_NOT_OPEN state=active rels=1","X4":"inner=200/ok outer=409/INVITATION_NOT_OPEN state=active rels=1","X3":"409/INVITATION_EXPIRED state=expired accepted=false","C1":{"rounds":6,"histogram":{"409/INVITATION_EXPIRED":13,"200/ok":6,"409/INVITATION_NOT_ACCEPTED":5},"fiveXX":0,"approvedRounds":0,"bad":[]},"C2":{"rounds":6,"histogram":{"200/ok":6,"409/INVITATION_NOT_OPEN":6},"fiveXX":0,"bad":[]},"C3":{"rounds":4,"histogram":{"200/ok":4,"409/INVITATION_NOT_OPEN":8},"fiveXX":0,"bad":[]},"C4":{"rounds":6,"histogram":{"200/ok":9,"409/INVITATION_EXPIRED":9},"fiveXX":0,"bad":[]}}
+  ✔ C4 approve vs deny vs expire race (expiry instant inside the window): 6 rounds (288.81126ms)
+✔ P2-107 invitation approve/deny/expire are atomic conditional transitions (pglite) (2974.767055ms)
+▶ P2-104 invitation expiry (sqljs)
+  ✔ accept: control (expires in 1 h) succeeds (18.9874ms)
+  ✔ accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (5.001552ms)
+  ✔ accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (3.335782ms)
+  ✔ accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (4.366739ms)
+  ✔ accept: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (3.997474ms)
+  ✔ approve: control (expires in 1 h) succeeds (4.055457ms)
+  ✔ approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (2.819335ms)
+  ✔ approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (3.361389ms)
+  ✔ approve: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (3.938613ms)
+  ✔ approve: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (4.078803ms)
+  ✔ deny: control (expires in 1 h) succeeds (3.762504ms)
+  ✔ deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (5.275458ms)
+  ✔ deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (2.111336ms)
+  ✔ deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (2.505463ms)
+  ✔ deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (3.439565ms)
+✔ P2-104 invitation expiry (sqljs) (193.381833ms)
+▶ P2-104 invitation expiry (pglite)
+  ✔ accept: control (expires in 1 h) succeeds (18.625932ms)
+  ✔ accept: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (12.14015ms)
+  ✔ accept: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (10.476928ms)
+  ✔ accept: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (19.62252ms)
+  ✔ accept: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (13.850753ms)
+  ✔ approve: control (expires in 1 h) succeeds (10.448491ms)
+  ✔ approve: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (11.282901ms)
+  ✔ approve: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (17.661289ms)
+  ✔ approve: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (12.62869ms)
+  ✔ approve: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (14.942212ms)
+  ✔ deny: control (expires in 1 h) succeeds (9.528079ms)
+  ✔ deny: expired 1 h ago → 409 INVITATION_EXPIRED; only the existing lazy expire writes (10.749179ms)
+  ✔ deny: backstop — expires after the lazy expire, before the check → 409 INVITATION_EXPIRED, nothing written (9.701904ms)
+  ✔ deny: boundary-equal (clock frozen at T, expires_at = T + 0 ms) → 409 INVITATION_EXPIRED (11.733094ms)
+  ✔ deny: boundary-plus-1ms (clock frozen at T, expires_at = T + 1 ms) → 200 (18.032426ms)
+✔ P2-104 invitation expiry (pglite) (2041.074115ms)
+▶ P2-104 invitation + import-job ISO timestamps, session schoolDate (sqljs)
+  ✔ invitation: create, accept, guardian list, school list and approve carry ISO createdAt / expiresAt / acceptedAt (24.566216ms)
+  ✔ import job: create (validated), get, commit carry ISO createdAt / validatedAt / committedAt (11.82106ms)
+  ✔ session schoolDate is YYYY-MM-DD on create, list and snapshot (no day shift) (6.034187ms)
+✔ P2-104 invitation + import-job ISO timestamps, session schoolDate (sqljs) (161.092748ms)
+▶ P2-104 invitation + import-job ISO timestamps, session schoolDate (pglite)
+  ✔ invitation: create, accept, guardian list, school list and approve carry ISO createdAt / expiresAt / acceptedAt (52.546929ms)
+  ✔ import job: create (validated), get, commit carry ISO createdAt / validatedAt / committedAt (34.590772ms)
+  ✔ session schoolDate is YYYY-MM-DD on create, list and snapshot (no day shift) (16.664268ms)
+✔ P2-104 invitation + import-job ISO timestamps, session schoolDate (pglite) (1917.005442ms)
+▶ P2-105 cleanup strips legacy acceptToken from idempotency rows (sqljs)
+  ✔ dry run counts, apply strips only acceptToken, re-run changes 0, replay and accept still work (29.868941ms)
+✔ P2-105 cleanup strips legacy acceptToken from idempotency rows (sqljs) (154.530872ms)
+▶ P2-105 cleanup strips legacy acceptToken from idempotency rows (pglite)
+  ✔ dry run counts, apply strips only acceptToken, re-run changes 0, replay and accept still work (54.511781ms)
+✔ P2-105 cleanup strips legacy acceptToken from idempotency rows (pglite) (2015.949219ms)
+▶ P2-105 invitation acceptToken not stored or replayed via idempotency (sqljs)
+  ✔ (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring (19.567423ms)
+  ✔ (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used (7.820606ms)
+  ✔ (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged (6.000804ms)
+✔ P2-105 invitation acceptToken not stored or replayed via idempotency (sqljs) (161.507645ms)
+▶ P2-105 invitation acceptToken not stored or replayed via idempotency (pglite)
+  ✔ (3)+(1) first 201 returns a working acceptToken; the stored idempotency row has no acceptToken and no token substring (37.144972ms)
+  ✔ (2) same-key replay returns the same invitation (201, no new row) without acceptToken, before and after the token is used (28.369148ms)
+  ✔ (4) same key with a different body → 409 IDEMPOTENCY_KEY_REUSE; stored request_hash and body unchanged (15.856796ms)
+✔ P2-105 invitation acceptToken not stored or replayed via idempotency (pglite) (2005.239656ms)
+▶ P2-084 list reads scoped by eligibility (sqljs)
+  ✔ unrestricted control: both children listed; ?studentId 200 (16.456666ms)
+  ✔ multi-student: restricted Jordan hidden, Riley still listed; ?studentId=Jordan → 403 opaque; nothing written (6.814062ms)
+  ✔ restricted via a second active row (active unrestricted + active restricted) → hidden (2.974419ms)
+  ✔ expired-only → no plans; ?studentId → 403; expired + active → listed (6.395612ms)
+  ✔ delegations list: restricted child omitted, other child kept; nothing voided/changed; GET-by-id and revoke now fail closed per P2-123c (14.368467ms)
+  ✔ delegations list: expired-only → empty; expired + active → visible (3.010311ms)
+✔ P2-084 list reads scoped by eligibility (sqljs) (169.166101ms)
+▶ P2-084 list reads scoped by eligibility (pglite)
+  ✔ unrestricted control: both children listed; ?studentId 200 (17.796445ms)
+  ✔ multi-student: restricted Jordan hidden, Riley still listed; ?studentId=Jordan → 403 opaque; nothing written (26.259796ms)
+  ✔ restricted via a second active row (active unrestricted + active restricted) → hidden (8.165722ms)
+  ✔ expired-only → no plans; ?studentId → 403; expired + active → listed (18.274652ms)
+  ✔ delegations list: restricted child omitted, other child kept; nothing voided/changed; GET-by-id and revoke now fail closed per P2-123c (38.004253ms)
+  ✔ delegations list: expired-only → empty; expired + active → visible (10.362003ms)
+✔ P2-084 list reads scoped by eligibility (pglite) (2112.180348ms)
+▶ TASK-W1-017 live freshness (snapshot fields + SSE)
+  ✔ GET snapshot includes freshness contract fields (22.009191ms)
+  ✔ SSE: open → hello + initial snapshot → ping heartbeat, then close (357.371621ms)
+  ✔ SSE: emits another snapshot when etag changes after mutation (707.292934ms)
+  ✔ SSE denies cross-school session (6.42901ms)
+✔ TASK-W1-017 live freshness (snapshot fields + SSE) (1206.790268ms)
+▶ P2-099 lockBatch disassociated-visit block (sqljs)
+  ✔ control: a forming batch without a disassociated visit locks (200, version +1) (24.431924ms)
+  ✔ forming batch holding a disassociated visit → 409 VISIT_DISASSOCIATED, nothing written; same-key retry still refused (12.415942ms)
+  ✔ same code and order as stageBatch: disassociation is reported before a stale version or wrong state (9.973176ms)
+  ✔ scope first: another school's actor gets 404 BATCH_NOT_FOUND, not the disassociation detail (5.935433ms)
+  ✔ re-checked inside the write transaction: a disassociation recorded after the pre-check still refuses, nothing written (7.175962ms)
+✔ P2-099 lockBatch disassociated-visit block (sqljs) (194.788511ms)
+▶ P2-099 lockBatch disassociated-visit block (pglite)
+  ✔ control: a forming batch without a disassociated visit locks (200, version +1) (40.244729ms)
+  ✔ forming batch holding a disassociated visit → 409 VISIT_DISASSOCIATED, nothing written; same-key retry still refused (39.331209ms)
+  ✔ same code and order as stageBatch: disassociation is reported before a stale version or wrong state (47.813759ms)
+  ✔ scope first: another school's actor gets 404 BATCH_NOT_FOUND, not the disassociation detail (27.345371ms)
+  ✔ re-checked inside the write transaction: a disassociation recorded after the pre-check still refuses, nothing written (31.5845ms)
+✔ P2-099 lockBatch disassociated-visit block (pglite) (2679.90399ms)
+▶ P2-094b normalizeSchoolTimezone (pure)
+  ✔ null/undefined/"" -> null; IANA passes through verbatim (no validation, no rewrite) (0.533451ms)
+  ✔ contract fixtures load and validate with this test's schema conversion (3.87706ms)
+✔ P2-094b normalizeSchoolTimezone (pure) (5.265913ms)
+▶ P2-094b GET /v1/me memberships[].timezone (sqljs)
+  ✔ Chicago school: Oak admin gets America/Chicago, other fields unchanged (12.418457ms)
+  ✔ non-Chicago school: Pine RCC gets America/Los_Angeles (1.525231ms)
+  ✔ same user in two schools: X-School-Id picks each school's own zone (2.250499ms)
+  ✔ empty school.timezone -> null (never "") (1.333469ms)
+  ﹣ NULL school.timezone -> null (0.228144ms) # sql.js schema keeps NOT NULL (no ALTER ... DROP NOT NULL); covered by normalizeSchoolTimezone(null) + empty-string case
+  ✔ no cross-tenant leak: other-tenant school zone never returned (3.399795ms)
+  ✔ real responses validate against MeResponse membership items + fixtures shape (2.440663ms)
+✔ P2-094b GET /v1/me memberships[].timezone (sqljs) (128.310778ms)
+▶ P2-094b GET /v1/me memberships[].timezone (pglite)
+  ✔ Chicago school: Oak admin gets America/Chicago, other fields unchanged (7.463558ms)
+  ✔ non-Chicago school: Pine RCC gets America/Los_Angeles (2.885067ms)
+  ✔ same user in two schools: X-School-Id picks each school's own zone (10.818721ms)
+  ✔ empty school.timezone -> null (never "") (2.436901ms)
+  ✔ NULL school.timezone -> null (11.54301ms)
+  ✔ no cross-tenant leak: other-tenant school zone never returned (11.320989ms)
+  ✔ real responses validate against MeResponse membership items + fixtures shape (14.155838ms)
+✔ P2-094b GET /v1/me memberships[].timezone (pglite) (2415.172545ms)
+▶ TASK-P2-027 / SEC-010 media URL absence
+  ✔ route table has no photo/media/object fetch paths (5.51212ms)
+  ✔ student schema has no photo column and no media_object table (1.973372ms)
+  ✔ guardian today, plans, and staff snapshot contain no media URLs (29.719498ms)
+  ✔ fetchable evidencePointer is rejected and not stored (9.597453ms)
+  ✔ opaque sim:// evidencePointer is still accepted and not echoed (5.567888ms)
+✔ TASK-P2-027 / SEC-010 media URL absence (167.765296ms)
+▶ P2-099 0018 source shape
+  ✔ ADD CONSTRAINT only inside a pg_constraint-guarded DO block; index IF NOT EXISTS; no destructive DDL (0.976126ms)
+  ✔ no migration 0002+ has a bare ADD CONSTRAINT / CREATE TABLE / CREATE INDEX without a guard (1.20728ms)
+✔ P2-099 0018 source shape (3.077152ms)
+▶ P2-099 sqljs parity: schema.sqlite.sql carries the 0018 shape
+  ✔ XOR party CHECK enforced and partial unique index present (56.064772ms)
+✔ P2-099 sqljs parity: schema.sqlite.sql carries the 0018 shape (56.375596ms)
+▶ P2-099 migration 0018 re-run safety (pglite)
+  ✔ fresh schema.sql DB: every migration 0002+ applies without error, twice (no "already exists") (44.032151ms)
+  ✔ pre-0018 shaped table with a legacy delegation reservation: 0018 applies twice, rows preserved, constraint validated (72.662707ms)
+✔ P2-099 migration 0018 re-run safety (pglite) (2065.63292ms)
+▶ P2-094 migration discovery (driver-independent)
+  ✔ PGlite MIGRATION_FILES lists exactly database/migrations 0002+ in order (incl. 0018) (1.133063ms)
+  ✔ infra/tcp-postgres listAdditiveMigrations() (product + QA harness runner) == database/migrations 0002+ (5.246549ms)
+  ✔ every ALTER TABLE … ADD COLUMN in 0002+ is in SQLITE_ADDITIVE_COLUMNS (old sql.js files) (1.181033ms)
+✔ P2-094 migration discovery (driver-independent) (8.488829ms)
+▶ P2-094 migrations execute (sqljs)
+  ✔ fresh open: 0018 columns exist (PG: delegation_id nullable, XOR CHECK validated, partial unique index) (55.191547ms)
+✔ P2-094 migrations execute (sqljs) (55.511681ms)
+▶ P2-094 migrations execute (pglite)
+  ✔ fresh open: 0018 columns exist (PG: delegation_id nullable, XOR CHECK validated, partial unique index) (1963.440612ms)
+  ✔ on-disk PGlite store downgraded to pre-0018 → reopen applies 0018; seeded rows kept (2069.361881ms)
+✔ P2-094 migrations execute (pglite) (4033.941775ms)
+▶ P2-123k-b NF-19 residual malformed ids (sqljs)
+  ✔ path ids on residual routes return the existing 4xx, not 500 (45.185521ms)
+  ✔ reserve-release studentId/visitId and handoff verificationId return existing 4xx, not 500 (13.554752ms)
+✔ P2-123k-b NF-19 residual malformed ids (sqljs) (191.830454ms)
+▶ P2-123k-b NF-19 residual malformed ids (pglite)
+  ✔ path ids on residual routes return the existing 4xx, not 500 (71.844074ms)
+  ✔ reserve-release studentId/visitId and handoff verificationId return existing 4xx, not 500 (55.209904ms)
+✔ P2-123k-b NF-19 residual malformed ids (pglite) (1981.67314ms)
+▶ P2-123k-b NF-24 same-key idempotency (sqljs)
+  ✔ POST /v1/sessions same-key overlap: replay, no 500, one session row (23.897395ms)
+  ✔ POST pickup change-request same-key overlap: replay, no 500, one request row (10.707537ms)
+  ✔ POST /v1/exceptions same-key overlap: replay, no 500, one case row (14.335076ms)
+✔ P2-123k-b NF-24 same-key idempotency (sqljs) (159.822126ms)
+▶ P2-123k-b NF-24 same-key idempotency (pglite)
+  ✔ POST /v1/sessions same-key overlap: replay, no 500, one session row (41.88786ms)
+  ✔ POST pickup change-request same-key overlap: replay, no 500, one request row (44.6963ms)
+  ✔ POST /v1/exceptions same-key overlap: replay, no 500, one case row (62.583941ms)
+✔ P2-123k-b NF-24 same-key idempotency (pglite) (1941.700718ms)
+▶ W1-006 observation ingest + Enhanced verification (SIMULATED)
+  ✔ Edge-shaped LPR observation matches seeded plate → persisted + visit detected (20.204304ms)
+  ✔ RFID credential match creates/links visit (not driver authorization) (5.586912ms)
+  ✔ duplicate deviceId+deviceSequence returns duplicate:true same receipt (6.209939ms)
+  ✔ cross-school denial on observation ingest (5.759144ms)
+  ✔ replays Edge duplicate-reads fixture through batch ingest (SIMULATED) (12.360262ms)
+  ✔ identification-conflict fixture: mismatch flagged, never auto-authorizes release (6.503666ms)
+  ✔ Enhanced verification write passes the verification gate (handoff then needs a commit, P2-086); Standard rejects verification write (28.617348ms)
+  ✔ sessionId required when neither body nor X-Session-Id present (1.44436ms)
+✔ W1-006 observation ingest + Enhanced verification (SIMULATED) (191.316972ms)
+▶ P2-059b/c owner-reserve-rules (sqljs)
+  ▶ owner route refusals and eligibility
+    ✔ ALREADY_RESOLVED / SESSION_CLOSED / OWNER_UNCHANGED / OWNER_NOT_ELIGIBLE; refusals write nothing (24.754583ms)
+    ✔ owner-at-create uses OWNER_NOT_STAFF for pickup_staff (2.890199ms)
+  ✔ owner route refusals and eligibility (28.31917ms)
+  ▶ eligible-owners empty on resolved/closed
+    ✔ returns [] on resolved and closed; lists eligible on reopened (5.875088ms)
+  ✔ eligible-owners empty on resolved/closed (6.025889ms)
+  ▶ ownership invalidates approvals (including first assign)
+    ✔ first assignment and reassignment set valid=false; resolve → SECONDARY_APPROVAL_STALE (9.007599ms)
+  ✔ ownership invalidates approvals (including first assign) (9.216541ms)
+  ▶ Enhanced reserve/commit visit binding
+    ✔ VISIT_REQUIRED when visitId missing/null (3.567988ms)
+    ✔ VISIT_MISMATCH without visit_student or without visit_party (fail-closed family) (4.898ms)
+    ✔ family match: active delegate party OK; inactive/expired/unrelated refused (11.465929ms)
+    ✔ DELEGATION_DATE_MISMATCH when delegation school_date ≠ session date (2.084874ms)
+    ✔ QR validate writes visit_party (c2); reserve then succeeds (7.190856ms)
+    ✔ RESERVATION_VISIT_MISSING on commit when reservation has no visit (6.034381ms)
+  ✔ Enhanced reserve/commit visit binding (35.800447ms)
+  ▶ confirm-physical-handoff VISIT_DISASSOCIATED
+    ✔ rejects disassociated visit and writes nothing (2.613652ms)
+  ✔ confirm-physical-handoff VISIT_DISASSOCIATED (2.898656ms)
+  ▶ 500-character reason / safeDisposition caps (Unicode code points)
+    ✔ codePointLength treats emoji as one (0.139904ms)
+    ✔ owner assign: 500 accepted, 501 → 422 VALIDATION, nothing written (11.636158ms)
+    ✔ hold reason and retain reason/safeDisposition caps (5.386867ms)
+  ✔ 500-character reason / safeDisposition caps (Unicode code points) (17.37709ms)
+✔ P2-059b/c owner-reserve-rules (sqljs) (212.263859ms)
+▶ P2-039 postgres cancel column and staff backfill
+  ✔ schema.sql and migration 0012 add response_status without dropping rows (7.808167ms)
+  ✔ backfill inserts the missing pickup_staff user only, and is idempotent (11.045038ms)
+✔ P2-039 postgres cancel column and staff backfill (1709.290533ms)
+
+Interrupted while running:
+
+⚠ test/p2-042-pg-cancel-and-migration.test.ts (test/p2-042-pg-cancel-and-migration.test.ts:1:1)
+✖ test/p2-042-pg-cancel-and-migration.test.ts (220.86427ms)
+✖ test/p2-123l-s5-hardening.test.ts
+✖ test/p2-123m-s6-followup.test.ts
+✖ test/p2-131bc-dispositions-exit-close.test.ts
+✖ test/p2-131c2-cancel-discard-revert.test.ts
+✖ test/p2-131c3-nf33-nf30-nf31.test.ts
+✖ test/p2-131c4-terminal-all-modes-nf30.test.ts
+✖ test/parent-apis-p2-020a.test.ts
+✖ test/past-owner-approval-p2-048d.test.ts
+✖ test/pg-iso-dto-p2-103.test.ts
+✖ test/pg-path-fixes-p2-042g.test.ts
+✖ test/pglite-store-w1-022.test.ts
+✖ test/pickup-person-binding-p2-123b.test.ts
+✖ test/pickup-plan-cancel-p2-029a.test.ts
+✖ test/qr-validate-student-visit-p2-111.test.ts
+✖ test/qr-validate-visit-binding-p2-112b.test.ts
+✖ test/qr-validate-visitid-case-p2-112c.test.ts
+✖ test/qr-validate-visitid-format-p2-112b.test.ts
+✖ test/rcc-gaps-w1-012.test.ts
+✖ test/release-commit-race-p2-088.test.ts
+✖ test/restricted-creator-p2-082.test.ts
+✖ test/restricted-family-match-p2-081.test.ts
+✖ test/restricted-guardian-routes-p2-083.test.ts
+✖ test/retain-staff-audit-txn-p2-050d.test.ts
+✖ test/role-gates-w1-023.test.ts
+✖ test/security-fixes-p2-056.test.ts
+✖ test/security-fixes-p2-086.test.ts
+✖ test/security-nf9-11-p2-101.test.ts
+✖ test/session-close-resolution-p2-042.test.ts
+✖ test/session-date-validation-p2-066.test.ts
+✖ test/session-recovery-p2-123d.test.ts
+✖ test/session-rowcount-p2-073.test.ts
+✖ test/signed-synthetic-auth-p2-018.test.ts
+✖ test/sqlite-additive-columns-p2-042e.test.ts
+✖ test/sse-live-read-roles-p2-021b.test.ts
+✖ test/stage-batch-validation-p2-103.test.ts
+✖ test/stale-party-arrival-p2-116b.test.ts
+✖ test/standard-rf5-p2-123c.test.ts
+✖ test/student-once-per-date-p2-115b.test.ts
+✖ test/synthetic-csv-import-p2-017.test.ts
+✖ test/timestamp-iso-p2-088.test.ts
+✖ test/uuid-case-route-audit-p2-112c.test.ts
+✖ test/visit-resolve-atomicity-p2-042f.test.ts
+✖ test/visit-student-guardians-p2-077b.test.ts
+ℹ tests 807
+ℹ suites 137
+ℹ pass 762
+ℹ fail 0
+ℹ cancelled 44
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 123532.260468
+
+✖ failing tests:
+
+test at test/p2-042-pg-cancel-and-migration.test.ts:1:1
+✖ test/p2-042-pg-cancel-and-migration.test.ts (220.86427ms)
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/p2-123l-s5-hardening.test.ts:1:1
+✖ test/p2-123l-s5-hardening.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/p2-123m-s6-followup.test.ts:1:1
+✖ test/p2-123m-s6-followup.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/p2-131bc-dispositions-exit-close.test.ts:1:1
+✖ test/p2-131bc-dispositions-exit-close.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/p2-131c2-cancel-discard-revert.test.ts:1:1
+✖ test/p2-131c2-cancel-discard-revert.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/p2-131c3-nf33-nf30-nf31.test.ts:1:1
+✖ test/p2-131c3-nf33-nf30-nf31.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/p2-131c4-terminal-all-modes-nf30.test.ts:1:1
+✖ test/p2-131c4-terminal-all-modes-nf30.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/parent-apis-p2-020a.test.ts:1:1
+✖ test/parent-apis-p2-020a.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/past-owner-approval-p2-048d.test.ts:1:1
+✖ test/past-owner-approval-p2-048d.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/pg-iso-dto-p2-103.test.ts:1:1
+✖ test/pg-iso-dto-p2-103.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/pg-path-fixes-p2-042g.test.ts:1:1
+✖ test/pg-path-fixes-p2-042g.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/pglite-store-w1-022.test.ts:1:1
+✖ test/pglite-store-w1-022.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/pickup-person-binding-p2-123b.test.ts:1:1
+✖ test/pickup-person-binding-p2-123b.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/pickup-plan-cancel-p2-029a.test.ts:1:1
+✖ test/pickup-plan-cancel-p2-029a.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/qr-validate-student-visit-p2-111.test.ts:1:1
+✖ test/qr-validate-student-visit-p2-111.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/qr-validate-visit-binding-p2-112b.test.ts:1:1
+✖ test/qr-validate-visit-binding-p2-112b.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/qr-validate-visitid-case-p2-112c.test.ts:1:1
+✖ test/qr-validate-visitid-case-p2-112c.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/qr-validate-visitid-format-p2-112b.test.ts:1:1
+✖ test/qr-validate-visitid-format-p2-112b.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/rcc-gaps-w1-012.test.ts:1:1
+✖ test/rcc-gaps-w1-012.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/release-commit-race-p2-088.test.ts:1:1
+✖ test/release-commit-race-p2-088.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/restricted-creator-p2-082.test.ts:1:1
+✖ test/restricted-creator-p2-082.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/restricted-family-match-p2-081.test.ts:1:1
+✖ test/restricted-family-match-p2-081.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/restricted-guardian-routes-p2-083.test.ts:1:1
+✖ test/restricted-guardian-routes-p2-083.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/retain-staff-audit-txn-p2-050d.test.ts:1:1
+✖ test/retain-staff-audit-txn-p2-050d.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/role-gates-w1-023.test.ts:1:1
+✖ test/role-gates-w1-023.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/security-fixes-p2-056.test.ts:1:1
+✖ test/security-fixes-p2-056.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/security-fixes-p2-086.test.ts:1:1
+✖ test/security-fixes-p2-086.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/security-nf9-11-p2-101.test.ts:1:1
+✖ test/security-nf9-11-p2-101.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/session-close-resolution-p2-042.test.ts:1:1
+✖ test/session-close-resolution-p2-042.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/session-date-validation-p2-066.test.ts:1:1
+✖ test/session-date-validation-p2-066.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/session-recovery-p2-123d.test.ts:1:1
+✖ test/session-recovery-p2-123d.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/session-rowcount-p2-073.test.ts:1:1
+✖ test/session-rowcount-p2-073.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/signed-synthetic-auth-p2-018.test.ts:1:1
+✖ test/signed-synthetic-auth-p2-018.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/sqlite-additive-columns-p2-042e.test.ts:1:1
+✖ test/sqlite-additive-columns-p2-042e.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/sse-live-read-roles-p2-021b.test.ts:1:1
+✖ test/sse-live-read-roles-p2-021b.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/stage-batch-validation-p2-103.test.ts:1:1
+✖ test/stage-batch-validation-p2-103.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/stale-party-arrival-p2-116b.test.ts:1:1
+✖ test/stale-party-arrival-p2-116b.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/standard-rf5-p2-123c.test.ts:1:1
+✖ test/standard-rf5-p2-123c.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/student-once-per-date-p2-115b.test.ts:1:1
+✖ test/student-once-per-date-p2-115b.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/synthetic-csv-import-p2-017.test.ts:1:1
+✖ test/synthetic-csv-import-p2-017.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/timestamp-iso-p2-088.test.ts:1:1
+✖ test/timestamp-iso-p2-088.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/uuid-case-route-audit-p2-112c.test.ts:1:1
+✖ test/uuid-case-route-audit-p2-112c.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/visit-resolve-atomicity-p2-042f.test.ts:1:1
+✖ test/visit-resolve-atomicity-p2-042f.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at test/visit-student-guardians-p2-077b.test.ts:1:1
+✖ test/visit-student-guardians-p2-077b.test.ts
+  'Promise resolution is still pending but the event loop has already resolved'
